@@ -184,6 +184,9 @@
       }
 
       .chat-history-panel {
+        overflow-x: hidden;
+        overflow-y: auto;
+
         // SC 列表 / 礼物气泡 / 进场广播
         .chat-overlay-layer {
           transform-origin: left top;
