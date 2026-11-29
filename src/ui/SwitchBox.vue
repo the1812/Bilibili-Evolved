@@ -24,36 +24,36 @@
   </div>
 </template>
 
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const props = defineProps({
+  checked: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false },
+})
+const emit = defineEmits<{ (event: 'change', checked: boolean): void }>()
+const input = ref<HTMLInputElement>()
+
+const handleChange = (event: Event) => {
+  emit('change', (event.currentTarget as HTMLInputElement).checked)
+}
+const toggle = (event?: KeyboardEvent) => {
+  if (props.disabled || event?.repeat || !input.value) {
+    return
+  }
+  input.value.checked = !input.value.checked
+  emit('change', input.value.checked)
+}
+</script>
+
 <script lang="ts">
-export default Vue.extend({
+export default {
   name: 'SwitchBox',
   model: {
     prop: 'checked',
     event: 'change',
   },
-  props: {
-    checked: {
-      type: Boolean,
-      default: false,
-    },
-    disabled: {
-      type: Boolean,
-      default: false,
-    },
-  },
-  methods: {
-    handleChange(event: Event) {
-      this.$emit('change', (event.currentTarget as HTMLInputElement).checked)
-    },
-    toggle(event?: KeyboardEvent) {
-      if (this.disabled || event?.repeat) {
-        return
-      }
-      this.$refs.input.checked = !this.$refs.input.checked
-      this.$emit('change', this.$refs.input.checked)
-    },
-  },
-})
+}
 </script>
 
 <style lang="scss">

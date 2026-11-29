@@ -48,66 +48,39 @@
     </div>
   </VPopup>
 </template>
-<script lang="ts">
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
 import { getComponentSettings } from '@/core/settings'
 import { VIcon, VDropdown, VPopup } from '@/ui'
 import KeymapSettingsRow from './KeymapSettingsRow.vue'
+import type { Options } from '..'
 import { actions } from '../actions'
-import { KeyBindingAction } from '../bindings'
+import type { KeyBindingAction } from '../bindings'
 import { presets } from '../presets'
 
-const keymapOptions = getComponentSettings('keymap').options
+const keymapOptions = getComponentSettings<Options>('keymap').options
+reactive(keymapOptions.customKeyBindings)
+reactive(actions)
 console.log(presets, actions, keymapOptions.preset, keymapOptions.customKeyBindings)
-export default Vue.extend({
-  components: {
-    VIcon,
-    VDropdown,
-    VPopup,
-    KeymapSettingsRow,
-  },
-  props: {
-    triggerElement: {
-      type: HTMLElement,
-      default: null,
-    },
-  },
-  data() {
-    return {
-      popupOpen: false,
-      actions,
-      presets,
-      customKeyBindings: keymapOptions.customKeyBindings,
-    }
-  },
-  computed: {
-    selectedPreset: {
-      get() {
-        return keymapOptions.preset
-      },
-      set(value: string) {
-        keymapOptions.preset = value
-      },
-    },
-    rows() {
-      const { showSeekShortcuts } = keymapOptions
-      return Object.entries(this.actions)
-        .map(([name, action]) => ({
-          name,
-          ...(action as KeyBindingAction),
-        }))
-        .filter(action => {
-          // 如果是跳转百分比的动作，仅在开启显示时显示
-          if (action.name.startsWith('seekProgress')) {
-            return showSeekShortcuts
-          }
-          return true
-        })
-    },
-    presetOptions() {
-      return Object.keys(this.presets)
-    },
+defineProps({
+  triggerElement: { type: HTMLElement, default: null },
+})
+const popupOpen = ref(false)
+const selectedPreset = computed({
+  get: () => keymapOptions.preset,
+  set: (value: string) => {
+    keymapOptions.preset = value
   },
 })
+const rows = computed(() => {
+  const { showSeekShortcuts } = keymapOptions
+  return Object.entries(actions)
+    .map(([name, action]) => ({ name, ...(action as KeyBindingAction) }))
+    .filter(action => !action.name.startsWith('seekProgress') || showSeekShortcuts)
+})
+const presetOptions = Object.keys(presets)
+
+defineExpose({ popupOpen })
 </script>
 <style lang="scss">
 @import 'common';
