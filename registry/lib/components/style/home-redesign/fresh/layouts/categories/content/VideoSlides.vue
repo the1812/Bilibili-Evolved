@@ -121,6 +121,7 @@
   </div>
 </template>
 <script lang="ts">
+import { defineComponent } from 'vue'
 import UpInfo from '@/components/feeds/UpInfo.vue'
 import { getWatchlaterList, toggleWatchlater, watchlaterList } from '@/components/video/watchlater'
 import { bilibiliApi, getJsonWithCredentials } from '@/core/ajax'
@@ -128,7 +129,7 @@ import { formatCount } from '@/core/utils/formatters'
 import { DpiImage, VButton, VIcon, VLoading, VEmpty } from '@/ui'
 import { cssVariableMixin, requestMixin } from '../../../../mixin'
 
-export default Vue.extend({
+export default defineComponent({
   components: {
     VButton,
     VIcon,
