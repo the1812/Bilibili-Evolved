@@ -1,11 +1,5 @@
-/**
- * 首页卡片分类识别.
- *
- * 首页的卡片本身不带统一的类型字段, 只能按类名、角标文字和卡片里链接的域名综合判断.
- * 分类 id 与 common.ts 里 BLOCK_CATEGORIES 的 id 对应.
- */
+import { dq, dqa } from '@/core/utils'
 
-/** 角标文字 → 分类 id. 只收录能明确归类的, 其余分区名不动 */
 const BADGE_TYPE_MAP: Record<string, string> = {
   直播: 'live',
   课堂: 'cheese',
@@ -35,29 +29,23 @@ const AD_SELECTOR = [
 ].join(', ')
 
 const getHrefs = (card: HTMLElement) =>
-  Array.from(card.querySelectorAll<HTMLAnchorElement>('a[href]')).map(link => link.href)
+  (dqa(card, 'a[href]') as HTMLAnchorElement[]).map(link => link.href)
 
-/** 识别卡片分类, 认不出来时返回 null (按普通视频处理) */
 export const getCardType = (card: HTMLElement): string | null => {
-  // 直播: 有的布局是独立的 .bili-live-card, 有的复用视频卡片但链到直播间
   if (card.classList.contains('bili-live-card')) {
     return 'live'
   }
   const hrefs = getHrefs(card)
   const hasHref = (pattern: string) => hrefs.some(href => href.includes(pattern))
-  // 首页的直播卡片是 .floor-single-card, 角标可能为空, 只能靠链接判断.
-  // `live_from=` 是直播间链接特有的查询参数, 比域名更可靠 (域名偶尔会变).
   if (hasHref('live.bilibili.com') || hasHref('live_from=')) {
     return 'live'
   }
 
-  // 广告 / 推广
-  if (card.querySelector(AD_SELECTOR) !== null) {
+  if (dq(card, AD_SELECTOR) !== null) {
     return 'ad'
   }
 
-  // 角标文字最直观, 优先于链接判断
-  const badge = card.querySelector(BADGE_SELECTOR)
+  const badge = dq(card, BADGE_SELECTOR)
   if (badge !== null) {
     const text = (badge.textContent ?? '').trim()
     const type = BADGE_TYPE_MAP[text]
@@ -66,8 +54,7 @@ export const getCardType = (card: HTMLElement): string | null => {
     }
   }
 
-  // 链接域名 / 路径兜底
-  if (card.querySelector('.pugv-tag') !== null || hasHref('/cheese/')) {
+  if (dq(card, '.pugv-tag') !== null || hasHref('/cheese/')) {
     return 'cheese'
   }
   if (hasHref('manga.bilibili.com')) {
@@ -96,10 +83,9 @@ const UP_NAME_SELECTORS = [
   'a[href*="space.bilibili.com"]',
 ]
 
-/** 取卡片上的 UP 主名称, 取不到返回空串 */
 export const getUpName = (card: HTMLElement): string => {
   for (const selector of UP_NAME_SELECTORS) {
-    const element = card.querySelector(selector)
+    const element = dq(card, selector)
     const text = (element?.textContent ?? '').trim()
     if (text.length > 0) {
       return text
@@ -110,11 +96,6 @@ export const getUpName = (card: HTMLElement): string => {
 
 const normalize = (text: string) => text.trim().toLowerCase()
 
-/**
- * 判断 UP 主是否在白名单内.
- * 先做完全相等比较; 再允许白名单项作为名称的一部分 (容忍卡片里混进关注按钮等文字),
- * 但白名单项至少要有 2 个字符, 避免单个字误伤.
- */
 export const isWhitelisted = (upName: string, whitelist: string[]): boolean => {
   const name = normalize(upName)
   if (name.length === 0) {
@@ -132,13 +113,6 @@ export const isWhitelisted = (upName: string, whitelist: string[]): boolean => {
   })
 }
 
-/**
- * 兜底: UP 主名称选择器没覆盖到新布局时, 直接在整张卡片的文字里找白名单项.
- *
- * 首页直播卡片 (`.floor-single-card`) 的结构不固定, UP 主名可能藏在
- * `.info-container` 里的任意元素中, 拿不到精确选择器时用这个办法保证白名单仍然生效.
- * 代价是房间标题里恰好出现白名单名字时会被误放行 (属于偏宽松的方向).
- */
 export const hasWhitelistedText = (card: HTMLElement, whitelist: string[]): boolean => {
   const text = normalize(card.textContent ?? '')
   if (text.length === 0) {
