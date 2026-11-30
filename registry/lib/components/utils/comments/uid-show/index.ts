@@ -2,7 +2,7 @@ import { defineComponentMetadata } from '@/components/define'
 import { CommentReplyItem, forEachCommentItem } from '@/components/utils/comment-apis'
 import { select } from '@/core/spin-query'
 
-const name = 'uidShow'
+const name = 'commentUidShow'
 const displayName = '评论区 UID 显示'
 const uidClass = 'be-comment-uid'
 const userNameSelector = '.user-name, .sub-user-name, .user .name'
