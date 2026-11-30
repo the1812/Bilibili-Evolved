@@ -113,9 +113,15 @@ export const component = defineComponentMetadata({
       const darkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
       const componentSettings = getComponentSettings<Options>(name)
       const updatePageStyle = () => syncPageStyle(componentSettings.enabled)
+      let synchronizingEnabled = false
       const setEnabled = (dark: boolean) => {
         if (componentSettings.enabled !== dark) {
-          componentSettings.enabled = dark
+          synchronizingEnabled = true
+          try {
+            componentSettings.enabled = dark
+          } finally {
+            synchronizingEnabled = false
+          }
         }
         updatePageStyle()
       }
@@ -154,6 +160,14 @@ export const component = defineComponentMetadata({
       darkMediaQuery.addEventListener('change', () => {
         if (componentSettings.options.mode === DarkModeMode.FollowSystem) {
           update()
+        }
+      })
+      addComponentListener(name, (enabled: boolean) => {
+        if (
+          !synchronizingEnabled &&
+          componentSettings.options.mode !== DarkModeMode.FollowOfficial
+        ) {
+          applyOfficialTheme(enabled ? 'dark' : 'light')
         }
       })
       addComponentListener(`${name}.mode`, update)
