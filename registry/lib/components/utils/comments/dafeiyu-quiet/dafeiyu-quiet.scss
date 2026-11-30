@@ -1,0 +1,30 @@
+.dafeiyu-quiet-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text3, #9499a0);
+}
+
+.dafeiyu-quiet-note-text {
+  min-width: 0;
+}
+
+.dafeiyu-quiet-note-button {
+  all: unset;
+  cursor: pointer;
+  color: var(--brand_blue, #00aeec);
+  white-space: nowrap;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--brand_blue, #00aeec);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+}
