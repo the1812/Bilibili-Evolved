@@ -45,7 +45,7 @@ export class ComponentSettingsFeature extends SettingsFeature<ComponentMetadata>
       menu: () => getComponentMenuActions(this.metadata),
       registry: registryEntry('component', this.name),
       removal: isUserComponent(this.metadata)
-        ? { run: () => removeUserComponent(this.metadata), batch: true }
+        ? { run: () => removeUserComponent(this.metadata), confirm: true, batch: true }
         : undefined,
     }
   }
