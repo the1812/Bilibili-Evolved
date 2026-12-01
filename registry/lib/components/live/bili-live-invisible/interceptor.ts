@@ -21,7 +21,9 @@ const TARGET_ROOM_ID = '273022'
 
 const DEBUG = false
 const log = (...args: unknown[]) => {
-  if (DEBUG) console.info('[bili-live-invisible]', ...args)
+  if (DEBUG) {
+    console.info('[bili-live-invisible]', ...args)
+  }
 }
 
 interface RewriteOps {
@@ -74,7 +76,7 @@ function rewriteUrl(rawUrl: string): string {
     has: k => sp.has(k),
     del: k => sp.delete(k),
     set: (k, v) => sp.set(k, String(v)),
-    tag: 'url ' + u.pathname,
+    tag: `url ${u.pathname}`,
   })
   return hits.length ? u.toString() : rawUrl
 }
@@ -157,7 +159,8 @@ function rewriteBody(body: unknown): BodyInit | null {
 // 上报拦截规则（实测口径：367 条真实 HAR，遥测 26/26，误伤 0）
 // ══════════════════════════════════════════════════════════
 
-const STATIC_ASSET = /\.(js|css|png|jpe?g|gif|webp|svg|ico|ttf|woff2?|eot|svga|mp4|m4s|m3u8|wasm|map)(\?|#|$)/i
+const STATIC_ASSET =
+  /\.(js|css|png|jpe?g|gif|webp|svg|ico|ttf|woff2?|eot|svga|mp4|m4s|m3u8|wasm|map)(\?|#|$)/i
 
 interface BlockRule {
   name: string
@@ -168,10 +171,16 @@ const RULES: BlockRule[] = [
   { name: 'bili-data-log', test: u => /^https?:\/\/data\.bilibili\.com\//.test(u) },
   { name: 'bilivideo-data-log', test: u => /^https?:\/\/data\.bilivideo\.com\//.test(u) },
   { name: 'live-trace', test: u => /^https?:\/\/live-trace\.bilibili\.com\//.test(u) },
-  { name: 'tracker-conf', test: u => /^https?:\/\/api\.live\.bilibili\.com\/xlive\/open-interface\/v2\/tracker\//.test(u) },
+  {
+    name: 'tracker-conf',
+    test: u => /^https?:\/\/api\.live\.bilibili\.com\/xlive\/open-interface\/v2\/tracker\//.test(u),
+  },
   { name: 'rum-collect', test: u => /^https?:\/\/rumt-zh\.com\/collect\//.test(u) },
   { name: 'third-party-log', test: u => /^https?:\/\/nlog\.daxuesoutijiang\.com\//.test(u) },
-  { name: 'hdslb-log', test: u => /^https?:\/\/[^/]*hdslb\.com\/.*\/log\//i.test(u) && !STATIC_ASSET.test(u) },
+  {
+    name: 'hdslb-log',
+    test: u => /^https?:\/\/[^/]*hdslb\.com\/.*\/log\//i.test(u) && !STATIC_ASSET.test(u),
+  },
   { name: 'x-report', test: u => /^https?:\/\/api\.live\.bilibili\.com\/.*\/report/i.test(u) },
   { name: 'msg-report', test: u => /MsgReport/i.test(u) },
   { name: 'heartbeat-http', test: u => /\/heart[_/]?beat/i.test(u) },
@@ -186,16 +195,26 @@ const blockedRule = (url: string): BlockRule | undefined => {
   return r
 }
 
-const emptyOk = (): Response => new Response('{"code":0}', {
-  status: 200,
-  headers: { 'Content-Type': 'application/json' },
-})
+const emptyOk = (): Response =>
+  new Response('{"code":0}', {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  })
+
+const xhrRawUrls = new WeakMap<XMLHttpRequest, string>()
+let restore: (() => void) | undefined
 
 /** 安装四通道拦截（幂等安全：所有改写均有 try/catch 回落） */
 export function installBiliLiveInvisible(): void {
+  if (restore) {
+    return
+  }
+  const restorers: (() => void)[] = []
+
   // ── fetch ──
-  const rawFetch = window.fetch.bind(window)
-  window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const { fetch: rawFetch } = unsafeWindow
+  const callFetch = rawFetch.bind(unsafeWindow)
+  unsafeWindow.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     try {
       let url = ''
       let body: unknown = null
@@ -223,7 +242,7 @@ export function installBiliLiveInvisible(): void {
 
       // Request 对象的 body 在对象自身上，必须进入异步分支才检查得到
       if (!urlChanged && !bodyChanged && !isRequest) {
-        return rawFetch(input, init)
+        return callFetch(input, init)
       }
 
       // 3) Request 对象：异步读 body，只对 JSON 形态改写（防二进制被毁），其余原样放行
@@ -232,7 +251,7 @@ export function installBiliLiveInvisible(): void {
         const method = String(req.method || 'GET').toUpperCase()
         if (method === 'GET' || method === 'HEAD') {
           if (!urlChanged) {
-            return rawFetch(req, init)
+            return callFetch(req, init)
           }
           const cloned = new Request(newUrl, {
             method: req.method,
@@ -244,7 +263,7 @@ export function installBiliLiveInvisible(): void {
             referrer: req.referrer,
             integrity: req.integrity,
           })
-          return rawFetch(cloned, init)
+          return callFetch(cloned, init)
         }
         let bodyText: string | null = null
         let readFailed = false
@@ -254,15 +273,15 @@ export function installBiliLiveInvisible(): void {
           readFailed = true
         }
         if (readFailed) {
-          return rawFetch(req, init)
+          return callFetch(req, init)
         }
         const rewritten = bodyText ? rewriteJsonText(bodyText) : null
         const isJsonText = !!bodyText && /^\s*[[{]/.test(bodyText)
         if (!urlChanged && rewritten === null) {
-          return rawFetch(req, init)
+          return callFetch(req, init)
         }
         if (!isJsonText) {
-          return rawFetch(req, init)
+          return callFetch(req, init)
         }
         const cloned = new Request(newUrl, {
           method: req.method,
@@ -275,30 +294,38 @@ export function installBiliLiveInvisible(): void {
           referrer: req.referrer,
           integrity: req.integrity,
         })
-        return rawFetch(cloned, init)
+        return callFetch(cloned, init)
       }
 
-      const nextInit: RequestInit = Object.assign({}, init || {})
+      const nextInit: RequestInit = { ...(init || {}) }
       if (bodyChanged) {
         nextInit.body = newBody as BodyInit
       }
-      return rawFetch(newUrl, nextInit)
+      return callFetch(newUrl, nextInit)
     } catch (e) {
       log('fetch fallback', e)
-      return rawFetch(input, init)
+      return callFetch(input, init)
     }
   }
 
-  // ── XMLHttpRequest ──
-  const XHR = window.XMLHttpRequest
-  if (XHR) {
-    const rawOpen = XHR.prototype.open
-    const rawSend = XHR.prototype.send
+  restorers.push(() => {
+    unsafeWindow.fetch = rawFetch
+  })
 
-    XHR.prototype.open = function (this: XMLHttpRequest, method: string, url: string | URL, ...rest: unknown[]) {
+  // ── XMLHttpRequest ──
+  const { XMLHttpRequest: XHR } = unsafeWindow
+  if (XHR) {
+    const { open: rawOpen, send: rawSend } = XHR.prototype
+
+    XHR.prototype.open = function (
+      this: XMLHttpRequest,
+      method: string,
+      url: string | URL,
+      ...rest: unknown[]
+    ) {
       try {
-        this.__biliRawUrl = String(url)
-        const args = [method, rewriteUrl(this.__biliRawUrl), ...rest] as Parameters<typeof rawOpen>
+        xhrRawUrls.set(this, String(url))
+        const args = [method, rewriteUrl(String(url)), ...rest] as Parameters<typeof rawOpen>
         return rawOpen.apply(this, args)
       } catch (e) {
         log('xhr.open fallback', e)
@@ -306,22 +333,24 @@ export function installBiliLiveInvisible(): void {
       }
     }
 
-    XHR.prototype.send = function (this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null) {
+    XHR.prototype.send = function (
+      this: XMLHttpRequest,
+      body?: Document | XMLHttpRequestBodyInit | null,
+    ) {
       try {
-        if (blockedRule(this.__biliRawUrl || '')) {
-          const xhr = this
+        if (blockedRule(xhrRawUrls.get(this) || '')) {
           setTimeout(() => {
             const text = '{"code":0}'
-            Object.defineProperties(xhr, {
+            Object.defineProperties(this, {
               readyState: { value: 4, configurable: true },
               status: { value: 200, configurable: true },
               statusText: { value: 'OK', configurable: true },
               responseText: { value: text, configurable: true },
               response: { value: text, configurable: true },
             })
-            xhr.dispatchEvent(new Event('readystatechange'))
-            xhr.dispatchEvent(new Event('load'))
-            xhr.dispatchEvent(new Event('loadend'))
+            this.dispatchEvent(new Event('readystatechange'))
+            this.dispatchEvent(new Event('load'))
+            this.dispatchEvent(new Event('loadend'))
           }, 0)
           return
         }
@@ -332,20 +361,27 @@ export function installBiliLiveInvisible(): void {
           newBody = null
         }
         if (newBody === null) {
-          return rawSend.call(this, body)
+          rawSend.call(this, body)
+          return
         }
-        return rawSend.call(this, newBody)
+        rawSend.call(this, newBody)
       } catch (e) {
         log('xhr.send fallback', e)
-        return rawSend.call(this, body)
+        rawSend.call(this, body)
       }
     }
+
+    restorers.push(() => {
+      XHR.prototype.open = rawOpen
+      XHR.prototype.send = rawSend
+    })
   }
 
   // ── navigator.sendBeacon ──
-  if (navigator.sendBeacon) {
-    const rawBeacon = navigator.sendBeacon.bind(navigator)
-    navigator.sendBeacon = (url: string | URL, data?: BodyInit | null): boolean => {
+  if (unsafeWindow.navigator.sendBeacon) {
+    const { sendBeacon: rawBeacon } = unsafeWindow.navigator
+    const callBeacon = rawBeacon.bind(unsafeWindow.navigator)
+    unsafeWindow.navigator.sendBeacon = (url: string | URL, data?: BodyInit | null): boolean => {
       try {
         if (blockedRule(String(url))) {
           return true
@@ -357,16 +393,20 @@ export function installBiliLiveInvisible(): void {
         } catch (_) {
           newBody = null
         }
-        return rawBeacon(newUrl, newBody === null ? data : newBody)
+        return callBeacon(newUrl, newBody === null ? data : newBody)
       } catch (e) {
         log('beacon fallback', e)
-        return rawBeacon(url, data)
+        return callBeacon(url, data)
       }
     }
+
+    restorers.push(() => {
+      unsafeWindow.navigator.sendBeacon = rawBeacon
+    })
   }
 
   // ── WebSocket：改写鉴权/心跳帧 ──
-  const RawWS = window.WebSocket
+  const { WebSocket: RawWS } = unsafeWindow
   if (RawWS) {
     // 二进制字符串 → 字节；含 >0xFF 码元则不是二进制字符串
     const strToBytes = (s: string): Uint8Array | null => {
@@ -397,7 +437,11 @@ export function installBiliLiveInvisible(): void {
           if (data.length > 16) {
             bytes = strToBytes(data)
           }
-        } else if (data && typeof (data as ArrayBuffer).byteLength === 'number' && typeof (data as ArrayBuffer).slice === 'function') {
+        } else if (
+          data &&
+          typeof (data as ArrayBuffer).byteLength === 'number' &&
+          typeof (data as ArrayBuffer).slice === 'function'
+        ) {
           bytes = new Uint8Array(data as ArrayBuffer)
         } else if (ArrayBuffer.isView(data)) {
           const v = data as ArrayBufferView
@@ -449,10 +493,25 @@ export function installBiliLiveInvisible(): void {
       return ws
     } as unknown as typeof WebSocket
     Wrapped.prototype = RawWS.prototype
-    Wrapped.CONNECTING = RawWS.CONNECTING
-    Wrapped.OPEN = RawWS.OPEN
-    Wrapped.CLOSING = RawWS.CLOSING
-    Wrapped.CLOSED = RawWS.CLOSED
-    window.WebSocket = Wrapped
+    Object.assign(Wrapped, {
+      CONNECTING: RawWS.CONNECTING,
+      OPEN: RawWS.OPEN,
+      CLOSING: RawWS.CLOSING,
+      CLOSED: RawWS.CLOSED,
+    })
+    unsafeWindow.WebSocket = Wrapped
+
+    restorers.push(() => {
+      unsafeWindow.WebSocket = RawWS
+    })
   }
+
+  restore = () => {
+    restorers.reverse().forEach(fn => fn())
+    restore = undefined
+  }
+}
+
+export function uninstallBiliLiveInvisible(): void {
+  restore?.()
 }
