@@ -14,7 +14,6 @@ import {
   isBadgeVisible,
 } from './renderer'
 import {
-  ACTIVE_INSTANCE_ATTR,
   ActiveLeaderItem,
   BADGE_CLASS,
   BADGE_HIDDEN_CLASS,
@@ -24,15 +23,13 @@ import {
   DanmakuNodeState,
   DanmakuRole,
   DanmakuRoleType,
-  DocInstance,
   INFLATED_CLASS,
   MERGED_HIDDEN_CLASS,
+  MergeManagerInstance,
   NUM_SCALE_VAR,
   ROLL_DANMAKU_SELECTOR,
   SELF_MERGED_CLASS,
-  SUBDOC_STYLE_ID,
   SYMBOL_SCALE_VAR,
-  TAKEOVER_EVENT,
 } from './types'
 
 const CONTAINER_OBSERVER_CONFIG: MutationObserverInit = {
@@ -42,18 +39,17 @@ const CONTAINER_OBSERVER_CONFIG: MutationObserverInit = {
   attributeFilter: ['class'],
 }
 
-const BODY_OBSERVER_CONFIG: MutationObserverInit = {
-  childList: true,
-  subtree: true,
-}
-
-export const applyScaleCssVars = (targetDoc: Document, options: LiveDanmakuMergeOptions) => {
-  const docEl = targetDoc.documentElement
+export const applyScaleCssVars = (options: LiveDanmakuMergeOptions) => {
+  const docEl = document.documentElement
   if (!docEl) {
     return
   }
-  const symbolScale = Math.max(0, options.badgeSymbolScaleRatio)
-  const numScale = Math.max(0, options.badgeNumScaleRatio)
+  const symbolScale = Number.isFinite(options.badgeSymbolScaleRatio)
+    ? Math.max(0, options.badgeSymbolScaleRatio)
+    : 0
+  const numScale = Number.isFinite(options.badgeNumScaleRatio)
+    ? Math.max(0, options.badgeNumScaleRatio)
+    : 0
   docEl.style.setProperty(SYMBOL_SCALE_VAR, String(symbolScale / 100))
   docEl.style.setProperty(NUM_SCALE_VAR, String(numScale / 100))
   docEl.classList.toggle(BADGE_SYMBOL_HIDDEN_CLASS, symbolScale <= 0)
@@ -61,40 +57,14 @@ export const applyScaleCssVars = (targetDoc: Document, options: LiveDanmakuMerge
   docEl.classList.toggle(BADGE_HIDDEN_CLASS, symbolScale <= 0 && numScale <= 0)
 }
 
-const clearScaleCssVars = (targetDoc: Document) => {
-  const docEl = targetDoc.documentElement
+const clearScaleCssVars = () => {
+  const docEl = document.documentElement
   if (!docEl) {
     return
   }
   docEl.style.removeProperty(SYMBOL_SCALE_VAR)
   docEl.style.removeProperty(NUM_SCALE_VAR)
   docEl.classList.remove(BADGE_HIDDEN_CLASS, BADGE_SYMBOL_HIDDEN_CLASS, BADGE_NUM_HIDDEN_CLASS)
-}
-
-export const ensureSubDocStyle = (
-  targetDoc: Document,
-  cssText: string,
-  defaultStyleId: string,
-): HTMLStyleElement | null => {
-  if (targetDoc === document || !targetDoc.defaultView || targetDoc.defaultView.closed) {
-    return null
-  }
-  // 清理子框架可能预加载的冗余 instantStyle，统一由主文档控制样式生命周期
-  targetDoc.getElementById(defaultStyleId)?.remove()
-  const existing = targetDoc.getElementById(SUBDOC_STYLE_ID)
-  if (existing) {
-    return existing as HTMLStyleElement
-  }
-  const styleEl = targetDoc.createElement('style')
-  styleEl.id = SUBDOC_STYLE_ID
-  styleEl.setAttribute('data-be-style', '')
-  styleEl.textContent = cssText
-  const root = targetDoc.head || targetDoc.documentElement || targetDoc.body
-  if (!root) {
-    return null
-  }
-  root.appendChild(styleEl)
-  return styleEl
 }
 
 const isLeaderAlive = (
@@ -142,13 +112,18 @@ const buildNodeState = (
 })
 
 const createDanmakuProcessor = (
-  targetDoc: Document,
   getOptions: () => LiveDanmakuMergeOptions,
   nodeStateMgr: NodeStateManager,
   activeDanmakus: Map<string, ActiveLeaderItem>,
   rootAbortSignal: AbortSignal,
 ) => {
-  const renderer = createDanmakuRenderer(targetDoc, getOptions)
+  const renderer = createDanmakuRenderer(getOptions)
+  const endedNodes = new WeakSet<HTMLElement>()
+
+  const resetNode = (node: HTMLElement) => {
+    endedNodes.delete(node)
+    nodeStateMgr.reset(node, activeDanmakus)
+  }
 
   const cleanupActive = () => {
     const now = Date.now()
@@ -183,6 +158,10 @@ const createDanmakuProcessor = (
       event => {
         if (event.target === node && nodeStateMgr.get(node) === state) {
           nodeStateMgr.reset(node, activeDanmakus)
+          // 防止 reset 移除状态类引发的 class 变更在 show 类尚未移除时将已结束弹幕重新注册
+          if (node.classList.contains('bili-danmaku-x-show')) {
+            endedNodes.add(node)
+          }
         }
       },
       { signal: state.resetAbort.signal },
@@ -213,10 +192,17 @@ const createDanmakuProcessor = (
       return
     }
     if (!node.classList.contains('bili-danmaku-x-show')) {
+      endedNodes.delete(node)
       if (nodeStateMgr.has(node)) {
         nodeStateMgr.reset(node, activeDanmakus)
       }
       return
+    }
+    if (endedNodes.has(node)) {
+      if (!fromContentMutation) {
+        return
+      }
+      endedNodes.delete(node)
     }
 
     const existingState = nodeStateMgr.get(node)
@@ -304,6 +290,7 @@ const createDanmakuProcessor = (
     renderer,
     cleanupActive,
     processDanmakuNode,
+    resetNode,
   }
 }
 
@@ -323,7 +310,7 @@ const isOnlyBadgeMutations = (list: NodeList): boolean => {
 const createContainerMutationHandler = (
   getBoundContainer: () => Element | null,
   nodeStateMgr: NodeStateManager,
-  activeDanmakus: Map<string, ActiveLeaderItem>,
+  resetNode: (node: HTMLElement) => void,
   processDanmakuNode: (node: HTMLElement, fromContentMutation?: boolean) => void,
 ): MutationCallback => {
   const handleSubtreeMutation = (m: MutationRecord, boundContainer: Element | null) => {
@@ -353,11 +340,9 @@ const createContainerMutationHandler = (
       }
       const el = removed as HTMLElement
       if (isRollDanmakuElement(el)) {
-        nodeStateMgr.reset(el, activeDanmakus)
+        resetNode(el)
       } else {
-        el.querySelectorAll<HTMLElement>(ROLL_DANMAKU_SELECTOR).forEach(dm =>
-          nodeStateMgr.reset(dm, activeDanmakus),
-        )
+        el.querySelectorAll<HTMLElement>(ROLL_DANMAKU_SELECTOR).forEach(dm => resetNode(dm))
       }
     }
   }
@@ -371,7 +356,7 @@ const createContainerMutationHandler = (
       const el = added as HTMLElement
       if (isRollDanmakuElement(el)) {
         if (nodeStateMgr.has(el) && !el.classList.contains('bili-danmaku-x-show')) {
-          nodeStateMgr.reset(el, activeDanmakus)
+          resetNode(el)
         }
         processDanmakuNode(el)
       } else {
@@ -411,52 +396,16 @@ const createContainerMutationHandler = (
   }
 }
 
-const createBodyMutationHandler =
-  (onContainerFound: () => void): MutationCallback =>
-  mutations => {
-    for (let i = 0; i < mutations.length; i++) {
-      const m = mutations[i]
-      if (m.type !== 'childList') {
-        continue
-      }
-      for (let j = 0; j < m.addedNodes.length; j++) {
-        const added = m.addedNodes[j]
-        if (added.nodeType !== Node.ELEMENT_NODE) {
-          continue
-        }
-        const el = added as Element
-        if (
-          el.matches(DANMAKU_CONTAINER_SELECTOR) ||
-          el.querySelector(DANMAKU_CONTAINER_SELECTOR)
-        ) {
-          onContainerFound()
-          return
-        }
-      }
-    }
-  }
-
-export const initMergeManagerForDoc = (
-  targetDoc: Document,
+export const initMergeManager = (
+  initialContainer: Element,
   getOptions: () => LiveDanmakuMergeOptions,
-  loadSubDocCss: () => Promise<string>,
-  defaultStyleId: string,
-  onInstanceRemoved: (cleanup: () => void) => void,
-): DocInstance => {
-  const instanceToken = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-  const targetWin = targetDoc.defaultView || window
-  targetDoc.dispatchEvent(
-    new targetWin.CustomEvent(TAKEOVER_EVENT, { detail: { token: instanceToken } }),
-  )
-  targetDoc.documentElement?.setAttribute(ACTIVE_INSTANCE_ATTR, instanceToken)
-
-  applyScaleCssVars(targetDoc, getOptions())
+): MergeManagerInstance => {
+  applyScaleCssVars(getOptions())
 
   const nodeStateMgr = createNodeStateManager()
   const activeDanmakus = new Map<string, ActiveLeaderItem>()
   const abortController = new AbortController()
-  const { renderer, cleanupActive, processDanmakuNode } = createDanmakuProcessor(
-    targetDoc,
+  const { renderer, cleanupActive, processDanmakuNode, resetNode } = createDanmakuProcessor(
     getOptions,
     nodeStateMgr,
     activeDanmakus,
@@ -464,27 +413,15 @@ export const initMergeManagerForDoc = (
   )
 
   let boundContainer: Element | null = null
-  let observedTarget: Node | null = null
   let observer: MutationObserver | null = null
-  let injectedSubDocStyle: HTMLStyleElement | null = null
-  let cachedSubDocCss: string | null = null
   let cleaned = false
 
   const handleContainerMutations = createContainerMutationHandler(
     () => boundContainer,
     nodeStateMgr,
-    activeDanmakus,
+    resetNode,
     processDanmakuNode,
   )
-
-  if (targetDoc !== document) {
-    loadSubDocCss().then(cssText => {
-      cachedSubDocCss = cssText
-      if (!cleaned) {
-        injectedSubDocStyle = ensureSubDocStyle(targetDoc, cssText, defaultStyleId)
-      }
-    })
-  }
 
   const attachToContainer = (container: Element) => {
     observer?.disconnect()
@@ -495,7 +432,6 @@ export const initMergeManagerForDoc = (
     )
     observer = nextObserver
     boundContainer = container
-    observedTarget = container
 
     const dms = filterNestedDanmaku(container.querySelectorAll<HTMLElement>(ROLL_DANMAKU_SELECTOR))
     for (let i = 0; i < dms.length; i++) {
@@ -503,7 +439,7 @@ export const initMergeManagerForDoc = (
     }
   }
 
-  const ensureContainerAttached = () => {
+  const rebindContainer = () => {
     if (cleaned) {
       return
     }
@@ -511,27 +447,10 @@ export const initMergeManagerForDoc = (
       observer?.disconnect()
       observer = null
       boundContainer = null
-      observedTarget = null
     }
-
-    const container = targetDoc.querySelector(DANMAKU_CONTAINER_SELECTOR)
+    const container = document.querySelector(DANMAKU_CONTAINER_SELECTOR)
     if (container && container !== boundContainer) {
       attachToContainer(container)
-      return
-    }
-    if (
-      !boundContainer &&
-      targetDoc.body &&
-      (observedTarget !== targetDoc.body || !observedTarget.isConnected)
-    ) {
-      observer?.disconnect()
-      const [nextObserver] = mutationObserve(
-        [targetDoc.body],
-        BODY_OBSERVER_CONFIG,
-        createBodyMutationHandler(ensureContainerAttached),
-      )
-      observer = nextObserver
-      observedTarget = targetDoc.body
     }
   }
 
@@ -542,7 +461,6 @@ export const initMergeManagerForDoc = (
       return
     }
     cleaned = true
-    onInstanceRemoved(cleanup)
 
     abortController.abort()
     if (patrolTimer !== null) {
@@ -551,66 +469,34 @@ export const initMergeManagerForDoc = (
     }
     observer?.disconnect()
     observer = null
-    observedTarget = null
     boundContainer = null
     activeDanmakus.clear()
 
-    if (!targetDoc.defaultView || targetDoc.defaultView.closed) {
-      return
-    }
-    clearScaleCssVars(targetDoc)
-    if (targetDoc !== document) {
-      ;(injectedSubDocStyle || targetDoc.getElementById(SUBDOC_STYLE_ID))?.remove()
-    }
-    if (targetDoc.documentElement?.getAttribute(ACTIVE_INSTANCE_ATTR) === instanceToken) {
-      targetDoc.documentElement.removeAttribute(ACTIVE_INSTANCE_ATTR)
-    }
-
-    targetDoc
+    clearScaleCssVars()
+    document
       .querySelectorAll<HTMLElement>(
         `.${MERGED_HIDDEN_CLASS}, .${INFLATED_CLASS}, .${SELF_MERGED_CLASS}`,
       )
       .forEach(node => nodeStateMgr.reset(node, activeDanmakus))
-    targetDoc.querySelectorAll<HTMLElement>(`.${BADGE_CLASS}`).forEach(badge => badge.remove())
+    document.querySelectorAll<HTMLElement>(`.${BADGE_CLASS}`).forEach(badge => badge.remove())
   }
 
-  targetDoc.addEventListener(
-    TAKEOVER_EVENT,
-    event => {
-      const incomingToken = (event as CustomEvent<{ token?: string }>).detail?.token
-      if (incomingToken && incomingToken !== instanceToken) {
-        cleanup()
-      }
-    },
-    { signal: abortController.signal },
-  )
-
-  ensureContainerAttached()
+  attachToContainer(initialContainer)
 
   // 监听全屏切换，实现瞬时重绑（消除巡检延迟）
-  const onFullscreenChange = () => ensureContainerAttached()
-  targetDoc.addEventListener('fullscreenchange', onFullscreenChange, {
+  document.addEventListener('fullscreenchange', rebindContainer, {
     signal: abortController.signal,
   })
-  targetDoc.addEventListener('webkitfullscreenchange', onFullscreenChange, {
+  document.addEventListener('webkitfullscreenchange', rebindContainer, {
     signal: abortController.signal,
   })
 
   patrolTimer = window.setInterval(() => {
-    if (!targetDoc.defaultView || targetDoc.defaultView.closed) {
-      cleanup()
-      return
-    }
-    if (cachedSubDocCss) {
-      ensureSubDocStyle(targetDoc, cachedSubDocCss, defaultStyleId)
-    }
     cleanupActive()
-    ensureContainerAttached()
+    rebindContainer()
   }, 2000)
 
   return {
-    targetDoc,
-    activeDanmakus,
     syncBadges: () => {
       if (!isBadgeVisible(getOptions())) {
         return

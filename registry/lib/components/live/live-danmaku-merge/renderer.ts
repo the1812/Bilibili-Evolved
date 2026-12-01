@@ -103,20 +103,17 @@ export type NodeStateManager = ReturnType<typeof createNodeStateManager>
 export const isBadgeVisible = (options: LiveDanmakuMergeOptions) =>
   options.badgeSymbolScaleRatio > 0 || options.badgeNumScaleRatio > 0
 
-export const createDanmakuRenderer = (
-  targetDoc: Document,
-  getOptions: () => LiveDanmakuMergeOptions,
-) => {
+export const createDanmakuRenderer = (getOptions: () => LiveDanmakuMergeOptions) => {
   let cachedBadgeTpl: HTMLTemplateElement | null = null
   let cachedBadgeSheet: CSSStyleSheet | null = null
 
   const getBadgeTemplate = (): HTMLTemplateElement => {
     if (!cachedBadgeTpl) {
-      cachedBadgeTpl = targetDoc.createElement('template')
-      const symbolSpan = targetDoc.createElement('span')
+      cachedBadgeTpl = document.createElement('template')
+      const symbolSpan = document.createElement('span')
       symbolSpan.className = 'badge-symbol'
       symbolSpan.textContent = '×'
-      const numSpan = targetDoc.createElement('span')
+      const numSpan = document.createElement('span')
       numSpan.className = 'badge-num'
       cachedBadgeTpl.content.append(symbolSpan, numSpan)
     }
@@ -125,8 +122,7 @@ export const createDanmakuRenderer = (
 
   const getBadgeSheet = (): CSSStyleSheet => {
     if (!cachedBadgeSheet) {
-      const win = targetDoc.defaultView || window
-      cachedBadgeSheet = new win.CSSStyleSheet()
+      cachedBadgeSheet = new CSSStyleSheet()
       cachedBadgeSheet.replaceSync(badgeShadowCss)
     }
     return cachedBadgeSheet
@@ -139,7 +135,7 @@ export const createDanmakuRenderer = (
         return parsed
       }
     }
-    const computed = parseFloat(targetDoc.defaultView?.getComputedStyle(el).fontSize || '')
+    const computed = parseFloat(window.getComputedStyle(el).fontSize || '')
     return computed > 0 ? computed : 25
   }
 
@@ -160,7 +156,7 @@ export const createDanmakuRenderer = (
     }
     let badge = el.querySelector(`.${BADGE_CLASS}`) as HTMLElement | null
     if (!badge) {
-      badge = targetDoc.createElement('span')
+      badge = document.createElement('span')
       badge.className = BADGE_CLASS
       const shadow = badge.attachShadow({ mode: 'open' })
       shadow.adoptedStyleSheets = [getBadgeSheet()]

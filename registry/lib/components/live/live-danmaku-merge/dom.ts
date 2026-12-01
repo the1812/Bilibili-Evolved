@@ -8,7 +8,12 @@ import {
   ROLL_DANMAKU_SELECTOR,
 } from './types'
 
-const IGNORED_CLASS_PARTS = [BADGE_CLASS, 'fans-medal', 'medal', 'guard-icon', 'admin-icon']
+const IGNORED_CONTENT_CLASS_PARTS = ['medal', 'guard-icon', 'admin-icon', 'bili-danmaku-x-icon']
+const IGNORED_CLASS_PARTS = [BADGE_CLASS, ...IGNORED_CONTENT_CLASS_PARTS]
+const RICH_DANMAKU_SELECTOR = [
+  'img',
+  ...IGNORED_CONTENT_CLASS_PARTS.map(part => `[class*="${part}"]`),
+].join(', ')
 
 export const normalizeDanmakuText = (text: string): string => {
   if (!text) {
@@ -92,29 +97,6 @@ export const extractSelfBorderColor = (el: HTMLElement): string | null => {
   return borderColor
 }
 
-const tryFastExtractText = (el: HTMLElement): string | null => {
-  const { firstChild, childNodes } = el
-  if (childNodes.length !== 1 || !firstChild) {
-    return null
-  }
-  if (firstChild.nodeType === Node.TEXT_NODE) {
-    return (firstChild.textContent || '').trim()
-  }
-  if (firstChild.nodeType !== Node.ELEMENT_NODE) {
-    return null
-  }
-  const wrapper = firstChild as HTMLElement
-  if (wrapper.tagName === 'IMG' || wrapper.querySelector('img')) {
-    return null
-  }
-  const classStr = getClassString(wrapper)
-  if (classStr.includes('badge') || classStr.includes('medal') || classStr.includes('icon')) {
-    return null
-  }
-  const text = (wrapper.textContent || '').trim()
-  return text || null
-}
-
 const formatEmojiToken = (img: HTMLImageElement): string => {
   const alt = img.getAttribute('alt')
   if (alt) {
@@ -125,50 +107,42 @@ const formatEmojiToken = (img: HTMLImageElement): string => {
   return `[emoji:${cleanSrc}]`
 }
 
+const isIgnoredElement = (el: Element): boolean => {
+  const classStr = getClassString(el)
+  return IGNORED_CLASS_PARTS.some(part => classStr.includes(part))
+}
+
+const collectDanmakuText = (node: Node): string => {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return node.textContent || ''
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) {
+    return ''
+  }
+  const el = node as HTMLElement
+  if (isIgnoredElement(el)) {
+    return ''
+  }
+  if (el.tagName === 'IMG') {
+    return formatEmojiToken(el as HTMLImageElement)
+  }
+  let text = ''
+  for (const child of el.childNodes) {
+    text += collectDanmakuText(child)
+  }
+  return text
+}
+
 export const extractDanmakuText = (el: HTMLElement): string => {
   if (!el) {
     return ''
   }
-  const fastText = tryFastExtractText(el)
-  if (fastText !== null) {
-    return fastText
+  if (!el.querySelector(RICH_DANMAKU_SELECTOR)) {
+    return (el.textContent || '').trim()
   }
-
   let text = ''
-  const stack: Node[] = [el]
-  while (stack.length > 0) {
-    const node = stack.pop()
-    if (!node) {
-      continue
-    }
-    if (node.nodeType === Node.TEXT_NODE) {
-      text += node.textContent || ''
-      continue
-    }
-    if (node.nodeType !== Node.ELEMENT_NODE) {
-      continue
-    }
-
-    const element = node as HTMLElement
-    const classStr = getClassString(element)
-    if (IGNORED_CLASS_PARTS.some(part => classStr.includes(part))) {
-      continue
-    }
-
-    if (classStr.includes('emoji') || classStr.includes('emoticon') || element.tagName === 'IMG') {
-      const img =
-        element.tagName === 'IMG' ? (element as HTMLImageElement) : element.querySelector('img')
-      if (img) {
-        text += formatEmojiToken(img)
-        continue
-      }
-    }
-
-    // 倒序入栈以保持正序遍历
-    const children = node.childNodes
-    for (let i = children.length - 1; i >= 0; i--) {
-      stack.push(children[i])
-    }
+  for (const child of el.childNodes) {
+    text += collectDanmakuText(child)
   }
   return text.trim()
 }

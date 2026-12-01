@@ -4,10 +4,6 @@ export const ROLL_DANMAKU_SELECTOR = '.bili-danmaku-x-dm, .bili-dm, .danmaku-ite
 export const DANMAKU_CONTAINER_SELECTOR = '.danmaku-item-container'
 export const INFLATED_IMG_SELECTOR = 'img:not(.fans-medal-item):not(.guard-icon):not(.admin-icon)'
 
-export const SUBDOC_STYLE_ID = 'bili-danmaku-merge-style'
-export const ACTIVE_INSTANCE_ATTR = 'data-be-dm-merge-active'
-export const TAKEOVER_EVENT = 'be-live-danmaku-merge:takeover'
-
 export const SYMBOL_SCALE_VAR = '--bili-dm-symbol-scale'
 export const NUM_SCALE_VAR = '--bili-dm-num-scale'
 export const SELF_BORDER_COLOR_VAR = '--bili-dm-self-border-color'
@@ -61,9 +57,7 @@ export interface ActiveLeaderItem {
   baseFontSize: number
 }
 
-export interface DocInstance {
-  targetDoc: Document
-  activeDanmakus: Map<string, ActiveLeaderItem>
+export interface MergeManagerInstance {
   syncBadges: () => void
   cleanup: () => void
 }
