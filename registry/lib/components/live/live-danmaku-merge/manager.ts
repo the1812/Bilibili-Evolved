@@ -69,14 +69,17 @@ const clearScaleCssVars = () => {
 
 const isLeaderAlive = (
   nodeStateMgr: NodeStateManager,
+  boundContainer: Element | null,
   normKey: string,
   item: ActiveLeaderItem,
   now: number,
 ): boolean => {
   const state = nodeStateMgr.get(item.el)
   return Boolean(
-    item.el &&
+    boundContainer &&
+      item.el &&
       item.el.isConnected &&
+      item.el.parentNode === boundContainer &&
       item.el.classList.contains('bili-danmaku-x-show') &&
       now - item.birthTime <= item.maxMergeAgeMs &&
       state &&
@@ -113,6 +116,7 @@ const buildNodeState = (
 
 const createDanmakuProcessor = (
   getOptions: () => LiveDanmakuMergeOptions,
+  getBoundContainer: () => Element | null,
   nodeStateMgr: NodeStateManager,
   activeDanmakus: Map<string, ActiveLeaderItem>,
   rootAbortSignal: AbortSignal,
@@ -127,8 +131,9 @@ const createDanmakuProcessor = (
 
   const cleanupActive = () => {
     const now = Date.now()
+    const boundContainer = getBoundContainer()
     for (const [key, item] of activeDanmakus.entries()) {
-      if (!isLeaderAlive(nodeStateMgr, key, item, now)) {
+      if (!isLeaderAlive(nodeStateMgr, boundContainer, key, item, now)) {
         activeDanmakus.delete(key)
       }
     }
@@ -139,7 +144,7 @@ const createDanmakuProcessor = (
     if (!item) {
       return null
     }
-    if (!isLeaderAlive(nodeStateMgr, normKey, item, Date.now())) {
+    if (!isLeaderAlive(nodeStateMgr, getBoundContainer(), normKey, item, Date.now())) {
       activeDanmakus.delete(normKey)
       return null
     }
@@ -405,16 +410,17 @@ export const initMergeManager = (
   const nodeStateMgr = createNodeStateManager()
   const activeDanmakus = new Map<string, ActiveLeaderItem>()
   const abortController = new AbortController()
+  let boundContainer: Element | null = null
+  let observer: MutationObserver | null = null
+  let cleaned = false
+
   const { renderer, cleanupActive, processDanmakuNode, resetNode } = createDanmakuProcessor(
     getOptions,
+    () => boundContainer,
     nodeStateMgr,
     activeDanmakus,
     abortController.signal,
   )
-
-  let boundContainer: Element | null = null
-  let observer: MutationObserver | null = null
-  let cleaned = false
 
   const handleContainerMutations = createContainerMutationHandler(
     () => boundContainer,
@@ -423,8 +429,27 @@ export const initMergeManager = (
     processDanmakuNode,
   )
 
-  const attachToContainer = (container: Element) => {
+  const resetManagedNodesIn = (root: ParentNode) => {
+    root
+      .querySelectorAll<HTMLElement>(
+        `.${MERGED_HIDDEN_CLASS}, .${INFLATED_CLASS}, .${SELF_MERGED_CLASS}`,
+      )
+      .forEach(resetNode)
+  }
+
+  const detachBoundContainer = () => {
     observer?.disconnect()
+    observer = null
+    if (boundContainer) {
+      resetManagedNodesIn(boundContainer)
+      boundContainer = null
+    }
+    Array.from(activeDanmakus.values()).forEach(item => resetNode(item.el))
+    activeDanmakus.clear()
+  }
+
+  const attachToContainer = (container: Element) => {
+    detachBoundContainer()
     const [nextObserver] = mutationObserve(
       [container],
       CONTAINER_OBSERVER_CONFIG,
@@ -444,9 +469,7 @@ export const initMergeManager = (
       return
     }
     if (boundContainer && !boundContainer.isConnected) {
-      observer?.disconnect()
-      observer = null
-      boundContainer = null
+      detachBoundContainer()
     }
     const container = document.querySelector(DANMAKU_CONTAINER_SELECTOR)
     if (container && container !== boundContainer) {
@@ -467,17 +490,10 @@ export const initMergeManager = (
       window.clearInterval(patrolTimer)
       patrolTimer = null
     }
-    observer?.disconnect()
-    observer = null
-    boundContainer = null
-    activeDanmakus.clear()
+    detachBoundContainer()
 
     clearScaleCssVars()
-    document
-      .querySelectorAll<HTMLElement>(
-        `.${MERGED_HIDDEN_CLASS}, .${INFLATED_CLASS}, .${SELF_MERGED_CLASS}`,
-      )
-      .forEach(node => nodeStateMgr.reset(node, activeDanmakus))
+    resetManagedNodesIn(document)
     document.querySelectorAll<HTMLElement>(`.${BADGE_CLASS}`).forEach(badge => badge.remove())
   }
 
