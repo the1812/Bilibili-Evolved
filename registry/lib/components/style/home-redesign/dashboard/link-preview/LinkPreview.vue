@@ -12,27 +12,34 @@
       <h2 id="dashboard-home-link-preview-title" :title="previewTitle">
         {{ previewTitle }}
       </h2>
-      <form method="dialog" class="dashboard-home-link-preview-actions">
+      <div class="dashboard-home-link-preview-actions">
         <a v-if="previewUrl" :href="previewUrl.href" target="_blank" rel="noopener">
           在新标签页打开
         </a>
-        <button
-          ref="dockButton"
-          type="button"
+        <VButton
+          type="transparent"
+          icon
           :aria-label="dockButtonLabel"
           :title="dockButtonLabel"
           @click="toggleDocked"
         >
           <VIcon
             :icon="isDocked ? 'mdi-chevron-up' : 'mdi-chevron-down'"
-            :size="18"
+            :size="24"
             aria-hidden="true"
           />
-        </button>
-        <button type="submit" aria-label="关闭预览" title="关闭预览" autofocus>
-          <VIcon icon="mdi-close" :size="18" aria-hidden="true" />
-        </button>
-      </form>
+        </VButton>
+        <VButton
+          type="transparent"
+          icon
+          aria-label="关闭预览"
+          title="关闭预览"
+          autofocus
+          @click="dialogElement?.close()"
+        >
+          <VIcon icon="mdi-close" :size="24" aria-hidden="true" />
+        </VButton>
+      </div>
     </header>
     <iframe
       v-if="requestedUrl"
@@ -48,15 +55,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
-import { VIcon } from '@/ui'
+import { computed, nextTick, ref, shallowRef } from 'vue'
+import { VButton, VIcon } from '@/ui'
 import { formatLink, isHttp } from '../shared/urls'
-
-const previewUrlPollIntervalMs = 1000
 
 const dialogElement = ref<HTMLDialogElement>()
 const headerElement = ref<HTMLElement>()
-const dockButton = ref<HTMLButtonElement>()
 const iframeElement = ref<HTMLIFrameElement>()
 const isDocked = ref(false)
 const dockHeaderBlockSize = ref<number>()
@@ -79,9 +83,6 @@ const updatePreviewUrl = () => {
   const href = iframeElement.value?.contentDocument?.URL
   if (!href) {
     iframeUrl.value = undefined
-    return
-  }
-  if (iframeUrl.value?.href === href) {
     return
   }
   const url = new URL(href)
@@ -111,7 +112,6 @@ const toggleDocked = () => {
     dockHeaderBlockSize.value = headerElement.value?.offsetHeight
   }
   setDocked(element, !isDocked.value)
-  dockButton.value?.focus({ preventScroll: true })
 }
 
 const openPreview = (url: URL) => {
@@ -151,15 +151,6 @@ const clearPreview = async () => {
     iframeUrl.value = undefined
   }
 }
-
-watch(iframeElement, (element, _, onCleanup) => {
-  if (!element) {
-    return
-  }
-  // Same-document navigations can change the URL without firing load.
-  const timer = window.setInterval(updatePreviewUrl, previewUrlPollIntervalMs)
-  onCleanup(() => window.clearInterval(timer))
-})
 
 defineExpose({ openPreview })
 </script>

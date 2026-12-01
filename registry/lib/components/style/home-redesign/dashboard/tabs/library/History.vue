@@ -2,41 +2,48 @@
   <div class="dashboard-home-card-view dashboard-home-library">
     <VEmpty v-if="!uid">登录后查看历史记录</VEmpty>
     <template v-else>
-      <LibraryToolbar :value="keyword" @input="keyword = $event">
+      <LibraryToolbar
+        search-label-id="dashboard-home-history-search-label"
+        :value="keyword"
+        @input="keyword = $event"
+      >
         <template #filters>
-          <label>
-            <span>历史记录类型</span>
-            <select v-model="historyType">
-              <option v-for="filter in navbarFilterTypes" :key="filter.name" :value="filter.name">
-                {{ filter.displayName }}
-              </option>
-            </select>
-          </label>
+          <div class="dashboard-home-library-filter">
+            <span id="dashboard-home-history-type-label">历史记录类型</span>
+            <VDropdown
+              v-model="historyFilter"
+              :items="historyFilters"
+              aria-labelledby="dashboard-home-history-type-label"
+            />
+          </div>
         </template>
         <template #actions>
-          <button
-            type="button"
-            class="dashboard-home-history-recording-toggle"
+          <AsyncButton
+            icon
             :title="recordingAction.label"
             :aria-label="recordingAction.label"
-            :aria-disabled="recordingBusy ? 'true' : undefined"
+            :disabled="recordingBusy"
             @click="toggleRecording"
           >
             <VIcon :icon="recordingAction.icon" :size="14" aria-hidden="true" />
-          </button>
+          </AsyncButton>
           <a :href="dashboardUrls.history" target="_blank" rel="noopener">查看完整历史记录</a>
         </template>
       </LibraryToolbar>
       <LibraryCards :entries="filteredEntries" :group-by-date="groupByDate">
-        <ListStatus
-          ref="loadTarget"
-          class="dashboard-home-card-list-end"
-          :loading="loading"
-          :failed="failed"
-          :has-more="hasMore"
-          :empty="emptyMessage"
-          @load="loadNext"
-        />
+        <div class="dashboard-home-card-list-end" role="status">
+          <VLoading v-if="loading && keyword.trim()" role="progressbar" aria-label="正在加载" />
+          <ScrollTrigger
+            v-else-if="hasMore && !keyword.trim()"
+            ref="scrollTrigger"
+            detect-viewport
+            @trigger="loadNext"
+          >
+            <template v-if="failed" #default>加载失败，重试</template>
+          </ScrollTrigger>
+          <VEmpty v-else-if="failed">加载失败</VEmpty>
+          <VEmpty v-else-if="emptyMessage">{{ emptyMessage }}</VEmpty>
+        </div>
       </LibraryCards>
       <DashboardHomeOperations :refresh-disabled="loading" @refresh="refreshHistory" />
     </template>
@@ -46,14 +53,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { getUID } from '@/core/utils'
-import { VEmpty, VIcon } from '@/ui'
-import { HistoryType, navbarFilterTypes } from '../../../../custom-navbar/history/types'
+import { AsyncButton, ScrollTrigger, VDropdown, VEmpty, VIcon, VLoading } from '@/ui'
 import { useDashboardOption } from '../../options'
 import DashboardHomeOperations from '../../shared/DashboardHomeOperations.vue'
-import ListStatus from '../../shared/ListStatus.vue'
 import { dashboardUrls } from '../../shared/urls'
 import { usePagedList } from '../../shared/use-paged-list'
-import { getHistoryPage } from './history-api'
+import { getHistoryPage, historyFilters } from './history-api'
 import LibraryCards from './LibraryCards.vue'
 import LibraryToolbar from './LibraryToolbar.vue'
 import { filterLibraryEntries, getLibraryEmptyMessage, type LibraryEntry } from './library'
@@ -61,7 +66,7 @@ import { useHistoryRecording } from './use-history-recording'
 
 const uid = getUID()
 const groupByDate = useDashboardOption('historyGroupByDate')
-const historyType = ref(HistoryType.All)
+const historyFilter = ref(historyFilters[0])
 const keyword = ref('')
 const {
   action: recordingAction,
@@ -74,15 +79,14 @@ const {
   loading,
   failed,
   hasMore,
-  loadTarget,
+  scrollTrigger,
   loadNext,
   refresh: refreshEntries,
 } = usePagedList<LibraryEntry, string>({
-  source: () => (uid ? historyType.value : undefined),
-  fetchPage: cursor => getHistoryPage(historyType.value, cursor),
+  source: () => (uid ? historyFilter.value.name : undefined),
+  fetchPage: cursor => getHistoryPage(historyFilter.value.name, cursor),
   getKey: item => item.id,
   logName: '仪表盘首页历史',
-  autoLoad: () => !keyword.value.trim(),
 })
 const filteredEntries = computed(() => filterLibraryEntries(entries.value, keyword.value))
 const emptyMessage = computed(() =>

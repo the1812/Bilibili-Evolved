@@ -36,15 +36,12 @@
             </CardGridItem>
           </CardDateGroup>
         </div>
-        <ListStatus
-          ref="loadTarget"
-          class="dashboard-home-card-list-end"
-          :loading="loading"
-          :failed="failed"
-          :has-more="hasMore"
-          :empty="!hasMore && !followings.length ? '关注列表为空' : ''"
-          @load="loadNext"
-        />
+        <div class="dashboard-home-card-list-end" role="status">
+          <ScrollTrigger v-if="hasMore" ref="scrollTrigger" detect-viewport @trigger="loadNext">
+            <template v-if="failed" #default>加载失败，重试</template>
+          </ScrollTrigger>
+          <VEmpty v-else-if="!followings.length">关注列表为空</VEmpty>
+        </div>
       </CardCollection>
       <DashboardHomeOperations :refresh-disabled="loading" @refresh="refresh" />
     </template>
@@ -56,14 +53,13 @@ import { computed } from 'vue'
 import UpInfo from '@/components/feeds/UpInfo.vue'
 import { getUID } from '@/core/utils'
 import { formatDate } from '@/core/utils/formatters'
-import { VEmpty } from '@/ui'
+import { ScrollTrigger, VEmpty } from '@/ui'
 import { useDashboardOption } from '../../options'
 import CardCollection from '../../shared/cards/CardCollection.vue'
 import CardDateGroup from '../../shared/cards/CardDateGroup.vue'
 import CardGridItem from '../../shared/cards/CardGridItem.vue'
 import { getCardList } from '../../shared/cards/card-list'
 import DashboardHomeOperations from '../../shared/DashboardHomeOperations.vue'
-import ListStatus from '../../shared/ListStatus.vue'
 import { usePagedList } from '../../shared/use-paged-list'
 import { getFollowingsPage, type Following } from './followings-api'
 
@@ -74,7 +70,7 @@ const {
   loading,
   failed,
   hasMore,
-  loadTarget,
+  scrollTrigger,
   loadNext,
   refresh,
 } = usePagedList<Following, number>({

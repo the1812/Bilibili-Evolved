@@ -135,19 +135,14 @@
 
 .dashboard-home-inbox {
   &-category {
-    --dashboard-home-button-highlight-background: transparent;
-
     inline-size: 100%;
-    padding-inline: 0;
     text-align: start;
-
-    &:not([aria-disabled='true']):is(:hover, :focus-visible),
-    &[aria-expanded='true'] {
-      color: var(--theme-color);
+    > .content-container {
+      gap: var(--dashboard-home-space-sm);
     }
 
-    &[aria-disabled='true'] {
-      cursor: wait;
+    &[aria-expanded='true'] > .content-container {
+      color: var(--theme-color);
     }
   }
 
@@ -168,18 +163,6 @@
 
     time {
       flex: none;
-    }
-  }
-
-  &-result {
-    margin: 0;
-
-    &:empty {
-      position: absolute;
-    }
-
-    &:focus-visible {
-      @include dashboard-focus-ring();
     }
   }
 

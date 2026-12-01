@@ -7,26 +7,23 @@
       </header>
       <ul v-if="counts || !countsLoading" class="dashboard-home-account-list" role="list">
         <li v-for="(category, key) in inboxCategories" :key="key">
-          <button
-            type="button"
+          <VButton
+            type="transparent"
             class="dashboard-home-account-row dashboard-home-inbox-category"
             :aria-expanded="selected === key ? 'true' : 'false'"
             :aria-controls="selected === key ? 'dashboard-home-inbox-details' : undefined"
-            :aria-disabled="reading ? 'true' : undefined"
+            :disabled="reading"
             @click="selectCategory(key)"
           >
             <span class="dashboard-home-account-row-text">{{ category.label }}</span>
             <strong>{{ counts?.[key] ?? '—' }}</strong>
-          </button>
+          </VButton>
         </li>
       </ul>
-      <ListStatus
-        v-if="(countsLoading && !counts) || countsFailed"
-        :loading="countsLoading"
-        :failed="countsFailed"
-        error="未读消息数加载失败"
-        @load="refresh"
-      />
+      <div v-if="(countsLoading && !counts) || countsFailed" role="status">
+        <VLoading v-if="countsLoading" role="progressbar" aria-label="正在加载未读消息数" />
+        <VEmpty v-else>未读消息数加载失败</VEmpty>
+      </div>
     </section>
 
     <section
@@ -49,14 +46,15 @@
       <p v-if="confirmLoad && !loading" class="dashboard-home-inbox-text">
         加载后，B 站可能会将这些消息标为已读。
       </p>
-      <ListStatus
-        :loading="loading"
-        :failed="failed"
-        :has-more="confirmLoad"
-        error="消息加载失败"
-        load-label="加载消息"
-        @load="loadSelected"
-      />
+      <div v-if="loading || failed || confirmLoad" role="status">
+        <VButton v-if="confirmLoad" :disabled="loading" @click="loadSelected">
+          <template v-if="loading">正在加载消息</template>
+          <template v-else-if="failed">消息加载失败，重试</template>
+          <template v-else>加载消息</template>
+        </VButton>
+        <VLoading v-else-if="loading" role="progressbar" aria-label="正在加载消息" />
+        <VEmpty v-else>消息加载失败</VEmpty>
+      </div>
       <ul v-if="page?.entries.length" class="dashboard-home-account-list" role="list">
         <li v-for="entry in page.entries" :key="entry.id" class="dashboard-home-inbox-entry">
           <div class="dashboard-home-inbox-entry-heading">
@@ -86,43 +84,29 @@
           />
           <div v-if="entry.unread > 0" class="dashboard-home-inbox-actions">
             <span>{{ entry.unread }} 条未读</span>
-            <button
+            <AsyncButton
               v-if="entry.acknowledgement"
-              type="button"
-              class="dashboard-home-action"
-              :aria-disabled="reading ? 'true' : undefined"
+              :disabled="reading"
               :aria-label="`标为已读（${entry.title}）`"
-              @click="markEntryRead(entry, $event)"
+              @click="markRead(entry)"
             >
               标为已读
-            </button>
+            </AsyncButton>
           </div>
         </li>
       </ul>
       <VEmpty v-else-if="!loading && !failed && !confirmLoad">暂无消息</VEmpty>
-      <button
-        v-if="page?.noticeCursor"
-        type="button"
-        class="dashboard-home-action"
-        :aria-disabled="reading ? 'true' : undefined"
-        @click="markEntryRead(undefined, $event)"
-      >
+      <AsyncButton v-if="page?.noticeCursor" :disabled="reading" @click="markRead()">
         将系统通知标为已读
-      </button>
-      <p ref="readStatusElement" class="dashboard-home-inbox-result" role="status" tabindex="-1">
-        {{ readStatus }}
-      </p>
+      </AsyncButton>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
 import { formatDateTime } from '@/core/utils/formatters'
-import { VEmpty } from '@/ui'
+import { AsyncButton, VButton, VEmpty, VLoading } from '@/ui'
 import { formatDateTimeLabel } from '../../shared/format-date'
-import ListStatus from '../../shared/ListStatus.vue'
-import type { InboxPage } from './inbox-api'
 import { dashboardUrls } from '../../shared/urls'
 import { inboxCategories } from './inbox-categories'
 import { useAccountInbox } from './use-account-inbox'
@@ -137,25 +121,11 @@ const {
   failed,
   confirmLoad,
   reading,
-  readStatus,
-  refresh,
   refreshInbox,
   selectCategory,
   loadSelected,
   markRead,
 } = useAccountInbox()
 
-const readStatusElement = ref<HTMLElement>()
-const markEntryRead = async (
-  entry: InboxPage['entries'][number] | undefined,
-  event: MouseEvent,
-) => {
-  const button = event.currentTarget as HTMLButtonElement
-  await markRead(entry)
-  await nextTick()
-  if (event.detail === 0 && !button.isConnected && document.activeElement === document.body) {
-    readStatusElement.value?.focus({ preventScroll: true })
-  }
-}
 defineExpose({ refreshInbox })
 </script>

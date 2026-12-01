@@ -22,15 +22,12 @@
           </CardGridItem>
         </CardDateGroup>
       </div>
-      <ListStatus
-        ref="loadTarget"
-        class="dashboard-home-card-list-end"
-        :loading="loading"
-        :failed="failed"
-        :has-more="hasMore"
-        :empty="!hasMore && !cards.length ? '暂无关注视频' : ''"
-        @load="loadNext"
-      />
+      <div class="dashboard-home-card-list-end" role="status">
+        <ScrollTrigger v-if="hasMore" ref="scrollTrigger" detect-viewport @trigger="loadNext">
+          <template v-if="failed" #default>加载失败，重试</template>
+        </ScrollTrigger>
+        <VEmpty v-else-if="!cards.length">暂无关注视频</VEmpty>
+      </div>
     </CardCollection>
     <DashboardHomeOperations v-if="loggedIn" :refresh-disabled="loading" @refresh="refresh" />
   </div>
@@ -38,14 +35,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { getUID } from '@/core/utils'
-import { VEmpty } from '@/ui'
+import { ScrollTrigger, VEmpty } from '@/ui'
 import { useDashboardOption } from '../../options'
 import CardCollection from '../../shared/cards/CardCollection.vue'
 import CardGridItem from '../../shared/cards/CardGridItem.vue'
 import DashboardHomeOperations from '../../shared/DashboardHomeOperations.vue'
 import ContentCard from '../../shared/cards/ContentCard.vue'
 import CardDateGroup from '../../shared/cards/CardDateGroup.vue'
-import ListStatus from '../../shared/ListStatus.vue'
 import { getCardList } from '../../shared/cards/card-list'
 import { usePagedList } from '../../shared/use-paged-list'
 import DynamicStats from './DynamicStats.vue'
@@ -61,7 +57,7 @@ const {
   loading,
   failed,
   hasMore,
-  loadTarget,
+  scrollTrigger,
   loadNext,
   refresh: refreshCards,
 } = usePagedList<VideoFeedCard, string>({

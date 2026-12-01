@@ -60,13 +60,7 @@ const trackCountOption = (tab: TabOption, defaultValue: number) => ({
   validator: validateTrackCount,
 })
 
-export const dashboardRememberTabLabel = {
-  prefix: '在网址中',
-  keyword: '记住当前标签页',
-}
-
-export const dashboardLinkPreviewLabelPrefix = '在首页内打开'
-export const dashboardLinkPreviewLabels = {
+const dashboardLinkPreviewLabels = {
   openLiveLinksInPlace: '直播链接',
   openSpaceLinksInPlace: '个人空间链接',
   openDynamicLinksInPlace: '动态链接',
@@ -140,12 +134,12 @@ export const dashboardHomeOptionsMetadata = defineOptionsMetadata({
     dropdownEnum: TabOption,
   },
   rememberTabInUrl: {
-    displayName: dashboardRememberTabLabel.prefix + dashboardRememberTabLabel.keyword,
+    displayName: '在网址中记住当前标签页',
     defaultValue: false,
   },
 
   ...lodash.mapValues(dashboardLinkPreviewLabels, label => ({
-    displayName: dashboardLinkPreviewLabelPrefix + label,
+    displayName: `在首页内打开${label}`,
     defaultValue: false,
   })),
 })

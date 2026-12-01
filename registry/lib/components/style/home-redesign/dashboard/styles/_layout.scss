@@ -1,4 +1,6 @@
-@mixin dashboard-control-size {
+.dashboard-home-library-actions > a,
+.dashboard-home-link-preview-actions > a {
+  @include h-center();
   box-sizing: border-box;
   min-block-size: var(--dashboard-home-control-block-size);
   min-inline-size: 0;
@@ -6,11 +8,13 @@
   padding-inline: var(--dashboard-home-space-sm);
   border: var(--dashboard-home-control-border);
   border-radius: var(--dashboard-home-control-radius);
-}
-
-@mixin dashboard-control-colors {
   background-color: var(--home-background-color);
   color: inherit;
+
+  &:is(:hover, :focus-visible) {
+    border-color: var(--theme-color);
+    color: var(--theme-color);
+  }
 }
 
 body:not(.home-redesign-off):has(.dashboard-home) {
@@ -51,17 +55,10 @@ body:not(.home-redesign-off):has(.dashboard-home) {
   padding-inline: var(--dashboard-home-grid-padding-inline);
 }
 
-.dashboard-home-library-toolbar :is(input, select),
-.dashboard-home-tab-settings select,
-.dashboard-home-tab-settings-track-count {
-  @include dashboard-control-size();
-  @include dashboard-control-colors();
-}
-
 :where(.dashboard-home, .dashboard-home-link-preview) button {
   border: 0;
   border-radius: var(--dashboard-home-control-radius);
-  background-color: var(--dashboard-home-button-background, transparent);
+  background-color: transparent;
   color: inherit;
   @include dashboard-transition(background-color);
 
@@ -69,56 +66,18 @@ body:not(.home-redesign-off):has(.dashboard-home) {
     cursor: pointer;
 
     &:where(:hover, :focus-visible) {
-      background-color: var(
-        --dashboard-home-button-highlight-background,
-        var(--dashboard-home-highlight-background)
-      );
+      background-color: var(--dashboard-home-highlight-background);
     }
   }
 }
 
 :where(.dashboard-home, .dashboard-home-link-preview)
-  :where(a:any-link, button, input, select, [role='tabpanel']):focus-visible {
+  :where(a:any-link, button, [role='tabpanel']):focus-visible {
   @include dashboard-focus-ring();
 }
 
-.dashboard-home .dashboard-home-action {
-  --dashboard-home-button-background: var(--home-background-color);
-
-  @include h-center(var(--dashboard-home-space-xs));
-  justify-content: center;
-  padding-block: var(--dashboard-home-space-xs);
-  padding-inline: var(--dashboard-home-space-sm);
-  border: var(--dashboard-home-control-border);
-  border-radius: var(--dashboard-home-control-radius);
-
-  &[aria-disabled='true'] {
-    cursor: wait;
-  }
-}
-
-.dashboard-home-visually-hidden {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.dashboard-home-list-status {
-  @include v-center();
+.dashboard-home-card-list-end:not(:empty) {
+  @include v-center(var(--dashboard-home-space-sm));
+  padding-block: var(--dashboard-home-space-sm);
   text-align: center;
-
-  &:has(> [role='status']:not(:empty)) {
-    gap: var(--dashboard-home-space-sm);
-  }
-
-  > [role='status']:focus-visible {
-    @include dashboard-focus-ring();
-  }
-
-  &:has(> [role='status']:not(:empty), > button) {
-    padding-block: var(--dashboard-home-space-sm);
-  }
 }

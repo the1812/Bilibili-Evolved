@@ -20,7 +20,7 @@
         alt=""
         loading="lazy"
       />
-      <VIcon v-else :icon="placeholderIcons[data.kind ?? 'video']" :size="28" aria-hidden="true" />
+      <VIcon v-else :icon="placeholderIcons[data.kind ?? 'video']" :size="32" aria-hidden="true" />
       <span v-if="data.badge" class="dashboard-home-content-card-badge">{{ data.badge }}</span>
       <div
         v-if="data.durationText || canToggleWatchlater"
@@ -29,22 +29,23 @@
         <span v-if="data.durationText" class="dashboard-home-content-card-duration">
           {{ data.durationText }}
         </span>
-        <button
+        <AsyncButton
           v-if="canToggleWatchlater"
-          type="button"
+          round
           class="dashboard-home-content-card-watchlater"
           :title="isSavedForLater ? '从稍后再看移除' : '加入稍后再看'"
+          aria-label="稍后再看"
           :aria-pressed="isSavedForLater ? 'true' : 'false'"
-          :aria-disabled="watchlaterUnavailable ? 'true' : undefined"
+          :disabled="watchlaterDisabled"
           @click="toggleWatchlaterStatus"
         >
           <VIcon
             :icon="isSavedForLater ? 'mdi-check-circle' : 'mdi-clock-outline'"
-            :size="15"
+            :size="16"
             aria-hidden="true"
           />
-          <span>稍后再看</span>
-        </button>
+          <span>{{ isSavedForLater ? '已添加' : '稍后再看' }}</span>
+        </AsyncButton>
       </div>
       <progress
         v-if="data.progress !== undefined"
@@ -77,7 +78,7 @@
           </p>
           <p
             v-if="data.detail"
-            class="dashboard-home-content-card-description"
+            class="dashboard-home-content-card-description dashboard-home-content-card-detail"
             :title="data.detail"
           >
             {{ data.detail }}
@@ -115,9 +116,14 @@
         </div>
         <div v-if="stats.length || $scopedSlots.stats" class="dashboard-home-content-card-stats">
           <slot name="stats" />
-          <span v-for="stat in stats" :key="stat.icon" :title="`${stat.label} ${stat.count}`">
+          <span
+            v-for="stat in stats"
+            :key="stat.icon"
+            role="img"
+            :aria-label="`${stat.label} ${stat.count}`"
+            :title="`${stat.label} ${stat.count}`"
+          >
             <VIcon :icon="stat.icon" :size="14" aria-hidden="true" />
-            <span class="dashboard-home-visually-hidden">{{ stat.label }}</span>
             {{ stat.count }}
           </span>
         </div>
@@ -132,7 +138,7 @@ import UpInfo from '@/components/feeds/UpInfo.vue'
 import { toggleWatchlater, watchlaterList } from '@/components/video/watchlater'
 import { getUID } from '@/core/utils'
 import { logError } from '@/core/utils/log'
-import { DpiImage, VIcon } from '@/ui'
+import { AsyncButton, DpiImage, VIcon } from '@/ui'
 import { getBangumiEpisodeUrl, getTopicUrl, getVideoUrl } from '../urls'
 import { contentCardCoverWidth, type ContentCardData, type ContentCardKind } from './content-card'
 
@@ -151,7 +157,6 @@ const placeholderIcons: Record<ContentCardKind, string> = {
 }
 const signedIn = Boolean(getUID())
 const savedVideos = ref(watchlaterList)
-const watchlaterPending = ref(false)
 
 const cardUrl = computed(() => {
   const { url, epID, bvid, aid } = props.data
@@ -191,23 +196,16 @@ const stats = computed(() => {
   ].filter(stat => stat.count)
 })
 
-const watchlaterUnavailable = computed(() => watchlaterPending.value || props.watchlaterDisabled)
 const canToggleWatchlater = computed(() => {
   const { aid, kind = 'video', watchlater } = props.data
   return kind === 'video' && signedIn && Number.isSafeInteger(aid) && aid > 0 && watchlater !== null
 })
 const isSavedForLater = computed(() => savedVideos.value.includes(props.data.aid))
 const toggleWatchlaterStatus = async () => {
-  if (!canToggleWatchlater.value || watchlaterUnavailable.value) {
-    return
-  }
-  watchlaterPending.value = true
   try {
     await (props.watchlaterAction ?? toggleWatchlater)(props.data.aid)
   } catch (error) {
     logError(error)
-  } finally {
-    watchlaterPending.value = false
   }
 }
 

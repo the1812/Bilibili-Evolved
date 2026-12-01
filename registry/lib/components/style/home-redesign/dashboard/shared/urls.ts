@@ -122,7 +122,6 @@ export const dashboardApiUrls = {
   video: `${api}/x/web-interface/view`,
   bangumiSeason: `${api}/pgc/view/web/season`,
   liveRoom: `${liveApi}/room/v1/Room/get_info`,
-  accountProfile: `${api}/x/web-interface/nav`,
   accountCounts: `${api}/x/web-interface/nav/stat`,
   creatorCounts: `${api}/x/space/upstat`,
   privileges: `${api}/x/vip/privilege/my`,
@@ -136,7 +135,6 @@ export const dashboardApiUrls = {
   history: `${api}/x/web-interface/history/cursor`,
   historyRecording,
   setHistoryRecording: `${historyRecording}/set`,
-  watchlaterQueue: `${watchlaterApi}/web`,
   removeWatchlater: `${watchlaterApi}/del`,
   clearWatchlater: `${watchlaterApi}/clear`,
   unreadNotifications: `${messageApi}/x/im/web/msgfeed/unread`,
@@ -150,6 +148,7 @@ export const dashboardApiUrls = {
   userNotices: `${messageSite}/x/sys-msg/query_user_notify`,
   updateNoticeCursor: `${messageSite}/x/sys-msg/update_cursor`,
   privateSessions: `${sessionsApi}/get_sessions`,
+  // 网页版消息中心也使用此接口批量获取私信用户资料。
   sessionProfiles: `${api}/x/polymer/pc-electron/v1/user/cards`,
   acknowledgeSession: `${sessionsApi}/update_ack`,
 }

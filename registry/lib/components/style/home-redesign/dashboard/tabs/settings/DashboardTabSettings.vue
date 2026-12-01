@@ -10,15 +10,7 @@
       <table aria-labelledby="dashboard-home-tab-settings-title">
         <thead>
           <tr>
-            <th scope="col">
-              <span
-                id="dashboard-home-tab-settings-title"
-                class="dashboard-home-tab-settings-heading"
-              >
-                <VIcon icon="mdi-tab" :size="20" aria-hidden="true" />
-                标签页设置
-              </span>
-            </th>
+            <th id="dashboard-home-tab-settings-title" scope="col">标签页设置</th>
             <th scope="col">显示</th>
             <th scope="col">卡片布局</th>
             <th scope="col">行列数</th>
@@ -30,44 +22,42 @@
           <tr v-for="(row, index) in rows" :key="row.tab.id" :data-tab-id="row.tab.id">
             <th scope="row">{{ row.tab.name }}</th>
             <td>
-              <input
-                type="checkbox"
+              <SwitchBox
                 :checked="row.shown"
                 :aria-label="'显示「' + row.tab.name + '」'"
                 @change="changeVisibility(row, $event)"
               />
             </td>
             <td>
-              <select
+              <VDropdown
                 v-if="row.layoutOption"
                 :value="row.layout"
+                :items="layouts"
                 :aria-label="'「' + row.tab.name + '」卡片布局'"
                 @change="changeLayout(row, $event)"
               >
-                <option v-for="layout in layouts" :key="layout" :value="layout">
-                  {{ layout }}
-                </option>
-              </select>
+                <template #item="{ item }">{{ item }}</template>
+              </VDropdown>
               <span v-else-if="row.layout">{{ row.layout }}</span>
             </td>
             <td>
-              <input
+              <VSlider
                 v-if="row.trackCountOption"
                 class="dashboard-home-tab-settings-track-count"
-                type="number"
-                min="0"
                 :max="maxTrackCount"
-                step="1"
-                :value="row.trackCount ?? ''"
-                :aria-label="'「' + row.tab.name + '」的行列数，留空或设为 0 时自动计算'"
-                placeholder="自动"
+                :value="row.trackCount ?? 0"
+                :aria-label="'「' + row.tab.name + '」的行列数'"
+                :aria-valuemin="0"
+                :aria-valuemax="maxTrackCount"
+                :aria-valuenow="row.trackCount ?? 0"
+                :aria-valuetext="formatTrackCount(row.trackCount ?? 0)"
+                :display-fun="formatTrackCount"
                 @change="changeTrackCount(row, $event)"
               />
             </td>
             <td>
-              <input
+              <SwitchBox
                 v-if="row.dateGroupingOption"
-                type="checkbox"
                 :checked="row.groupByDate"
                 :aria-label="'「' + row.tab.name + '」按日期分组'"
                 @change="changeDateGrouping(row, $event)"
@@ -83,26 +73,22 @@
                 >
                   <VIcon icon="mdi-drag-vertical" />
                 </span>
-                <button
-                  type="button"
-                  class="dashboard-home-action"
+                <VButton
                   title="上移"
                   :aria-label="'上移「' + row.tab.name + '」'"
-                  :aria-disabled="index === 0 ? 'true' : undefined"
-                  @click="moveRow(row, -1, $event)"
+                  :disabled="index === 0"
+                  @click="moveTab(row.tab.id, -1)"
                 >
                   <VIcon icon="mdi-arrow-up" :size="16" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  class="dashboard-home-action"
+                </VButton>
+                <VButton
                   title="下移"
                   :aria-label="'下移「' + row.tab.name + '」'"
-                  :aria-disabled="index === rows.length - 1 ? 'true' : undefined"
-                  @click="moveRow(row, 1, $event)"
+                  :disabled="index === rows.length - 1"
+                  @click="moveTab(row.tab.id, 1)"
                 >
                   <VIcon icon="mdi-arrow-down" :size="16" aria-hidden="true" />
-                </button>
+                </VButton>
               </div>
             </td>
           </tr>
@@ -110,110 +96,67 @@
       </table>
     </div>
     <footer class="dashboard-home-tab-settings-actions">
-      <button
-        type="button"
-        class="dashboard-home-action"
-        :aria-disabled="hasCustomOrder ? undefined : 'true'"
-        @click="restoreOrder"
-      >
-        <VIcon icon="mdi-sort-variant" :size="16" aria-hidden="true" />
-        恢复默认顺序
-      </button>
-      <button type="button" class="dashboard-home-action" @click="restoreSettings">
-        <VIcon icon="mdi-restore" :size="16" aria-hidden="true" />
-        恢复全部默认设置
-      </button>
+      <VButton :disabled="!hasCustomOrder" @click="resetOrder">恢复默认顺序</VButton>
+      <VButton @click="restoreSettings">恢复全部默认设置</VButton>
     </footer>
-    <span class="dashboard-home-visually-hidden" role="status">{{ settingsStatus }}</span>
   </section>
 </template>
 
 <script setup lang="ts">
 import type Sortable from 'sortablejs'
 import type { SortableEvent } from 'sortablejs'
-import { inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { SortableJSLibrary } from '@/core/runtime-library'
-import { VIcon } from '@/ui'
+import { SwitchBox, VButton, VDropdown, VIcon, VSlider } from '@/ui'
 import {
   LayoutOption,
   maxTrackCount,
   resetDashboardOptions,
   setDashboardOption,
-  validateTrackCount,
 } from '../../options'
 import DashboardGeneralSettings from './DashboardGeneralSettings.vue'
 import { dashboardTabSettingsKey, type DashboardTabSettingsRow } from './use-dashboard-tab-settings'
 
 const { rows, hasCustomOrder, moveTab, resetOrder, setVisibility } = inject(dashboardTabSettingsKey)
 const layouts = Object.values(LayoutOption)
-const settingsStatus = ref('')
 const tableBody = ref<HTMLTableSectionElement>()
 const dragEnabled = ref(false)
 let sortable: Sortable
 
-const changeVisibility = ({ tab }: DashboardTabSettingsRow, event: Event) => {
-  setVisibility(tab.id, (event.currentTarget as HTMLInputElement).checked)
+const changeVisibility = ({ tab }: DashboardTabSettingsRow, shown: boolean) => {
+  setVisibility(tab.id, shown)
 }
 
-const changeLayout = ({ layoutOption }: DashboardTabSettingsRow, event: Event) => {
-  const value = (event.currentTarget as HTMLSelectElement).value as LayoutOption
-  if (layoutOption && layouts.includes(value)) {
+const changeLayout = ({ layoutOption }: DashboardTabSettingsRow, value: LayoutOption) => {
+  if (layoutOption) {
     setDashboardOption(layoutOption, value)
   }
 }
 
-const changeTrackCount = (
-  { trackCountOption, trackCount }: DashboardTabSettingsRow,
-  event: Event,
+const formatTrackCount = (value: number) => (value ? String(value) : '自动')
+
+const changeTrackCount = ({ trackCountOption }: DashboardTabSettingsRow, value: number) => {
+  if (trackCountOption) {
+    setDashboardOption(trackCountOption, value)
+  }
+}
+
+const changeDateGrouping = (
+  { dateGroupingOption }: DashboardTabSettingsRow,
+  groupByDate: boolean,
 ) => {
-  if (!trackCountOption) {
-    return
-  }
-  const input = event.currentTarget as HTMLInputElement
-  const value = input.value === '' && !input.validity.badInput ? 0 : input.valueAsNumber
-  const count = validateTrackCount(value, trackCount ?? 0)
-  setDashboardOption(trackCountOption, count)
-  input.value = count ? String(count) : ''
-}
-
-const changeDateGrouping = ({ dateGroupingOption }: DashboardTabSettingsRow, event: Event) => {
   if (dateGroupingOption) {
-    setDashboardOption(dateGroupingOption, (event.currentTarget as HTMLInputElement).checked)
-  }
-}
-
-const announceMove = ({ tab }: DashboardTabSettingsRow, offset: number) => {
-  const position = moveTab(tab.id, offset)
-  if (position !== undefined) {
-    settingsStatus.value = `${tab.name}已移至第 ${position} 位`
-  }
-}
-
-const moveRow = async (row: DashboardTabSettingsRow, direction: -1 | 1, event: MouseEvent) => {
-  const button = event.currentTarget as HTMLButtonElement
-  const restoreFocus = document.activeElement === button
-  announceMove(row, direction)
-  await nextTick()
-  if (restoreFocus && button.isConnected && document.activeElement === document.body) {
-    button.focus()
-  }
-}
-
-const restoreOrder = () => {
-  if (hasCustomOrder.value) {
-    resetOrder()
-    settingsStatus.value = '已恢复默认顺序'
+    setDashboardOption(dateGroupingOption, groupByDate)
   }
 }
 
 const restoreSettings = () => {
   if (window.confirm('将仪表盘的全部设置恢复为默认值，包括标签页顺序和显示状态？')) {
     resetDashboardOptions()
-    settingsStatus.value = '仪表盘的全部设置已恢复为默认值'
   }
 }
 
-const finishDrag = async ({ from, item, oldIndex, newIndex }: SortableEvent) => {
+const finishDrag = ({ from, item, oldIndex, newIndex }: SortableEvent) => {
   if (oldIndex === undefined || newIndex === undefined || oldIndex === newIndex) {
     return
   }
@@ -222,11 +165,7 @@ const finishDrag = async ({ from, item, oldIndex, newIndex }: SortableEvent) => 
   const previousSibling = from.children[oldIndex + (newIndex < oldIndex ? 1 : 0)]
   from.insertBefore(item, previousSibling ?? null)
   if (row?.tab.id === item.dataset.tabId) {
-    announceMove(row, newIndex - oldIndex)
-    await nextTick()
-    if (item.isConnected) {
-      item.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    }
+    moveTab(row.tab.id, newIndex - oldIndex)
   }
 }
 

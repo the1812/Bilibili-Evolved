@@ -151,9 +151,7 @@
   &-photos {
     display: grid;
 
-    button {
-      --dashboard-home-button-highlight-background: transparent;
-
+    > .be-button.transparent {
       min-inline-size: 0;
       padding: 0;
       cursor: zoom-in;

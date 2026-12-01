@@ -2,15 +2,9 @@
   @include v-stretch(var(--dashboard-home-space-lg));
   min-inline-size: 0;
 
-  &-heading,
   &-actions,
   &-order {
     @include h-center(var(--dashboard-home-space-sm));
-  }
-
-  &-heading > .be-icon {
-    flex: none;
-    color: var(--theme-color);
   }
 
   &-actions {
@@ -62,7 +56,7 @@
   }
 
   &-track-count {
-    inline-size: 6em;
+    inline-size: 8em;
   }
 
   &-drag-handle {
@@ -78,82 +72,20 @@
       cursor: grabbing;
     }
   }
-
-  .dashboard-home-action[aria-disabled='true'] {
-    cursor: default;
-    opacity: 0.5;
-  }
 }
 
 .dashboard-home-general-settings {
   @include v-stretch(var(--dashboard-home-space-lg));
-  position: relative;
-  isolation: isolate;
   min-inline-size: 0;
   padding: var(--dashboard-home-space-lg);
   border: var(--home-card-border);
   border-radius: var(--home-card-radius);
   background-color: var(--home-background-color);
 
-  &-decoration {
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    overflow: clip;
-    border-radius: inherit;
-    pointer-events: none;
-
-    > .be-icon {
-      position: absolute;
-      inset-block-start: -0.12em;
-      inset-inline-end: -0.12em;
-      inline-size: 1em;
-      block-size: 1em;
-      color: var(--theme-color);
-      font-size: clamp(11rem, 30vw, 18rem);
-      opacity: 0.18;
-    }
-
-    @media (forced-colors: active) {
-      display: none;
-    }
-  }
-
   &-options {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
     gap: var(--dashboard-home-space-sm);
-
-    label {
-      @include h-center(var(--dashboard-home-space-sm));
-      padding-block: var(--dashboard-home-space-xs);
-      padding-inline: var(--dashboard-home-space-sm);
-      border: var(--home-card-border);
-      border-radius: var(--dashboard-home-control-radius);
-      background-color: var(--home-background-color);
-
-      &:has(input) {
-        cursor: pointer;
-
-        &:has(:checked) {
-          background-color: var(--dashboard-home-highlight-background);
-        }
-      }
-
-      &:has(select) {
-        flex-wrap: wrap;
-        justify-content: space-between;
-      }
-    }
-
-    input {
-      flex: none;
-      margin: 0;
-    }
-
-    select {
-      max-inline-size: 100%;
-    }
   }
 
   &-preview {
@@ -167,4 +99,8 @@
       margin-block-end: var(--dashboard-home-space-sm);
     }
   }
+}
+
+.dashboard-home-general-setting {
+  @include h-center(var(--dashboard-home-space-sm));
 }

@@ -6,13 +6,13 @@
     aria-label="动态数据"
   >
     <div class="dashboard-home-dynamic-stats-items">
-      <button
+      <VButton
         v-if="stats.like?.canToggle"
-        type="button"
+        type="transparent"
         class="dashboard-home-dynamic-stats-item"
         :aria-label="likeCount === undefined ? '点赞' : `点赞 ${likeCount}`"
         :aria-pressed="liked === undefined ? undefined : liked ? 'true' : 'false'"
-        :aria-disabled="likeState?.pending ? 'true' : undefined"
+        :disabled="likeState?.pending"
         :title="liked ? '取消点赞' : '点赞'"
         @click="emit('toggle-like')"
       >
@@ -22,16 +22,17 @@
           aria-hidden="true"
         />
         <template v-if="likeCount !== undefined">{{ formatCount(likeCount) }}</template>
-      </button>
+      </VButton>
       <span
         v-for="item in readOnlyStats"
         :key="item.label"
         class="dashboard-home-dynamic-stats-item"
+        role="img"
+        :aria-label="`${item.label} ${item.count}`"
         :title="`${item.label} ${item.count}`"
       >
         <VIcon :icon="item.icon" :size="14" aria-hidden="true" />
-        <span class="dashboard-home-visually-hidden">{{ item.label }} {{ item.count }}</span>
-        <span aria-hidden="true">{{ formatCount(item.count) }}</span>
+        {{ formatCount(item.count) }}
       </span>
     </div>
   </div>
@@ -40,7 +41,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { formatCount } from '@/core/utils/formatters'
-import { VIcon } from '@/ui'
+import { VButton, VIcon } from '@/ui'
 import type { DynamicLikeState, DynamicPost } from './dynamic-post'
 
 const props = defineProps<{

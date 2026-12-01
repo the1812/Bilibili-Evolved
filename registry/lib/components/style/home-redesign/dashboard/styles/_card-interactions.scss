@@ -16,10 +16,6 @@
       border: var(--home-card-border);
       border-radius: var(--dashboard-home-pill-radius);
     }
-
-    .be-up-info-name {
-      @include dashboard-transition(color);
-    }
   }
 
   [data-content-card-layout='vertical'] {
@@ -100,7 +96,7 @@
   .dashboard-home-content-card-watchlater,
   .dashboard-home-content-card-topics a,
   .dashboard-home-content-card-uploaders a,
-  .dashboard-home-content-card-stats button,
+  .dashboard-home-content-card-stats .be-button,
   .dashboard-home-dynamic-live-profile {
     position: relative;
     z-index: 1;

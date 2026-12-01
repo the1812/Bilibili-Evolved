@@ -1,4 +1,5 @@
 import { computed, onMounted, reactive, ref } from 'vue'
+import { getUserInfo } from '@/core/user-info'
 import { getUID } from '@/core/utils'
 import { useScopedConsole } from '@/core/utils/log'
 import { dashboardUrls, getSpaceUrls } from '../../shared/urls'
@@ -7,7 +8,6 @@ import {
   type AccountRow,
   getAccountCounts,
   getAccountPrivileges,
-  getAccountProfile,
 } from './account-api'
 
 export const useAccount = () => {
@@ -94,7 +94,7 @@ export const useAccount = () => {
     loadingProfile.value = true
     profileFailed.value = false
     try {
-      profile.value = await getAccountProfile()
+      profile.value = await getUserInfo()
       if (profile.value?.isLogin) {
         loadPanels()
       }

@@ -17,17 +17,14 @@
     justify-content: center;
     white-space: nowrap;
 
-    &[aria-pressed='true'] {
-      color: var(--theme-color);
+    > .content-container {
+      flex-direction: inherit;
+      gap: var(--dashboard-home-space-2xs);
+      line-height: var(--dashboard-home-line-height-tight);
     }
-  }
 
-  button {
-    padding: var(--dashboard-home-space-xs);
-
-    &[aria-disabled='true'] {
-      cursor: progress;
-      opacity: 0.65;
+    &[aria-pressed='true'] > .content-container {
+      color: var(--theme-color);
     }
   }
 
@@ -44,7 +41,24 @@
   }
 }
 
+.dashboard-home-dynamic-stats-item.be-button:not(
+    [data-content-card-layout='vertical'] *,
+    .dashboard-home-dynamic-stats.is-flyout *
+  ) {
+  padding: 0;
+}
+
 @media (hover: none), (width < $dashboard-home-card-breakpoint) {
+  .dashboard-home-dynamic-stats.is-flyout {
+    > .dashboard-home-dynamic-stats-items {
+      padding: var(--dashboard-home-space-xs) var(--dashboard-home-space-sm);
+    }
+
+    .dashboard-home-dynamic-stats-item.be-button {
+      padding: 0;
+    }
+  }
+
   .dashboard-home-dynamic-post:has(> .dashboard-home-dynamic-attachment)
     > .dashboard-home-dynamic-controls
     > .dashboard-home-dynamic-stats.is-flyout {
@@ -54,10 +68,6 @@
 
 @media (hover: hover) and (min-width: $dashboard-home-card-breakpoint) {
   [data-content-card-layout='compact'] .dashboard-home-dynamic {
-    &-attachment .dashboard-home-dynamic-stats {
-      display: none;
-    }
-
     &-card {
       --dashboard-home-dynamic-stats-inline-gap: calc(
         var(--dashboard-home-card-padding-inline) + var(--dashboard-home-space-xs)

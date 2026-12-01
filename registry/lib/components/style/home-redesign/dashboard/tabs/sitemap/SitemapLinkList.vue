@@ -3,12 +3,12 @@
     <li v-for="[label, href, icon, subcategories] in links" :key="subcategories?.id ?? href">
       <div class="dashboard-home-sitemap-tile">
         <a class="dashboard-home-sitemap-link" :href="href" target="_blank" rel="noopener">
-          <VIcon class="dashboard-home-sitemap-icon" :icon="icon" :size="18" aria-hidden="true" />
+          <VIcon class="dashboard-home-sitemap-icon" :icon="icon" :size="16" aria-hidden="true" />
           <span>{{ label }}</span>
         </a>
-        <button
+        <VButton
           v-if="subcategories"
-          type="button"
+          type="transparent"
           class="dashboard-home-sitemap-toggle"
           :aria-label="`${label}子分区`"
           :aria-controls="subcategories.id"
@@ -21,7 +21,7 @@
             :size="16"
             aria-hidden="true"
           />
-        </button>
+        </VButton>
       </div>
       <ul
         v-if="subcategories"
@@ -48,7 +48,7 @@
 
 <script setup lang="ts">
 import { shallowRef } from 'vue'
-import { VIcon } from '@/ui'
+import { VButton, VIcon } from '@/ui'
 import type { SitemapLink } from './sitemap-links'
 
 defineProps<{ links: SitemapLink[] }>()

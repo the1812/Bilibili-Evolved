@@ -6,14 +6,11 @@
           <ContentCard :data="card" />
         </CardGridItem>
       </ul>
-      <ListStatus
-        class="dashboard-home-card-list-end"
-        :loading="loading"
-        :failed="failed"
-        :empty="cards.length ? '' : `暂无${feedLabel}视频`"
-        :error="`${feedLabel}视频加载失败`"
-        @load="loadCards"
-      />
+      <div class="dashboard-home-card-list-end" role="status">
+        <VLoading v-if="loading" role="progressbar" aria-label="正在加载" />
+        <VEmpty v-else-if="failed">{{ feedLabel }}视频加载失败</VEmpty>
+        <VEmpty v-else-if="!cards.length">暂无{{ feedLabel }}视频</VEmpty>
+      </div>
     </CardCollection>
     <DashboardHomeOperations :refresh-disabled="loading" @refresh="loadCards" />
   </div>
@@ -22,12 +19,12 @@
 import { computed, onMounted, ref } from 'vue'
 import type { VideoCard as VideoCardData } from '@/components/feeds/video-card'
 import { logError } from '@/core/utils/log'
+import { VEmpty, VLoading } from '@/ui'
 import { getTrendingVideos } from '../../../trending'
 import CardCollection from '../../shared/cards/CardCollection.vue'
 import CardGridItem from '../../shared/cards/CardGridItem.vue'
 import DashboardHomeOperations from '../../shared/DashboardHomeOperations.vue'
 import ContentCard from '../../shared/cards/ContentCard.vue'
-import ListStatus from '../../shared/ListStatus.vue'
 
 const props = defineProps<{ personalized?: boolean }>()
 const feedLabel = computed(() => (props.personalized ? '推荐' : '热门'))

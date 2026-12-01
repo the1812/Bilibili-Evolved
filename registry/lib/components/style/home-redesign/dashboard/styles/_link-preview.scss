@@ -116,20 +116,6 @@
   &-actions {
     @include h-center(var(--dashboard-home-space-sm));
     flex: none;
-
-    a {
-      color: inherit;
-    }
-
-    a,
-    button {
-      @include h-center();
-      @include dashboard-control-size();
-
-      &:is(:hover, :focus-visible) {
-        color: var(--theme-color);
-      }
-    }
   }
 
   iframe {

@@ -1,7 +1,6 @@
 import { bilibiliApi, getJsonWithCredentials, postTextWithCredentials } from '@/core/ajax'
 import { getCsrf } from '@/core/utils'
 import { formatDuration } from '@/core/utils/formatters'
-import { HistoryType, navbarFilterTypes } from '../../../../custom-navbar/history/types'
 import { formatDateTimeLabel, getDateFromUnixSeconds } from '../../shared/format-date'
 import {
   dashboardApiUrls,
@@ -12,6 +11,23 @@ import {
   getWebUrl,
 } from '../../shared/urls'
 import { getPlaybackProgress, type LibraryEntry } from './library'
+
+enum HistoryType {
+  All = 'all',
+  Video = 'archive',
+  Live = 'live',
+  Article = 'article',
+  Bangumi = 'pgc',
+  Cheese = 'cheese',
+}
+
+export const historyFilters = [
+  { name: HistoryType.All, displayName: '全部', apiType: '' },
+  { name: HistoryType.Video, displayName: '视频', apiType: HistoryType.Video },
+  { name: HistoryType.Bangumi, displayName: '番剧', apiType: HistoryType.Video },
+  { name: HistoryType.Live, displayName: '直播', apiType: HistoryType.Live },
+  { name: HistoryType.Article, displayName: '专栏', apiType: HistoryType.Article },
+]
 
 interface RawHistoryItem {
   title: string
@@ -99,7 +115,7 @@ const getNextCursor = (cursor: HistoryPage['cursor'], lastViewTime: number) => {
 }
 
 export const getHistoryPage = async (type: HistoryType, cursor?: string) => {
-  const filter = navbarFilterTypes.find(item => item.name === type)
+  const filter = historyFilters.find(item => item.name === type)
   const params = new URLSearchParams(cursor)
   params.set('type', filter?.apiType ?? '')
   const { list, cursor: nextCursor } = await bilibiliApi<HistoryPage>(
@@ -129,7 +145,7 @@ export const getHistoryPage = async (type: HistoryType, cursor?: string) => {
         title: content.title || item.title,
         url: content.url,
         coverUrl: item.cover || item.covers?.[0],
-        badge: navbarFilterTypes.find(({ name }) => name === content.type)?.displayName,
+        badge: historyFilters.find(({ name }) => name === content.type)?.displayName,
         durationText: hasPlayback && item.duration > 0 ? formatDuration(item.duration) : undefined,
         upName: isSeries ? item.title : item.author_name,
         upID: isSeries ? undefined : item.author_mid,

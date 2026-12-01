@@ -1,5 +1,5 @@
 import { onMounted, ref } from 'vue'
-import { useScopedConsole } from '@/core/utils/log'
+import { logError, useScopedConsole } from '@/core/utils/log'
 import {
   type InboxPage,
   type UnreadCounts,
@@ -11,7 +11,7 @@ import {
 import { isInteractionCategory, type InboxCategory } from './inbox-categories'
 
 export const useAccountInbox = () => {
-  const { error: logError } = useScopedConsole('仪表盘首页消息')
+  const { error: logLoadError } = useScopedConsole('仪表盘首页消息')
   const counts = ref<UnreadCounts>()
   const countsLoading = ref(false)
   const countsFailed = ref(false)
@@ -27,7 +27,7 @@ export const useAccountInbox = () => {
       }
     } catch (error) {
       if (request === countsRequest) {
-        logError(error)
+        logLoadError(error)
         countsFailed.value = true
       }
     } finally {
@@ -43,7 +43,6 @@ export const useAccountInbox = () => {
   const failed = ref(false)
   const confirmLoad = ref(false)
   const reading = ref(false)
-  const readStatus = ref('')
   let listRequest = 0
 
   const loadSelected = async () => {
@@ -63,7 +62,7 @@ export const useAccountInbox = () => {
       }
     } catch (error) {
       if (request === listRequest) {
-        logError(error)
+        logLoadError(error)
         failed.value = true
       }
     } finally {
@@ -82,7 +81,6 @@ export const useAccountInbox = () => {
     page.value = undefined
     loading.value = false
     failed.value = false
-    readStatus.value = ''
     confirmLoad.value = Boolean(
       category &&
         isInteractionCategory(category) &&
@@ -120,7 +118,6 @@ export const useAccountInbox = () => {
       return
     }
     reading.value = true
-    readStatus.value = ''
     try {
       if (entry?.acknowledgement) {
         await markPrivateSessionRead(entry.acknowledgement)
@@ -130,11 +127,9 @@ export const useAccountInbox = () => {
         await markSystemNoticesRead(cursor)
         page.value = { ...page.value, noticeCursor: undefined }
       }
-      readStatus.value = '已标为已读'
       await refresh()
     } catch (error) {
       logError(error)
-      readStatus.value = '标为已读失败，请重试'
     } finally {
       reading.value = false
     }
@@ -152,8 +147,6 @@ export const useAccountInbox = () => {
     failed,
     confirmLoad,
     reading,
-    readStatus,
-    refresh,
     refreshInbox,
     selectCategory,
     loadSelected,

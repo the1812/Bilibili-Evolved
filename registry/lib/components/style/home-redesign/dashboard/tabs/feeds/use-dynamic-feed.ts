@@ -20,7 +20,7 @@ export const useDynamicFeed = (type: DynamicFeedType) => {
     loading,
     failed,
     hasMore,
-    loadTarget,
+    scrollTrigger,
     loadNext,
     refresh: refreshPosts,
   } = usePagedList<DynamicEntry, string>({
@@ -64,8 +64,8 @@ export const useDynamicFeed = (type: DynamicFeedType) => {
     loading,
     failed,
     hasMore,
+    scrollTrigger,
     likeStates,
-    loadTarget,
     loadNext,
     toggleLike,
     refresh,

@@ -62,20 +62,12 @@
     }
   }
 
-  &-link,
-  &-toggle {
-    border-radius: var(--dashboard-home-control-radius);
-    @include dashboard-transition((background-color, box-shadow));
-
-    &:is(:hover, :focus-visible) {
-      box-shadow: var(--dashboard-home-card-hover-shadow);
-    }
-  }
-
   &-link {
     @include h-center(var(--dashboard-home-space-sm));
     padding: var(--dashboard-home-space-sm);
+    border-radius: var(--dashboard-home-control-radius);
     color: inherit;
+    @include dashboard-transition((background-color, box-shadow));
 
     > .dashboard-home-sitemap-icon {
       flex: none;
@@ -83,15 +75,14 @@
 
     &:is(:hover, :focus-visible) {
       background-color: var(--dashboard-home-highlight-background);
+      box-shadow: var(--dashboard-home-card-hover-shadow);
     }
   }
 
   &-toggle {
-    display: grid;
-    place-items: center;
+    box-sizing: border-box;
     flex: none;
-    inline-size: 30px;
-    padding: 0;
+    inline-size: var(--dashboard-home-control-block-size);
 
     &[aria-expanded='true'] .dashboard-home-sitemap-icon {
       rotate: 180deg;

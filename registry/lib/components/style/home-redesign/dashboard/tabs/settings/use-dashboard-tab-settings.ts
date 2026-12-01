@@ -106,12 +106,11 @@ export const useDashboardTabSettings = () => {
     const current = ids.indexOf(id)
     const next = current + offset
     if (current < 0 || next === current || next < 0 || next >= ids.length) {
-      return undefined
+      return
     }
     ids.splice(current, 1)
     ids.splice(next, 0, id)
     setDashboardOption('tabOrder', ids)
-    return next + 1
   }
 
   const hasCustomOrder = computed(() => tabOrder.value.length > 0)

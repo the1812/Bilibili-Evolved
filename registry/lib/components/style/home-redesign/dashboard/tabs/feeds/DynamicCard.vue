@@ -100,12 +100,12 @@
         </div>
         <p v-if="post.text" class="dashboard-home-dynamic-text">{{ post.text }}</p>
         <div v-if="post.images.length > 0" class="dashboard-home-dynamic-photos">
-          <button
+          <VButton
             v-for="(image, imageIndex) in post.images"
             :key="imageIndex"
-            type="button"
+            type="transparent"
             :aria-label="`预览图片 ${imageIndex + 1}`"
-            @click="emit('preview-image', image.url)"
+            @click="showImage(image.url)"
           >
             <img
               :src="image.url"
@@ -116,7 +116,7 @@
               loading="lazy"
               @error="useOriginalDynamicImage"
             />
-          </button>
+          </VButton>
         </div>
         <ContentCard
           v-if="post.attachment"
@@ -141,7 +141,7 @@
 import { computed, ref } from 'vue'
 import UpInfo from '@/components/feeds/UpInfo.vue'
 import { formatDateTime } from '@/core/utils/formatters'
-import { VIcon } from '@/ui'
+import { VButton, VIcon, showImage } from '@/ui'
 import CardGridItem from '../../shared/cards/CardGridItem.vue'
 import { contentCardCoverWidth } from '../../shared/cards/content-card'
 import ContentCard from '../../shared/cards/ContentCard.vue'
@@ -157,10 +157,7 @@ import {
 } from './dynamic-post'
 
 const props = defineProps<{ card: DynamicFeedCard; likeStates: Record<string, DynamicLikeState> }>()
-const emit = defineEmits<{
-  (event: 'preview-image', url: string): void
-  (event: 'toggle-like', post: DynamicPost): void
-}>()
+const emit = defineEmits<{ (event: 'toggle-like', post: DynamicPost): void }>()
 const postCardElement = ref<HTMLElement>()
 const showStatsOnLeft = ref(false)
 
@@ -176,11 +173,11 @@ const getThumbnailWidth = (photoCount: number) =>
   contentCardCoverWidth / Math.min(photoCount, thumbnailColumns)
 
 const positionStats = () => {
-  const cardElement = postCardElement.value
-  const grid = cardElement?.closest('.dashboard-home-card-grid')
+  const card = postCardElement.value
+  const grid = card?.closest('.dashboard-home-card-grid')
   if (grid) {
     showStatsOnLeft.value =
-      Math.abs(grid.getBoundingClientRect().right - cardElement.getBoundingClientRect().right) < 1
+      Math.abs(grid.getBoundingClientRect().right - card.getBoundingClientRect().right) < 1
   }
 }
 </script>

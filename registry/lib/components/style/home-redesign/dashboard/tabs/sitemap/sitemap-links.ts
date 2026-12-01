@@ -20,8 +20,6 @@ interface SitemapSection {
   links: SitemapLink[]
 }
 
-export const sitemapChannelSelector = '.bili-header__channel'
-
 const channelIcons = new Map([
   ['douga', 'mdi-animation-outline'],
   ['game', 'mdi-gamepad-variant-outline'],
@@ -58,33 +56,12 @@ const channelIcons = new Map([
   ['virtual', 'mdi-account-star-outline'],
 ])
 const defaultIcon = 'mdi-view-grid-outline'
-const fallbackChannelLinks: SitemapLink[] = channelsV2.map(({ name, route, link }) => [
-  name,
-  link,
-  channelIcons.get(route) ?? defaultIcon,
-])
-
-const getChannelSlug = (href: string) => /^\/c\/([\w-]+)\/?$/.exec(new URL(href).pathname)?.[1]
-
-export const readSitemapChannelLinks = (root: ParentNode) => {
-  const links = new Map<string, SitemapLink>()
-  const anchors = root.querySelectorAll<HTMLAnchorElement>(`${sitemapChannelSelector} a[href]`)
-  for (const anchor of anchors) {
-    const { href } = anchor
-    if (!href.startsWith(dashboardUrls.home)) {
-      continue
-    }
-    const slug = getChannelSlug(href)
-    if (!slug || links.has(slug)) {
-      continue
-    }
-    const label = (anchor.querySelector('.channel-link__text') ?? anchor).textContent?.trim()
-    if (label) {
-      links.set(slug, [label, href, channelIcons.get(slug) ?? defaultIcon])
-    }
-  }
-  return links.size ? [...links.values()] : undefined
-}
+const channelLinks = new Map<string, SitemapLink>(
+  channelsV2.map(({ name, route, link }) => [
+    route,
+    [name, link, channelIcons.get(route) ?? defaultIcon],
+  ]),
+)
 
 const linkKey = (href: string) => {
   const url = new URL(href)
@@ -126,10 +103,7 @@ export const getPersonalSitemapSection = (uid: string): SitemapSection => {
   }
 }
 
-export const getSitemapSections = (
-  uid: string,
-  channelLinks = fallbackChannelLinks,
-): SitemapSection[] => {
+export const getSitemapSections = (uid: string): SitemapSection[] => {
   const sections: SitemapSection[] = [
     {
       id: 'discover',
@@ -190,7 +164,7 @@ export const getSitemapSections = (
       id: 'channels',
       title: '内容分区',
       links: [
-        ...channelLinks,
+        ...channelLinks.values(),
         ['番剧', categories.番剧.link, 'mdi-television-play'],
         ['国创', categories.国创.link, 'mdi-creation'],
         ['电影', categories.电影.link, 'mdi-filmstrip'],
@@ -216,14 +190,13 @@ export const getSitemapSections = (
   const primaryLinks = new Map(
     sections.flatMap(({ links }) => links.map(item => [linkKey(item[1]), item])),
   )
-  const channelsBySlug = new Map(channelLinks.map(item => [getChannelSlug(item[1]), item]))
   const subcategoriesByHref = new Map<string, SitemapSubcategories>()
   const additionalChannels: SitemapLink[] = []
   for (const [title, { route, link, subCategories }] of Object.entries(categories)) {
     if (!subCategories) {
       continue
     }
-    const existing = channelsBySlug.get(route) ?? primaryLinks.get(linkKey(link))
+    const existing = channelLinks.get(route) ?? primaryLinks.get(linkKey(link))
     const parent: SitemapLink = existing ?? [title, link, channelIcons.get(route) ?? defaultIcon]
     if (!existing) {
       additionalChannels.push(...unique([parent]))

@@ -1,12 +1,9 @@
 <template>
   <div class="dashboard-home-tab-content dashboard-home-account">
-    <ListStatus
-      v-if="loadingProfile || profileFailed"
-      :loading="loadingProfile"
-      :failed="profileFailed"
-      error="账号信息加载失败"
-      @load="loadProfile"
-    />
+    <VLoading v-if="loadingProfile" role="progressbar" aria-label="正在加载账号信息" />
+    <div v-else-if="profileFailed" role="status">
+      <VButton @click="loadProfile">账号信息加载失败，重试</VButton>
+    </div>
     <VEmpty v-else-if="!profile?.isLogin">登录后查看账号信息</VEmpty>
     <template v-else>
       <section class="dashboard-home-account-card">
@@ -100,13 +97,15 @@
                 </component>
               </li>
             </ul>
-            <ListStatus
-              v-else
-              :loading="panel.loading"
-              :failed="panel.failed"
-              :empty="panel === counts && accountDetails.length ? undefined : panel.empty"
-              @load="panel.load"
+            <VLoading
+              v-else-if="panel.loading"
+              role="progressbar"
+              :aria-label="`正在加载${panel.title}`"
             />
+            <VEmpty v-else-if="panel.failed" role="status">加载失败</VEmpty>
+            <VEmpty v-else-if="panel !== counts || !accountDetails.length" role="status">{{
+              panel.empty
+            }}</VEmpty>
           </section>
         </div>
         <AccountInbox ref="inboxPanel" />
@@ -123,9 +122,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { getUID } from '@/core/utils'
-import { DpiImage, VEmpty, VIcon } from '@/ui'
+import { DpiImage, VButton, VEmpty, VIcon, VLoading } from '@/ui'
 import DashboardHomeOperations from '../../shared/DashboardHomeOperations.vue'
-import ListStatus from '../../shared/ListStatus.vue'
 import { dashboardUrls } from '../../shared/urls'
 import SitemapLinkList from '../sitemap/SitemapLinkList.vue'
 import { getPersonalSitemapSection } from '../sitemap/sitemap-links'

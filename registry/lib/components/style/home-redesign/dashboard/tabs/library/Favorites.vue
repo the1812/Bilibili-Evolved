@@ -3,35 +3,47 @@
     <VEmpty v-if="!uid">登录后查看收藏</VEmpty>
     <template v-else>
       <LibraryToolbar
+        search-label-id="dashboard-home-favorites-search-label"
         :value="keyword"
         :search-by-author="!isFollowedShowKind"
         @input="keyword = $event"
       >
         <template #filters>
-          <label>
-            <span>收藏类型</span>
-            <select v-model="favoriteKind">
-              <option v-for="(label, value) in favoriteKinds" :key="value" :value="value">
-                {{ label }}
-              </option>
-            </select>
-          </label>
-          <label v-if="favoriteKind === 'folders' && folders.length">
-            <span>收藏夹</span>
-            <select v-model="selectedFolderId">
-              <option v-for="item in folders" :key="item.id" :value="item.id">
-                {{ item.title }}（{{ item.media_count }}）
-              </option>
-            </select>
-          </label>
-          <label v-if="isFollowedShowKind">
-            <span>观看状态</span>
-            <select v-model.number="followStatus">
-              <option v-for="(label, value) in followStatuses" :key="value" :value="value">
-                {{ label }}
-              </option>
-            </select>
-          </label>
+          <div class="dashboard-home-library-filter">
+            <span id="dashboard-home-favorite-kind-label">收藏类型</span>
+            <VDropdown
+              v-model="favoriteKind"
+              :items="favoriteKindOptions"
+              aria-labelledby="dashboard-home-favorite-kind-label"
+            >
+              <template #item="{ item }">{{ favoriteKinds[item] }}</template>
+            </VDropdown>
+          </div>
+          <div
+            v-if="favoriteKind === 'folders' && selectedFolder"
+            class="dashboard-home-library-filter"
+          >
+            <span id="dashboard-home-favorite-folder-label">收藏夹</span>
+            <VDropdown
+              :value="selectedFolder"
+              :items="folders"
+              :key-mapper="folderKey"
+              aria-labelledby="dashboard-home-favorite-folder-label"
+              @change="selectedFolderId = $event.id"
+            >
+              <template #item="{ item }">{{ item.title }}（{{ item.media_count }}）</template>
+            </VDropdown>
+          </div>
+          <div v-if="isFollowedShowKind" class="dashboard-home-library-filter">
+            <span id="dashboard-home-follow-status-label">观看状态</span>
+            <VDropdown
+              v-model="followStatus"
+              :items="followStatusOptions"
+              aria-labelledby="dashboard-home-follow-status-label"
+            >
+              <template #item="{ item }">{{ followStatuses[item] }}</template>
+            </VDropdown>
+          </div>
         </template>
         <template v-if="favoriteKind === 'folders' && selectedFolderId" #actions>
           <a :href="getFavoriteFolderUrl(selectedFolderId)" target="_blank" rel="noopener">
@@ -40,15 +52,23 @@
         </template>
       </LibraryToolbar>
       <LibraryCards :entries="filteredEntries" :group-by-date="groupByDate">
-        <ListStatus
-          ref="loadTarget"
-          class="dashboard-home-card-list-end"
-          :loading="busy"
-          :failed="failed || (favoriteKind === 'folders' && foldersFailed)"
-          :has-more="hasMore"
-          :empty="emptyMessage"
-          @load="loadMoreFavorites"
-        />
+        <div class="dashboard-home-card-list-end" role="status">
+          <VLoading
+            v-if="busy && (!hasMore || keyword.trim())"
+            role="progressbar"
+            aria-label="正在加载"
+          />
+          <ScrollTrigger
+            v-else-if="hasMore && !keyword.trim() && !folderListFailed"
+            ref="scrollTrigger"
+            detect-viewport
+            @trigger="!busy && loadNext()"
+          >
+            <template v-if="failed" #default>加载失败，重试</template>
+          </ScrollTrigger>
+          <VEmpty v-else-if="failed || folderListFailed">加载失败</VEmpty>
+          <VEmpty v-else-if="emptyMessage">{{ emptyMessage }}</VEmpty>
+        </div>
       </LibraryCards>
       <DashboardHomeOperations :refresh-disabled="busy" @refresh="refreshFavorites" />
     </template>
@@ -59,10 +79,9 @@
 import { computed, ref, watch } from 'vue'
 import { getUID } from '@/core/utils'
 import { useScopedConsole } from '@/core/utils/log'
-import { VEmpty } from '@/ui'
+import { ScrollTrigger, VDropdown, VEmpty, VLoading } from '@/ui'
 import { useDashboardOption } from '../../options'
 import DashboardHomeOperations from '../../shared/DashboardHomeOperations.vue'
-import ListStatus from '../../shared/ListStatus.vue'
 import { getFavoriteFolderUrl } from '../../shared/urls'
 import { usePagedList } from '../../shared/use-paged-list'
 import LibraryCards from './LibraryCards.vue'
@@ -81,11 +100,17 @@ import { filterLibraryEntries, getLibraryEmptyMessage, type LibraryEntry } from 
 const uid = getUID()
 const groupByDate = useDashboardOption('favoritesGroupByDate')
 const { error: logError } = useScopedConsole('仪表盘首页收藏')
+const favoriteKindOptions = Object.keys(favoriteKinds)
+const followStatusOptions = Object.keys(followStatuses).map(Number)
 const favoriteKind = ref<keyof typeof favoriteKinds>('folders')
 const keyword = ref('')
 const followStatus = ref(0)
 const selectedFolderId = ref<number>()
 const folders = ref<FavoriteFolder[]>([])
+const selectedFolder = computed(() =>
+  folders.value.find(folder => folder.id === selectedFolderId.value),
+)
+const folderKey = (folder: FavoriteFolder) => folder.id
 const foldersLoading = ref(false)
 const foldersFailed = ref(false)
 let hasLoadedFolders = false
@@ -107,7 +132,7 @@ const getSourceKey = () => {
   // The pagination source is watched synchronously, before derived values can update.
   return `${kind}:${followStatus.value}`
 }
-const { entries, loading, failed, hasMore, loadTarget, loadNext, refresh } = usePagedList<
+const { entries, loading, failed, hasMore, scrollTrigger, loadNext, refresh } = usePagedList<
   LibraryEntry,
   number
 >({
@@ -124,11 +149,11 @@ const { entries, loading, failed, hasMore, loadTarget, loadNext, refresh } = use
   },
   getKey: item => item.id,
   logName: '仪表盘首页收藏',
-  autoLoad: () => !keyword.value.trim(),
 })
 const busy = computed(
   () => loading.value || (favoriteKind.value === 'folders' && foldersLoading.value),
 )
+const folderListFailed = computed(() => favoriteKind.value === 'folders' && foldersFailed.value)
 const filteredEntries = computed(() => filterLibraryEntries(entries.value, keyword.value))
 const emptyMessage = computed(() => {
   const emptyByKind = {
@@ -183,9 +208,6 @@ const refreshFavorites = async () => {
   }
   await refresh()
 }
-
-const loadMoreFavorites = () =>
-  favoriteKind.value === 'folders' && foldersFailed.value ? refreshFavorites() : loadNext()
 
 watch(
   favoriteKind,
