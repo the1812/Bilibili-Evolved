@@ -12,8 +12,6 @@ const options = defineOptionsMetadata({
     defaultValue: 'realtime',
     displayName: '弹幕分析策略',
     hidden: true,
-    validator: (value: string, oldValue: string) =>
-      value === 'full' || value === 'realtime' ? value : oldValue,
   },
 })
 

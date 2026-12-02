@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>快捷空降弹窗 - 效果验收</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 24px;
+    background: #10131a;
+    color: #e5e7eb;
+    font-family: "Microsoft YaHei", system-ui, sans-serif;
+  }
+
+  /* ===== 验收面板（非弹窗本体） ===== */
+  .panel {
+    width: 640px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    font-size: 13px;
+  }
+  .panel button {
+    padding: 6px 12px;
+    border: 1px solid #3a3f4b;
+    border-radius: 4px;
+    background: #1d212a;
+    color: #e5e7eb;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .panel button:hover { background: #272c37; }
+  .panel button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .panel .status { margin-left: auto; color: #9ca3af; font-variant-numeric: tabular-nums; }
+
+  .demo-stage {
+    position: relative;
+    width: 640px;
+    height: 360px;
+    background-color: #26282e;
+    background-image: url("https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=cinematic%20video%20screenshot%2C%20night%20city%20street%20with%20neon%20lights%2C%20people%20walking%2C%20shallow%20depth%20of%20field&image_size=landscape_16_9");
+    background-size: cover;
+    background-position: center;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  /* ===== 弹窗本体样式（对应组件 SCSS） ===== */
+  .airborne-dialog {
+    position: absolute;
+    left: 50%;
+    top: 67.4%;
+    width: 300px;
+    max-width: 300px;
+    padding: 12px 10px 4px;
+    border-radius: 8px;
+    background: rgba(24, 25, 28, 0.8);
+    color: #fff;
+    font-size: 12px;
+    cursor: default;
+    user-select: none;
+    pointer-events: auto;
+    transform: translate(-50%, -50%) scale(calc(var(--scale, 1) * 0.92));
+    transform-origin: center center;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.18s ease,
+      transform 0.18s ease,
+      visibility 0.18s;
+  }
+  .airborne-dialog.is-show {
+    transform: translate(-50%, -50%) scale(var(--scale, 1));
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .airborne-dialog-header {
+    display: flex;
+    align-items: center;
+    height: 14px;
+    line-height: 14px;
+    white-space: nowrap;
+  }
+  .airborne-dialog-header-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .airborne-dialog-ignore {
+    margin-left: auto;
+    padding-left: 8px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .airborne-dialog-ignore:hover { color: #00a1d6; }
+
+  .airborne-dialog-item {
+    position: relative;
+    margin: 6px 0;
+    height: 26px;
+    color: #fff;
+    cursor: pointer;
+  }
+  .airborne-dialog-item-bg {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 26px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.2);
+    overflow: hidden;
+  }
+  .airborne-dialog-item-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 26px;
+    border-radius: 4px 0 0 4px;
+    background: rgba(255, 255, 255, 0.22);
+    transition: width 0.6s ease, background-color 0.2s ease;
+  }
+  .airborne-dialog-item-text {
+    position: relative;
+    display: flex;
+    width: 100%;
+    height: 26px;
+    line-height: 26px;
+    padding-right: 20px;
+  }
+  .airborne-dialog-item-index {
+    flex: 0 0 auto;
+    width: 10px;
+    text-align: center;
+    border-radius: 4px;
+  }
+  .airborne-dialog-item-doc {
+    padding-right: 40px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .airborne-dialog-item-offset {
+    position: absolute;
+    top: 0;
+    right: 6px;
+    line-height: 26px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.7);
+  }
+  /* 选中项: 进度条变绿, 其余项保持白色半透明 */
+  .airborne-dialog-item.is-selected .airborne-dialog-item-fill {
+    background: #5ccf8f;
+  }
+
+  /* ===== 倒计时关闭按钮 ===== */
+  .airborne-dialog-close {
+    position: absolute;
+    top: -13px;
+    right: -13px;
+    width: var(--width, 16px);
+    height: var(--height, 16px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    cursor: pointer;
+    user-select: none;
+  }
+  .airborne-dialog-close::before {
+    content: "";
+    position: absolute;
+    left: -12px;
+    top: -12px;
+    width: 40px;
+    height: 40px;
+  }
+  .airborne-dialog-close-left,
+  .airborne-dialog-close-right {
+    position: absolute;
+    top: 0;
+    width: 50%;
+    height: var(--height, 16px);
+    overflow: hidden;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .airborne-dialog-close-left { left: 0; }
+  .airborne-dialog-close-right { right: 0; }
+  .airborne-dialog-close-left-bar,
+  .airborne-dialog-close-right-bar {
+    position: absolute;
+    top: 0;
+    width: var(--width, 16px);
+    height: var(--height, 16px);
+    border: 1px solid transparent;
+    border-radius: 50%;
+    z-index: 2;
+  }
+  .airborne-dialog-close-left-bar {
+    left: 0;
+    border-top-color: var(--color, rgba(255, 255, 255, 0.7));
+    border-left-color: var(--color, rgba(255, 255, 255, 0.7));
+    transform: rotate(var(--left-deg, 0deg));
+  }
+  .airborne-dialog-close-right-bar {
+    right: 0;
+    border-right-color: var(--color, rgba(255, 255, 255, 0.7));
+    border-bottom-color: var(--color, rgba(255, 255, 255, 0.7));
+    transform: rotate(var(--right-deg, 0deg));
+  }
+  .airborne-dialog-close svg {
+    position: absolute;
+    display: inline-block;
+    width: 90%;
+    height: 90%;
+    pointer-events: none;
+    fill: rgba(255, 255, 255, 0.7);
+  }
+</style>
+</head>
+<body>
+  <div class="panel">
+    <button id="btn-show">显示弹窗（开始倒计时）</button>
+    <button id="btn-hide">隐藏弹窗</button>
+    <button id="btn-pause">暂停倒计时</button>
+    <button id="btn-scale">切换全屏缩放</button>
+    <button id="btn-reset">模拟切换视频</button>
+    <span class="status" id="status"></span>
+  </div>
+
+  <div class="demo-stage">
+    <div class="airborne-dialog" id="dialog" style="--scale: 1">
+      <div class="airborne-dialog-header">
+        <span class="airborne-dialog-header-title" id="header-title">疑似有 3 条空降位置</span>
+        <span class="airborne-dialog-ignore" id="btn-ignore">忽略此视频</span>
+      </div>
+      <div class="airborne-dialog-list" id="list"></div>
+
+      <div class="airborne-dialog-close" id="btn-close">
+        <div class="airborne-dialog-close-left">
+          <div class="airborne-dialog-close-left-bar" id="left-bar"></div>
+        </div>
+        <div class="airborne-dialog-close-right">
+          <div class="airborne-dialog-close-right-bar" id="right-bar"></div>
+        </div>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" data-pointer="none" viewBox="0 0 16 16">
+          <path fill="#000" fill-opacity=".3" fill-rule="evenodd" d="M1 8a7 7 0 1 1 14 0A7 7 0 0 1 1 8" clip-rule="evenodd"></path>
+          <path fill="#fff" fill-rule="evenodd" d="M5.168 5.977a.572.572 0 0 1 .809-.81L8 7.192l2.023-2.023a.572.572 0 0 1 .81.809L8.808 8l2.023 2.023a.572.572 0 1 1-.809.81L8 8.808l-2.023 2.023a.572.572 0 1 1-.81-.809L7.192 8z" clip-rule="evenodd" opacity=".714"></path>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // 展示时长与组件保持一致
+  const DISPLAY_DURATION = 5
+  // 模拟视频总时长（秒）
+  const VIDEO_DURATION = 600
+  // 弹窗展示时的播放时间点（秒）
+  const SHOWN_AT = 30
+
+  const dialog = document.getElementById('dialog')
+  const list = document.getElementById('list')
+  const statusEl = document.getElementById('status')
+  const pauseBtn = document.getElementById('btn-pause')
+
+  // cancel 项 + 解析出的候选
+  const items = [
+    { second: SHOWN_AT, content: '取消空降（点击或Tab键向下选择）' },
+    { second: 83, content: '空降到 1:23 正片开始' },
+    { second: 200, content: '3分20秒 高能' },
+    { second: 310, content: '5:10 结论' },
+  ]
+
+  let selectedIndex = 0
+  let isShown = false
+  let isPaused = false
+  let ignored = false
+  let remaining = DISPLAY_DURATION
+  let lastTick = 0
+  let rafId = null
+
+  const formatTime = second => {
+    const m = Math.floor(second / 60)
+    const s = Math.floor(second % 60)
+    return `${m}:${String(s).padStart(2, '0')}`
+  }
+
+  const render = () => {
+    list.innerHTML = ''
+    items.forEach((item, index) => {
+      const row = document.createElement('div')
+      row.className = 'airborne-dialog-item' + (index === selectedIndex ? ' is-selected' : '')
+      const offset = item.second - SHOWN_AT
+      // 取消空降项固定完整填充, 其余项按视频时间点占比填充
+      const fillWidth = index === 0 ? 100 : Math.ceil((item.second / VIDEO_DURATION) * 100)
+      row.innerHTML = `
+        <div class="airborne-dialog-item-bg">
+          <div class="airborne-dialog-item-fill" style="width: ${fillWidth}%"></div>
+        </div>
+        <div class="airborne-dialog-item-text">
+          <div class="airborne-dialog-item-index"></div>
+          <div class="airborne-dialog-item-doc">${index === 0 ? item.content : `${formatTime(item.second)} - ${item.content}`}</div>
+        </div>
+        <div class="airborne-dialog-item-offset">${index === 0 ? '' : (offset > 0 ? '+' : '') + offset + 's'}</div>
+      `
+      row.addEventListener('click', () => selectItem(index))
+      list.appendChild(row)
+    })
+  }
+
+  const updateRing = percentage => {
+    const leftDeg = percentage >= 0.5
+      ? -45 - (225 - 45) * (1 - percentage) * 2
+      : -225
+    const rightDeg = percentage <= 0.5
+      ? -45 - (225 - 45) * (0.5 - percentage) * 2
+      : -45
+    document.getElementById('left-bar').style.setProperty('--left-deg', leftDeg + 'deg')
+    document.getElementById('right-bar').style.setProperty('--right-deg', rightDeg + 'deg')
+  }
+
+  const updateStatus = () => {
+    const percentage = Math.max(0, Math.min(1, remaining / DISPLAY_DURATION))
+    statusEl.textContent = `isShown=${isShown} paused=${isPaused} remaining=${remaining.toFixed(2)}s ring=${(percentage * 100).toFixed(0)}%`
+    if (isShown) {
+      updateRing(percentage)
+    }
+  }
+
+  const hide = () => {
+    if (!isShown) {
+      return
+    }
+    isShown = false
+    isPaused = false
+    pauseBtn.textContent = '暂停倒计时'
+    cancelAnimationFrame(rafId)
+    dialog.classList.remove('is-show')
+    updateStatus()
+  }
+
+  const show = () => {
+    if (ignored) {
+      return
+    }
+    selectedIndex = 0
+    remaining = DISPLAY_DURATION
+    isShown = true
+    isPaused = false
+    pauseBtn.textContent = '暂停倒计时'
+    render()
+    updateRing(1)
+    dialog.classList.add('is-show')
+    lastTick = performance.now()
+    cancelAnimationFrame(rafId)
+    rafId = requestAnimationFrame(tick)
+    updateStatus()
+  }
+
+  const tick = now => {
+    if (!isShown) {
+      return
+    }
+    if (!isPaused) {
+      remaining -= (now - lastTick) / 1000
+      if (remaining <= 0) {
+        remaining = 0
+        updateStatus()
+        hide()
+        return
+      }
+    }
+    lastTick = now
+    updateStatus()
+    rafId = requestAnimationFrame(tick)
+  }
+
+  const selectItem = index => {
+    selectedIndex = index
+    render()
+  }
+
+  const selectNext = () => {
+    if (!isShown) {
+      return
+    }
+    selectedIndex = (selectedIndex + 1) % items.length
+    render()
+  }
+
+  document.getElementById('btn-show').addEventListener('click', show)
+  document.getElementById('btn-hide').addEventListener('click', hide)
+  document.getElementById('btn-close').addEventListener('click', hide)
+  document.getElementById('btn-ignore').addEventListener('click', () => {
+    ignored = true
+    hide()
+    updateStatus()
+  })
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    ignored = false
+    hide()
+    updateStatus()
+  })
+  document.getElementById('btn-scale').addEventListener('click', () => {
+    const current = dialog.style.getPropertyValue('--scale') || '1'
+    dialog.style.setProperty('--scale', current === '1' ? '1.5' : '1')
+  })
+  pauseBtn.addEventListener('click', () => {
+    isPaused = !isPaused
+    lastTick = performance.now()
+    pauseBtn.textContent = isPaused ? '继续倒计时' : '暂停倒计时'
+    updateStatus()
+  })
+
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Tab' || !isShown) {
+      return
+    }
+    event.preventDefault()
+    selectNext()
+  })
+
+  render()
+  updateStatus()
+</script>
+</body>
+</html>

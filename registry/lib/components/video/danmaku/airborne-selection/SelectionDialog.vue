@@ -1,85 +1,64 @@
 <template>
   <div
-    class="airborne-selection bili-danmaku-x-vote bili-danmaku-x-show bili-danmaku-x-selected bili-danmaku-x-show-num bili-danmaku-x-end"
-    style="--left: 50%; --top: 67.4468085106383%; display: none; width: unset; max-width: 300px"
-    :style="{ display: airborneList.length == 0 ? 'none' : 'block', '--scale': scaleForFullscreen }"
+    class="airborne-selection"
+    :class="{ 'is-show': isDialogVisible }"
+    :style="{ '--scale': scaleForFullscreen }"
   >
-    <div class="bili-danmaku-x-vote-question" style="display: flex">
-      疑似有 {{ airborneList.length }} 条空降位置
-      <span
-        class="airborne-ignore-btn"
-        style="font-weight: bold; cursor: pointer; margin-left: auto"
-        @click.stop="togglePause"
-        >忽略此视频</span
-      >
+    <div class="airborne-header">
+      <span class="airborne-header-title">疑似有 {{ airborneList.length }} 条空降位置</span>
+      <span class="airborne-ignore" @click.stop="togglePause">忽略此视频</span>
     </div>
     <div>
       <!-- 默认项：取消空降，不参与 v-for 渲染 -->
       <div
-        class="bili-danmaku-x-vote-an"
-        :class="{ 'bili-danmaku-x-select': selectedSecond === cancelSecond }"
+        class="airborne-item is-cancel"
+        :class="{ 'is-selected': selectedSecond === cancelSecond }"
         @click="onCancelAirborne"
       >
-        <div class="bili-danmaku-x-vote-lottie"></div>
-        <div class="bili-danmaku-x-vote-an-bg" style="overflow: hidden">
-          <div class="bili-danmaku-x-vote-an-bg-buffer" style="width: 100%"></div>
+        <div class="airborne-item-bg">
+          <div class="airborne-item-fill"></div>
         </div>
-        <div class="bili-danmaku-x-vote-an-text">
-          <div class="bili-danmaku-x-vote-an-text-index"></div>
-          <div class="bili-danmaku-x-vote-an-text-doc" style="width: unset; padding-right: 40px">
-            取消空降（点击或Tab键向下选择）
-          </div>
+        <div class="airborne-item-text">
+          <div class="airborne-item-index"></div>
+          <div class="airborne-item-doc">取消空降（点击或Tab键向下选择）</div>
         </div>
       </div>
       <div
         v-for="airborne in airborneList"
         :key="airborne.second"
-        class="bili-danmaku-x-vote-an"
-        :class="{ 'bili-danmaku-x-select': selectedSecond == airborne.second }"
+        class="airborne-item"
+        :class="{ 'is-selected': selectedSecond === airborne.second }"
         @click="onSelectAirborne(airborne)"
       >
-        <div class="bili-danmaku-x-vote-lottie"></div>
-        <div class="bili-danmaku-x-vote-an-bg" style="overflow: hidden">
-          <div
-            class="bili-danmaku-x-vote-an-bg-buffer"
-            :style="{ width: airborne.percentage + '%' }"
-          ></div>
+        <div class="airborne-item-bg">
+          <div class="airborne-item-fill" :style="{ width: airborne.percentage + '%' }"></div>
         </div>
-        <div class="bili-danmaku-x-vote-an-text">
-          <div class="bili-danmaku-x-vote-an-text-index"></div>
-          <div class="bili-danmaku-x-vote-an-text-doc" style="width: unset; padding-right: 40px">
-            {{ airborne.formatTime }} - {{ airborne.content }}
-          </div>
+        <div class="airborne-item-text">
+          <div class="airborne-item-index"></div>
+          <div class="airborne-item-doc">{{ airborne.formatTime }} - {{ airborne.content }}</div>
         </div>
-        <div class="bili-danmaku-x-vote-an-num">
-          <span class="bili-danmaku-x-vote-an-num-2"
-            >{{ airborne.offset > 0 ? '+' + airborne.offset : airborne.offset }}s</span
-          >
+        <div class="airborne-item-offset">
+          <span>{{ airborne.offset > 0 ? '+' + airborne.offset : airborne.offset }}s</span>
         </div>
       </div>
     </div>
-    <!-- 关闭按钮 -->
-    <div
-      class="bili-danmaku-x-circle"
-      style="--width: 16px; --height: 16px; --color: #ffffffb3"
-      @click="closeDialog"
-    >
-      <div class="bili-danmaku-x-circle-left">
+    <div class="airborne-close" @click="closeDialog">
+      <div class="airborne-close-left">
         <div
-          class="bili-danmaku-x-circle-left-bar"
+          class="airborne-close-left-bar"
           :style="{
-            '--leftDeg':
+            '--left-deg':
               showTimePercentage >= 0.5
                 ? -45 - (225 - 45) * (1 - showTimePercentage) * 2 + 'deg'
                 : '-225deg',
           }"
         ></div>
       </div>
-      <div class="bili-danmaku-x-circle-right">
+      <div class="airborne-close-right">
         <div
-          class="bili-danmaku-x-circle-right-bar"
+          class="airborne-close-right-bar"
           :style="{
-            '--rightDeg':
+            '--right-deg':
               showTimePercentage <= 0.5
                 ? -45 - (225 - 45) * (0.5 - showTimePercentage) * 2 + 'deg'
                 : '-45deg',
@@ -119,7 +98,7 @@ import { select } from '@/core/spin-query'
 import { formatDuration } from '@/core/utils/formatters'
 import { useScopedConsole } from '@/core/utils/log'
 import { parseAirborneTime } from './airborne-time'
-import { fetchAirborneDanmaku, AirborneDanmakuItem, getPlayerCid } from './airborne-danmaku'
+import { fetchAirborneDanmaku, AirborneDanmakuItem, getPlayerIds } from './airborne-danmaku'
 
 const console = useScopedConsole('快捷空降')
 
@@ -136,9 +115,12 @@ const PlayerMode = {
 // 空降弹窗展示时长（秒），倒计时基于视频实际播放时间计算
 const displayDuration = 5
 
-// 当前播放器的 video 元素
+// 弹窗淡出动画时长（毫秒），与下方样式中的 transition 保持一致
+const dialogHideDuration = 180
+
 let videoElement: HTMLVideoElement | null = null
 
+let closeTimer: number | null = null
 interface Airborne {
   content: string
   second: number
@@ -150,25 +132,39 @@ interface Airborne {
 const settings = getComponentSettings(componentName)
 
 const airborneList = ref<Airborne[]>([]) // 有效空降时间列表（仅真实空降项）
-const videoDuration = ref(0) // 当前focus 视频的时长
+const isDialogVisible = ref(false) // 控制淡入淡出, 列表在淡出结束后才清空
+const videoDuration = ref(0)
 const shownAtTime = ref(0) // 弹窗展示时的视频时间点（秒）
 const cancelSecond = ref(0) // 默认"取消空降"项对应的时间点
 const selectedSecond = ref(0)
 const showTimePercentage = ref(1)
 const scaleForFullscreen = ref(1)
 const isPaused = ref(false) // 当前视频是否暂停空降分析
-const strategy = ref<'full' | 'realtime'>(settings.options.analysisStrategy as 'full' | 'realtime') // 弹幕分析策略
+const strategy = ref<'full' | 'realtime'>(settings.options.analysisStrategy as 'full' | 'realtime')
 const analyzedCid = ref<number | null>(null) // 已取数/正在取数的视频 cid
 const analysisToken = ref(0) // 防止视频快速切换时旧请求写回
 const danmakuBySecond = ref<Map<number, AirborneDanmakuItem[]>>(new Map()) // 完整分析候选弹幕按出现秒分桶
 const lastProcessedSecond = ref(-1) // 已消费到的秒数, 避免同一秒被重复消费
 
-/** 关闭弹窗 */
+/** 关闭弹窗, 播放淡出动画后再清空内容, 避免隐藏瞬间内容消失 */
 const closeDialog = () => {
-  airborneList.value = []
-  selectedSecond.value = 0
-  cancelSecond.value = 0
-  showTimePercentage.value = 1
+  if (!isDialogVisible.value) {
+    return
+  }
+  isDialogVisible.value = false
+  if (closeTimer !== null) {
+    window.clearTimeout(closeTimer)
+  }
+  closeTimer = window.setTimeout(() => {
+    closeTimer = null
+    if (isDialogVisible.value) {
+      return
+    }
+    airborneList.value = []
+    selectedSecond.value = 0
+    cancelSecond.value = 0
+    showTimePercentage.value = 1
+  }, dialogHideDuration)
 }
 
 const resetFullDanmaku = () => {
@@ -203,7 +199,8 @@ const onCancelAirborne = () => {
 
 /** 切换到下一个空降项（取消项 → 空降项 → … → 取消项循环），弹窗未激活时返回 false */
 const selectNextAirborne = (): boolean => {
-  if (airborneList.value.length === 0) {
+  // 淡出动画期间列表尚未清空, 但弹窗已不可交互, 不应触发跳转
+  if (!isDialogVisible.value || airborneList.value.length === 0) {
     return false
   }
   const index = airborneList.value.findIndex(ele => ele.second === selectedSecond.value)
@@ -232,6 +229,18 @@ const createAirborne = (second: number, content: string) => {
   const currentTime = Math.floor(playbackTime)
   if (second <= currentTime || second >= videoDuration.value) {
     return
+  }
+
+  // 有新候选时展示弹窗; 若正处于淡出等待清空阶段, 先清掉旧内容再从空列表开始
+  if (!isDialogVisible.value) {
+    isDialogVisible.value = true
+    if (closeTimer !== null) {
+      window.clearTimeout(closeTimer)
+      closeTimer = null
+      airborneList.value = []
+      selectedSecond.value = 0
+      cancelSecond.value = 0
+    }
   }
 
   // 卫 如果在列表中已经有重复的
@@ -348,7 +357,11 @@ const fallbackToRealtime = () => {
 
 /** 完整分析：预取包含空降时间的弹幕并按出现时间入队，由 timeupdate 逐条消费 */
 const runFullAnalysis = async () => {
-  const cid = await select(getPlayerCid)
+  const ids = await select(getPlayerIds)
+  if (!ids) {
+    return
+  }
+  const cid = Number(ids.cid)
   if (!cid || cid === analyzedCid.value) {
     return
   }
@@ -370,7 +383,7 @@ const runFullAnalysis = async () => {
   const token = analysisToken.value
   let items: AirborneDanmakuItem[]
   try {
-    items = await fetchAirborneDanmaku(cid)
+    items = await fetchAirborneDanmaku(ids.aid, ids.cid)
   } catch (error) {
     if (token !== analysisToken.value) {
       return
@@ -425,33 +438,25 @@ const strategyListener = (newValue: string) => {
 }
 
 onMounted(async () => {
-  // 启用组件时视频可能已在播放, play 事件不会再次触发, 先同步一次时长
   videoDuration.value = playerAgent.nativeApi.getDuration()
 
-  // 视频成功加载后触发回调
   playerAgent.addEventListener('play', () => {
     videoDuration.value = playerAgent.nativeApi.getDuration()
   })
 
-  // 监听弹幕添加事件
   forEachVideoDanmaku({ added: onDanmakuAdded })
 
-  // 监听视频播放进度，驱动弹窗倒计时
   videoElement = (await playerAgent.query.video.element()) as HTMLVideoElement
   videoElement?.addEventListener('timeupdate', onVideoTimeUpdate)
 
-  // 监听播放器模式，全屏时放大弹窗
   window.addEventListener('playerModeChange', onPlayerModeChange)
 
-  // 监听分析策略变更
   addComponentListener(strategyListenerPath, strategyListener)
 
-  // 完整分析策略下预取全部弹幕
   if (strategy.value === 'full') {
     runFullAnalysis()
   }
 
-  // 视频切换后自动恢复空降分析，并按当前策略重新分析
   videoChange(({ cid }) => {
     isPaused.value = false
     // videoChange 回调中的 cid 是字符串，统一转成数字再比较
@@ -472,7 +477,216 @@ onBeforeUnmount(() => {
   videoElement?.removeEventListener('timeupdate', onVideoTimeUpdate)
   window.removeEventListener('playerModeChange', onPlayerModeChange)
   removeComponentListener(strategyListenerPath, strategyListener)
+  if (closeTimer !== null) {
+    window.clearTimeout(closeTimer)
+    closeTimer = null
+  }
 })
 
 defineExpose({ selectNextAirborne })
 </script>
+
+<style lang="scss" scoped>
+.airborne-selection {
+  position: absolute;
+  left: 50%;
+  top: 67.4468085106383%;
+  box-sizing: border-box;
+  width: auto;
+  max-width: 300px;
+  padding: 12px 10px 4px;
+  border-radius: 8px;
+  background: rgba(24, 25, 28, 0.8);
+  color: #fff;
+  font-size: 12px;
+  cursor: default;
+  user-select: none;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(calc(var(--scale, 1) * 0.92));
+  transform-origin: center center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
+
+  &.is-show {
+    transform: translate(-50%, -50%) scale(var(--scale, 1));
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .airborne-header {
+    display: flex;
+    align-items: center;
+    height: 14px;
+    line-height: 14px;
+    white-space: nowrap;
+
+    .airborne-header-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .airborne-ignore {
+      margin-left: auto;
+      padding-left: 8px;
+      font-weight: bold;
+      cursor: pointer;
+
+      &:hover {
+        color: #00a1d6;
+      }
+    }
+  }
+
+  .airborne-item {
+    position: relative;
+    margin: 6px 0;
+    height: 26px;
+    color: #fff;
+    cursor: pointer;
+
+    &.is-cancel .airborne-item-fill {
+      width: 100%;
+    }
+
+    &.is-selected .airborne-item-fill {
+      background: #5ccf8f;
+    }
+
+    .airborne-item-bg {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 26px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.2);
+      overflow: hidden;
+    }
+
+    .airborne-item-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 26px;
+      border-radius: 4px 0 0 4px;
+      background: rgba(255, 255, 255, 0.22);
+      transition: width 0.6s ease, background-color 0.2s ease;
+    }
+
+    .airborne-item-text {
+      position: relative;
+      display: flex;
+      width: 100%;
+      height: 26px;
+      line-height: 26px;
+      padding-right: 20px;
+
+      .airborne-item-index {
+        flex: 0 0 auto;
+        width: 10px;
+        text-align: center;
+        border-radius: 4px;
+      }
+
+      .airborne-item-doc {
+        padding-right: 40px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    .airborne-item-offset {
+      position: absolute;
+      top: 0;
+      right: 6px;
+      line-height: 26px;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.7);
+    }
+  }
+
+  .airborne-close {
+    --width: 16px;
+    --height: 16px;
+    --color: #ffffffb3;
+    position: absolute;
+    top: -13px;
+    right: -13px;
+    box-sizing: border-box;
+    width: var(--width);
+    height: var(--height);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    cursor: pointer;
+    user-select: none;
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: -12px;
+      top: -12px;
+      width: 40px;
+      height: 40px;
+    }
+
+    svg {
+      position: absolute;
+      display: inline-block;
+      width: 90%;
+      height: 90%;
+      pointer-events: none;
+      fill: rgba(255, 255, 255, 0.7);
+    }
+
+    .airborne-close-left,
+    .airborne-close-right {
+      position: absolute;
+      top: 0;
+      width: 50%;
+      height: var(--height);
+      overflow: hidden;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .airborne-close-left {
+      left: 0;
+    }
+
+    .airborne-close-right {
+      right: 0;
+    }
+
+    .airborne-close-left-bar,
+    .airborne-close-right-bar {
+      box-sizing: border-box;
+      position: absolute;
+      top: 0;
+      width: var(--width);
+      height: var(--height);
+      border: 1px solid transparent;
+      border-radius: 50%;
+      z-index: 2;
+    }
+
+    .airborne-close-left-bar {
+      left: 0;
+      border-top-color: var(--color);
+      border-left-color: var(--color);
+      transform: rotate(var(--left-deg, 0deg));
+    }
+
+    .airborne-close-right-bar {
+      right: 0;
+      border-right-color: var(--color);
+      border-bottom-color: var(--color);
+      transform: rotate(var(--right-deg, 0deg));
+    }
+  }
+}
+</style>

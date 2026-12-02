@@ -1,5 +1,5 @@
 import { playerAgent } from '@/components/video/player-agent'
-import { monkey } from '@/core/ajax'
+import { getDanmakuSegment, getDanmakuView } from '../converter/danmaku-segment'
 import { parseAirborneTime } from './airborne-time'
 
 export interface AirborneDanmakuItem {
@@ -11,40 +11,47 @@ export interface AirborneDanmakuItem {
   airborneSeconds: number[]
 }
 
-/** 从播放器 manifest 读取当前视频 cid, 兼容旧布局的 unsafeWindow.cid */
-export const getPlayerCid = (): number | null => {
-  const manifest = playerAgent.nativeApi?.getManifest?.()
-  const cid = manifest?.cid ?? unsafeWindow.cid
-  return typeof cid === 'number' ? cid : null
+export interface PlayerIds {
+  aid: string | number
+  cid: string | number
 }
 
-/** 通过官方 XML 接口获取并筛选包含空降时间的弹幕 */
-export const fetchAirborneDanmaku = async (cid: number): Promise<AirborneDanmakuItem[]> => {
-  const xml = await monkey<string>({
-    url: `https://comment.bilibili.com/${cid}.xml`,
-    method: 'GET',
-    responseType: 'text',
-    anonymous: false,
-  })
-  if (!xml) {
-    throw new Error('弹幕接口返回为空')
+/** 读取当前视频的 aid 与 cid, cid 优先取播放器 manifest, 兼容旧布局的 unsafeWindow 全局变量 */
+export const getPlayerIds = (): PlayerIds | null => {
+  const manifest = playerAgent.nativeApi?.getManifest?.()
+  const cid = manifest?.cid ?? unsafeWindow.cid
+  const { aid } = unsafeWindow
+  if (cid === undefined || cid === null || aid === undefined || aid === null) {
+    return null
   }
-  const xmlDocument = new DOMParser().parseFromString(xml, 'text/xml')
-  if (xmlDocument.querySelector('parsererror')) {
-    throw new Error('弹幕 XML 解析失败')
+  return { aid, cid }
+}
+
+/** 通过分段弹幕接口获取全量弹幕并筛选包含空降时间的弹幕 */
+export const fetchAirborneDanmaku = async (
+  aid: string | number,
+  cid: string | number,
+): Promise<AirborneDanmakuItem[]> => {
+  const view = await getDanmakuView(aid, cid)
+  const total = view.dmSge?.total
+  if (typeof total !== 'number') {
+    throw new Error('获取弹幕分片数失败')
   }
+  const segments = await Promise.all(
+    new Array(total).fill(0).map((_, index) => getDanmakuSegment(aid, cid, index)),
+  )
   const items: AirborneDanmakuItem[] = []
-  xmlDocument.querySelectorAll('d').forEach(entry => {
-    const p = entry.getAttribute('p')
-    const text = entry.textContent ?? ''
-    if (!p || !text) {
-      return
+  for (const segment of segments) {
+    for (const entry of segment.elems ?? []) {
+      const text = entry.content ?? ''
+      if (!text) {
+        continue
+      }
+      const airborneSeconds = parseAirborneTime(text)
+      if (airborneSeconds.length > 0) {
+        items.push({ time: (entry.progress ?? 0) / 1000, text, airborneSeconds })
+      }
     }
-    const time = parseFloat(p.split(',')[0])
-    const airborneSeconds = parseAirborneTime(text)
-    if (!Number.isNaN(time) && airborneSeconds.length > 0) {
-      items.push({ time, text, airborneSeconds })
-    }
-  })
+  }
   return items
 }
