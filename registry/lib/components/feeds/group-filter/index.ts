@@ -30,7 +30,7 @@ export const component = defineComponentMetadata({
   options,
   urlInclude: [
     // 仅动态首页
-    /^https:\/\/t\.bilibili\.com\/$/,
+    /^https:\/\/t\.bilibili\.com\/{1,2}$/,
   ],
   tags: [componentsTags.feeds],
 })

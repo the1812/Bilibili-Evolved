@@ -46,7 +46,7 @@ export const component = defineComponentMetadata({
   displayName: '直播信息扩充',
   entry: styledComponentEntry(() => import('./extend-feeds-live.scss'), entry),
   tags: [componentsTags.feeds, componentsTags.live],
-  urlInclude: [/^https:\/\/t\.bilibili\.com\/$/],
+  urlInclude: [/^https:\/\/t\.bilibili\.com\/{1,2}$/],
   extraOptions: () => import('./ExtraOptions.vue').then(m => m.default),
   options,
 })
