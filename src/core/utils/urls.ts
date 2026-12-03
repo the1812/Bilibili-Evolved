@@ -1,3 +1,4 @@
+import { feedsHomeUrlPattern } from '@/shared/urls'
 import { matchUrlPattern } from '.'
 import { TestPattern } from '../common-types'
 
@@ -46,8 +47,7 @@ export const mainSiteUrls = [
 ]
 /** 直播间页面 */
 export const liveUrls = [/^https:\/\/live\.bilibili\.com\/(blanc\/)?[\d]+/]
-/** 动态首页 */
-export const feedsHomeUrlPattern = /^https:\/\/t\.bilibili\.com\/{1,2}$/
+export { feedsHomeUrlPattern }
 /** 除动态详情页以外的含有动态的页面 */
 export const feedsUrlsWithoutDetail = [
   feedsHomeUrlPattern,

@@ -1,4 +1,5 @@
 import { defineComponentMetadata } from '@/components/define'
+import { feedsHomeUrlPattern } from '@/shared/urls'
 
 const id = 'fixed-sidebars-style'
 const entry = async () => {
@@ -18,5 +19,5 @@ export const component = defineComponentMetadata({
   displayName: '强制固定动态侧栏',
   tags: [componentsTags.feeds],
   entry,
-  urlInclude: [/^https:\/\/t\.bilibili\.com\/{1,2}$/],
+  urlInclude: [feedsHomeUrlPattern],
 })

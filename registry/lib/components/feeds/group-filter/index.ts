@@ -1,4 +1,5 @@
 import { defineComponentMetadata } from '@/components/define'
+import { feedsHomeUrlPattern } from '@/shared/urls'
 import { feedsCardsManager } from '@/components/feeds/api'
 import { options } from './options'
 
@@ -28,9 +29,6 @@ export const component = defineComponentMetadata({
   displayName: '动态分组过滤',
   author: { name: 'Rinne', link: 'https://github.com/OharaRinneY' },
   options,
-  urlInclude: [
-    // 仅动态首页
-    /^https:\/\/t\.bilibili\.com\/{1,2}$/,
-  ],
+  urlInclude: [feedsHomeUrlPattern],
   tags: [componentsTags.feeds],
 })
