@@ -1,3 +1,5 @@
+import { matchUrlPattern } from '@/core/utils'
+import { feedsHomeUrlPattern } from '@/core/utils/urls'
 import { CustomNavbarItemInit } from '../custom-navbar-item'
 
 export const feeds: CustomNavbarItemInit = {
@@ -7,7 +9,7 @@ export const feeds: CustomNavbarItemInit = {
 
   href: 'https://t.bilibili.com/',
   touch: true,
-  active: document.URL.replace(window.location.search, '') === 'https://t.bilibili.com/',
+  active: matchUrlPattern(feedsHomeUrlPattern),
   contentMounted: async item => {
     const { getNotifyCount } = await import('@/components/feeds/notify')
     const updateCount = async () => {
