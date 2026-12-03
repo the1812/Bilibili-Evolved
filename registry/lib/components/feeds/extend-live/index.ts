@@ -1,5 +1,5 @@
 import { defineComponentMetadata } from '@/components/define'
-import { feedsHomeUrlPattern } from '@/shared/urls'
+import { feedsHomeUrlPattern, feedsUrlsWithoutDetail } from '@/core/utils/urls'
 import { styledComponentEntry } from '@/components/styled-component'
 import { select } from '@/core/spin-query'
 import { mountVueComponent } from '@/core/utils'
@@ -47,7 +47,7 @@ export const component = defineComponentMetadata({
   displayName: '直播信息扩充',
   entry: styledComponentEntry(() => import('./extend-feeds-live.scss'), entry),
   tags: [componentsTags.feeds, componentsTags.live],
-  urlInclude: [feedsHomeUrlPattern],
+  urlInclude: [feedsHomeUrlPattern ?? feedsUrlsWithoutDetail[0]],
   extraOptions: () => import('./ExtraOptions.vue').then(m => m.default),
   options,
 })
