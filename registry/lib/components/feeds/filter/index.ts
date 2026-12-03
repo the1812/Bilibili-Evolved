@@ -1,5 +1,5 @@
 import { defineComponentMetadata } from '@/components/define'
-import { feedsHomeUrlPattern, feedsUrlsWithoutDetail } from '@/core/utils/urls'
+import { feedsHomeUrlPattern } from '@/core/utils/urls'
 import { feedsCardsManager } from '@/components/feeds/api'
 import { feedsFilterPlugin } from './plugin'
 import { type FeedsFilterOptions, options } from './options'
@@ -53,6 +53,6 @@ export const component = defineComponentMetadata({
       },
     })
   },
-  urlInclude: [feedsHomeUrlPattern ?? feedsUrlsWithoutDetail[0]],
+  urlInclude: [feedsHomeUrlPattern],
   plugin: feedsFilterPlugin,
 })

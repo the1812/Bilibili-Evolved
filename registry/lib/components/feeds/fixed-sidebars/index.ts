@@ -1,5 +1,5 @@
 import { defineComponentMetadata } from '@/components/define'
-import { feedsHomeUrlPattern, feedsUrlsWithoutDetail } from '@/core/utils/urls'
+import { feedsHomeUrlPattern } from '@/core/utils/urls'
 
 const id = 'fixed-sidebars-style'
 const entry = async () => {
@@ -19,5 +19,5 @@ export const component = defineComponentMetadata({
   displayName: '强制固定动态侧栏',
   tags: [componentsTags.feeds],
   entry,
-  urlInclude: [feedsHomeUrlPattern ?? feedsUrlsWithoutDetail[0]],
+  urlInclude: [feedsHomeUrlPattern],
 })
