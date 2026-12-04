@@ -18,6 +18,18 @@ const R2_TRIGGER = 'not_mock_enter_effect'
 const R3_KEY = 'uid'
 const R3_GATE = 'group'
 const TARGET_ROOM_ID = '273022'
+const BILI_HOST_RE = /(^|\.)bilibili\.com$|(^|\.)bilivideo\.com$/i
+const REWRITE_KEY_RE =
+  /"(?:access_key|room_id|uid|group|is_anchor|hb|heart_beat|not_mock_enter_effect)"/
+
+/** 只对 B 站自有域名做身份字段改写，第三方请求原样放行 */
+const isRewriteTarget = (rawUrl: string): boolean => {
+  try {
+    return BILI_HOST_RE.test(new URL(rawUrl, location.href).hostname)
+  } catch (_) {
+    return false
+  }
+}
 
 const DEBUG = false
 const log = (...args: unknown[]) => {
@@ -68,6 +80,9 @@ function rewriteUrl(rawUrl: string): string {
   } catch (_) {
     return rawUrl
   }
+  if (!BILI_HOST_RE.test(u.hostname)) {
+    return rawUrl
+  }
   const sp = u.searchParams
   if ([...sp.keys()].length === 0) {
     return rawUrl
@@ -82,6 +97,9 @@ function rewriteUrl(rawUrl: string): string {
 }
 
 function rewriteJsonText(text: string): string | null {
+  if (!REWRITE_KEY_RE.test(text)) {
+    return null
+  }
   let obj: Record<string, unknown> | null = null
   try {
     obj = JSON.parse(text) as Record<string, unknown>
@@ -91,17 +109,18 @@ function rewriteJsonText(text: string): string | null {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
     return null
   }
+  const target = obj
   const hits = applyRewrites({
-    has: k => Object.prototype.hasOwnProperty.call(obj, k),
+    has: k => Object.prototype.hasOwnProperty.call(target, k),
     del: k => {
-      delete obj![k]
+      delete target[k]
     },
     set: (k, v) => {
-      obj![k] = v
+      target[k] = v
     },
     tag: 'json',
   })
-  return hits.length ? JSON.stringify(obj) : null
+  return hits.length ? JSON.stringify(target) : null
 }
 
 function rewriteFormText(text: string): string | null {
@@ -110,7 +129,7 @@ function rewriteFormText(text: string): string | null {
   }
   let sp: URLSearchParams
   try {
-    sp = new URLSearchParams(text)
+    sp = new unsafeWindow.URLSearchParams(text)
   } catch (_) {
     return null
   }
@@ -127,14 +146,14 @@ function rewriteFormText(text: string): string | null {
 }
 
 /** 返回改写后的 body；无需改写则返回 null */
-function rewriteBody(body: unknown): BodyInit | null {
-  if (body == null) {
+function rewriteBody(body: unknown, url: string): BodyInit | null {
+  if (body == null || !isRewriteTarget(url)) {
     return null
   }
   if (typeof body === 'string') {
     return rewriteJsonText(body) || rewriteFormText(body)
   }
-  if (body instanceof URLSearchParams) {
+  if (body instanceof unsafeWindow.URLSearchParams) {
     const hits = applyRewrites({
       has: k => body.has(k),
       del: k => body.delete(k),
@@ -143,7 +162,7 @@ function rewriteBody(body: unknown): BodyInit | null {
     })
     return hits.length ? body : null
   }
-  if (typeof FormData !== 'undefined' && body instanceof FormData) {
+  if (typeof unsafeWindow.FormData !== 'undefined' && body instanceof unsafeWindow.FormData) {
     const hits = applyRewrites({
       has: k => body.has(k),
       del: k => body.delete(k),
@@ -196,7 +215,7 @@ const blockedRule = (url: string): BlockRule | undefined => {
 }
 
 const emptyOk = (): Response =>
-  new Response('{"code":0}', {
+  new unsafeWindow.Response('{"code":0}', {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   })
@@ -223,9 +242,12 @@ export function installBiliLiveInvisible(): void {
       if (typeof input === 'string') {
         url = input
         body = init && init.body
+      } else if (input instanceof unsafeWindow.URL) {
+        url = input.href
+        body = init && init.body
       } else if (input && typeof input === 'object') {
         url = (input as Request).url || ''
-        isRequest = input instanceof Request
+        isRequest = input instanceof unsafeWindow.Request
         body = init && init.body
       }
 
@@ -236,7 +258,7 @@ export function installBiliLiveInvisible(): void {
 
       // 2) 改写
       const newUrl = rewriteUrl(url)
-      const newBody = rewriteBody(body)
+      const newBody = rewriteBody(body, url)
       const urlChanged = newUrl !== url
       const bodyChanged = newBody !== null
 
@@ -253,7 +275,7 @@ export function installBiliLiveInvisible(): void {
           if (!urlChanged) {
             return callFetch(req, init)
           }
-          const cloned = new Request(newUrl, {
+          const cloned = new unsafeWindow.Request(newUrl, {
             method: req.method,
             headers: req.headers,
             mode: req.mode,
@@ -283,7 +305,7 @@ export function installBiliLiveInvisible(): void {
         if (!isJsonText) {
           return callFetch(req, init)
         }
-        const cloned = new Request(newUrl, {
+        const cloned = new unsafeWindow.Request(newUrl, {
           method: req.method,
           headers: req.headers,
           body: rewritten !== null ? rewritten : bodyText,
@@ -317,7 +339,7 @@ export function installBiliLiveInvisible(): void {
   if (XHR) {
     const { open: rawOpen, send: rawSend } = XHR.prototype
 
-    XHR.prototype.open = function (
+    XHR.prototype.open = function open(
       this: XMLHttpRequest,
       method: string,
       url: string | URL,
@@ -333,7 +355,7 @@ export function installBiliLiveInvisible(): void {
       }
     }
 
-    XHR.prototype.send = function (
+    XHR.prototype.send = function send(
       this: XMLHttpRequest,
       body?: Document | XMLHttpRequestBodyInit | null,
     ) {
@@ -341,22 +363,31 @@ export function installBiliLiveInvisible(): void {
         if (blockedRule(xhrRawUrls.get(this) || '')) {
           setTimeout(() => {
             const text = '{"code":0}'
+            const { responseType } = this
+            let response: unknown = text
+            if (responseType === 'json') {
+              try {
+                response = JSON.parse(text)
+              } catch (_) {
+                response = text
+              }
+            }
             Object.defineProperties(this, {
               readyState: { value: 4, configurable: true },
               status: { value: 200, configurable: true },
               statusText: { value: 'OK', configurable: true },
               responseText: { value: text, configurable: true },
-              response: { value: text, configurable: true },
+              response: { value: response, configurable: true },
             })
-            this.dispatchEvent(new Event('readystatechange'))
-            this.dispatchEvent(new Event('load'))
-            this.dispatchEvent(new Event('loadend'))
+            this.dispatchEvent(new unsafeWindow.Event('readystatechange'))
+            this.dispatchEvent(new unsafeWindow.Event('load'))
+            this.dispatchEvent(new unsafeWindow.Event('loadend'))
           }, 0)
           return
         }
         let newBody: BodyInit | null = null
         try {
-          newBody = rewriteBody(body)
+          newBody = rewriteBody(body, xhrRawUrls.get(this) || '')
         } catch (_) {
           newBody = null
         }
@@ -389,7 +420,7 @@ export function installBiliLiveInvisible(): void {
         const newUrl = rewriteUrl(String(url))
         let newBody: BodyInit | null = null
         try {
-          newBody = rewriteBody(data)
+          newBody = rewriteBody(data, String(url))
         } catch (_) {
           newBody = null
         }
@@ -421,7 +452,10 @@ export function installBiliLiveInvisible(): void {
       return out
     }
 
-    const rewriteFrame = (data: unknown): string | Uint8Array | null => {
+    const rewriteFrame = (data: unknown, wsUrl: string): string | Uint8Array | null => {
+      if (!isRewriteTarget(wsUrl)) {
+        return null
+      }
       try {
         // ① 纯 JSON 字符串帧
         if (typeof data === 'string') {
@@ -478,13 +512,17 @@ export function installBiliLiveInvisible(): void {
       }
     }
 
-    const Wrapped = function (this: unknown, url: string | URL, protocols?: string | string[]) {
+    const Wrapped = function WrappedWebSocket(
+      this: unknown,
+      url: string | URL,
+      protocols?: string | string[],
+    ) {
       const ws = protocols === undefined ? new RawWS(url) : new RawWS(url, protocols)
       const rawSend = ws.send.bind(ws)
       ws.send = (data: string | ArrayBufferLike | Blob | ArrayBufferView): void => {
         let next: string | Uint8Array | null = null
         try {
-          next = rewriteFrame(data)
+          next = rewriteFrame(data, String(url))
         } catch (_) {
           next = null
         }
