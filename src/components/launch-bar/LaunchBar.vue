@@ -22,6 +22,15 @@
           @keydown.up.stop="handleUp"
           @keydown.down.stop="handleDown"
         />
+        <button
+          class="clear"
+          :class="{ 'clear-hidden': !inputValue }"
+          title="清空"
+          @mousedown.prevent
+          @click="clearInput"
+        >
+          <VIcon icon="cancel" :size="18"></VIcon>
+        </button>
         <button class="submit" title="执行" tabindex="-1" @click="handleEnter">
           <VIcon icon="right-arrow" :size="20"></VIcon>
         </button>
@@ -73,7 +82,6 @@ import { ref, computed, nextTick, onMounted } from 'vue'
 import Fuse from 'fuse.js'
 import { VIcon, VLoading, VEmpty } from '@/ui'
 import { registerAndGetData } from '@/plugins/data'
-import { select } from '@/core/spin-query'
 import { ascendingSort } from '@/core/utils/sort'
 import { matchUrlPattern } from '@/core/utils'
 import { urlChange } from '@/core/observer'
@@ -194,9 +202,10 @@ const getOnlineActions = lodash.debounce(getOnlineActionsInternal, 200)
 const getActions = async () => {
   noOnlineActions.value = false
   if (isHistory.value) {
-    actions.value = sortActions(
-      generateKeys(historyProvider, await historyProvider.getActions(query.value)),
-    )
+    const historyActions = await historyProvider.getActions(query.value)
+    if (isHistory.value) {
+      actions.value = sortActions(generateKeys(historyProvider, historyActions))
+    }
     return
   }
   const actionsArray: LaunchBarActionEntry[] = []
@@ -204,22 +213,22 @@ const getActions = async () => {
   getOnlineActions()
 }
 
-const setupSearchPageSync = async () => {
-  const selector = '#search-keyword, .search-input-el'
-  const inputElement = (await select(selector)) as HTMLInputElement
-  if (!inputElement) {
-    return
-  }
+const setupSearchPageSync = () => {
+  let lastKeyword: string | null | undefined
   urlChange(url => {
-    const params = new URLSearchParams(url)
-    const keywordFromParam = params.get('keyword')
+    const keywordFromParam = new URL(url).searchParams.get('keyword')
+    if (keywordFromParam === lastKeyword) {
+      return
+    }
     if (keywordFromParam !== null) {
       query.value = keywordFromParam
       resetFocus()
+    }
+    if (lastKeyword === undefined || keywordFromParam !== null) {
       getActions()
     }
+    lastKeyword = keywordFromParam
   })
-  await nextTick()
 }
 
 const focusInput = () => {
@@ -292,11 +301,22 @@ const handleDown = (e: KeyboardEvent) => {
   e.preventDefault()
 }
 
-const handleSearch = (e: Event) => {
-  query.value = (e.target as HTMLInputElement).value
+const updateSearch = (value: string) => {
+  query.value = value
   resetFocus()
   openSuggestList()
   getActions()
+}
+
+const handleSearch = (e: Event) => {
+  updateSearch((e.target as HTMLInputElement).value)
+}
+
+const clearInput = () => {
+  getOnlineActions.cancel()
+  actions.value = []
+  updateSearch('')
+  focusInput()
 }
 
 const onDeleteItem = async (actionKey: string) => {
@@ -332,10 +352,11 @@ const onAction = () => {
   handleSelect()
 }
 
-onMounted(async () => {
-  await getActions()
+onMounted(() => {
   if (matchUrlPattern(/^https?:\/\/search\.bilibili\.com/)) {
-    await setupSearchPageSync()
+    setupSearchPageSync()
+  } else {
+    getActions()
   }
 })
 
@@ -376,13 +397,19 @@ defineExpose({
           opacity: 0.8;
         }
       }
+      .clear,
       .submit {
         color: inherit;
         padding: 4px;
         background: transparent;
         border: none;
-        outline: none !important;
         cursor: pointer;
+      }
+      .submit {
+        outline: none !important;
+      }
+      .clear-hidden {
+        visibility: hidden;
       }
     }
     .input-active-bar {
