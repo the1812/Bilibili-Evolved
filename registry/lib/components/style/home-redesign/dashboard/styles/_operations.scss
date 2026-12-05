@@ -1,0 +1,41 @@
+@import 'effects';
+
+.dashboard-home-operations {
+  --dashboard-home-operations-max-inset: 48px;
+
+  @include v-center(var(--dashboard-home-space-md));
+  position: fixed;
+  inset-block-end: clamp(
+    var(--dashboard-home-space-lg),
+    4vb,
+    var(--dashboard-home-operations-max-inset)
+  );
+  inset-inline-end: clamp(
+    var(--dashboard-home-space-md),
+    3vi,
+    var(--dashboard-home-operations-max-inset)
+  );
+  z-index: 3;
+
+  .be-button {
+    opacity: 0.5;
+
+    &:is(:hover, :focus-visible) {
+      opacity: 1;
+    }
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    &-refresh:not([aria-disabled='true']) .mdi {
+      @include rotate();
+    }
+
+    &-scroll-start .mdi:hover {
+      @include bounce-y(-2);
+
+      [data-content-card-layout='vertical'] & {
+        @include bounce-x(2);
+      }
+    }
+  }
+}

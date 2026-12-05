@@ -1,0 +1,25 @@
+.dashboard-home-library {
+  @include v-stretch(var(--dashboard-home-space-md));
+}
+
+.dashboard-home-library-toolbar {
+  &,
+  .dashboard-home-library-actions {
+    @include h-center(var(--dashboard-home-space-sm));
+    flex-wrap: wrap;
+  }
+
+  .dashboard-home-library-filter {
+    @include h-center(var(--dashboard-home-space-xs));
+    min-inline-size: 0;
+    max-inline-size: 100%;
+
+    > span {
+      flex: none;
+    }
+
+    > .be-textbox {
+      inline-size: 10rem;
+    }
+  }
+}
