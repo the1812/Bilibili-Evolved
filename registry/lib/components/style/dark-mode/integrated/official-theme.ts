@@ -2,12 +2,16 @@ import { mutationObserve } from '@/core/observer'
 import { getCookieValue, getVue2Data, matchUrlPattern } from '@/core/utils'
 
 export const darkModeUrlExclude = [
-  /^https:\/\/(?:app|d|love|manga|member|passport)\.bilibili\.com\//,
+  /^https:\/\/(?:app|d|love|member|passport)\.bilibili\.com\//,
+  /^https:\/\/manga\.bilibili\.com\/(?:submission-portal|creator-workshop)/,
   /^https:\/\/www\.bilibili\.com\/(?:audio|blackroom|festival|judgement|protocal|v\/copyright)\//,
 ]
 
 export const isExcludedPage = () => darkModeUrlExclude.some(matchUrlPattern)
 const isBlackboardPage = () => matchUrlPattern(/^https:\/\/www\.bilibili\.com\/blackboard\//)
+export const isMangaPage = () => matchUrlPattern(/^https:\/\/manga\.bilibili\.com\//)
+export const isMangaReaderPage = () =>
+  matchUrlPattern(/^https:\/\/manga\.bilibili\.com\/mc\d+\/\d+/)
 export const usesLiveThemeAttribute = () =>
   matchUrlPattern(/^https:\/\/(?:live|link)\.bilibili\.com\//)
 const liveThemeAttribute = 'lab-style'
@@ -33,16 +37,25 @@ export const integratedDarkModeClass = 'integrated-dark'
 const getThemeStyleLink = () => document.querySelector<HTMLLinkElement>('#__css-map__')
 
 const isOfficialDarkModeEnabled = () => {
+  if (isMangaPage()) {
+    return document.documentElement.classList.contains('theme-dark')
+  }
   if (isBlackboardPage()) {
     return getThemeStyleLink()?.href.includes('dark') ?? false
   }
   return getCookieValue('theme_style') === 'dark'
 }
 
-export const isPageDarkModeEnabled = () =>
-  document.body?.classList.contains(integratedDarkModeClass) ||
-  document.documentElement.classList.contains(officialDarkClass) ||
-  isOfficialDarkModeEnabled()
+export const isPageDarkModeEnabled = () => {
+  if (isMangaPage()) {
+    return isOfficialDarkModeEnabled()
+  }
+  return (
+    document.body?.classList.contains(integratedDarkModeClass) ||
+    document.documentElement.classList.contains(officialDarkClass) ||
+    isOfficialDarkModeEnabled()
+  )
+}
 
 // #__css-map-filter__ (若有) 是深色补丁样式, light 时整体注释
 const updateMapFilter = (theme: OfficialTheme) => {
@@ -87,7 +100,11 @@ const getHeaderThemeProps = (root = unsafeWindow.document) => {
 const isOfficialThemeForcedLight = () => {
   let currentDocument: Document | undefined = unsafeWindow.document
   while (currentDocument) {
-    if (getHeaderThemeProps(currentDocument)?.theme === 'light') {
+    // 大会员页面虽然将顶栏固定为浅色, 但页面仍支持深色
+    const isBigMemberPage = /^https:\/\/(account\.bilibili\.com\/big|big\.bilibili\.com\/)/.test(
+      currentDocument.URL,
+    )
+    if (!isBigMemberPage && getHeaderThemeProps(currentDocument)?.theme === 'light') {
       return true
     }
     // 处理嵌套 iframe 的情况, 向上查找父文档
@@ -103,7 +120,8 @@ export const isDarkModePageBlocked = () =>
   isThemePageRestricted() ||
   (usesLiveThemeAttribute() && document.documentElement.getAttribute(liveThemeAttribute) !== 'dark')
 
-const canSyncOfficialTheme = () => !usesLiveThemeAttribute() && !isThemePageRestricted()
+const canSyncOfficialTheme = () =>
+  !usesLiveThemeAttribute() && !isMangaReaderPage() && !isThemePageRestricted()
 
 export const readOfficialDarkMode = () =>
   canSyncOfficialTheme() ? isOfficialDarkModeEnabled() : undefined
@@ -111,9 +129,13 @@ export const readOfficialDarkMode = () =>
 export const onOfficialThemeChange = (callback: () => void) => {
   document.addEventListener(biliThemeChangeEvent, callback)
   document.addEventListener(globalThemeChangeEvent, callback)
+  const observer = isMangaPage()
+    ? mutationObserve([document.documentElement], { attributeFilter: ['class'] }, callback)[0]
+    : undefined
   return () => {
     document.removeEventListener(biliThemeChangeEvent, callback)
     document.removeEventListener(globalThemeChangeEvent, callback)
+    observer?.disconnect()
   }
 }
 
@@ -135,6 +157,15 @@ export const applyOfficialTheme = async (theme: OfficialTheme) => {
   }
   const headerProps = getHeaderThemeProps()
   const themeStyleLink = getThemeStyleLink()
+  if (isMangaPage()) {
+    const { switchToTheme } = unsafeWindow
+    if (typeof switchToTheme === 'function') {
+      switchToTheme(theme)
+    } else {
+      document.documentElement.classList.toggle('theme-light', theme === 'light')
+      document.documentElement.classList.toggle('theme-dark', theme === 'dark')
+    }
+  }
   if (themeStyleLink) {
     themeStyleLink.href = new URL(`${theme}.css`, themeStyleLink.href).href
     updateMapFilter(theme)
