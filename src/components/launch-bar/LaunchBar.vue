@@ -22,15 +22,6 @@
           @keydown.up.stop="handleUp"
           @keydown.down.stop="handleDown"
         />
-        <button
-          class="clear"
-          :class="{ 'clear-hidden': !inputValue }"
-          title="清空"
-          @mousedown.prevent
-          @click="clearInput"
-        >
-          <VIcon icon="cancel" :size="18"></VIcon>
-        </button>
         <button class="submit" title="执行" tabindex="-1" @click="handleEnter">
           <VIcon icon="right-arrow" :size="20"></VIcon>
         </button>
@@ -301,22 +292,11 @@ const handleDown = (e: KeyboardEvent) => {
   e.preventDefault()
 }
 
-const updateSearch = (value: string) => {
-  query.value = value
+const handleSearch = (e: Event) => {
+  query.value = (e.target as HTMLInputElement).value
   resetFocus()
   openSuggestList()
   getActions()
-}
-
-const handleSearch = (e: Event) => {
-  updateSearch((e.target as HTMLInputElement).value)
-}
-
-const clearInput = () => {
-  getOnlineActions.cancel()
-  actions.value = []
-  updateSearch('')
-  focusInput()
 }
 
 const onDeleteItem = async (actionKey: string) => {
@@ -397,19 +377,13 @@ defineExpose({
           opacity: 0.8;
         }
       }
-      .clear,
       .submit {
         color: inherit;
         padding: 4px;
         background: transparent;
         border: none;
-        cursor: pointer;
-      }
-      .submit {
         outline: none !important;
-      }
-      .clear-hidden {
-        visibility: hidden;
+        cursor: pointer;
       }
     }
     .input-active-bar {
