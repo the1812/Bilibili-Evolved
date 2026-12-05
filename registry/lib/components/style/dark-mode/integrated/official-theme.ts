@@ -3,7 +3,7 @@ import { getCookieValue, getVue2Data, matchUrlPattern } from '@/core/utils'
 
 export const darkModeUrlExclude = [
   /^https:\/\/(?:app|d|love|manga|member|passport)\.bilibili\.com\//,
-  /^https:\/\/www\.bilibili\.com\/(?:audio|blackroom|festival|protocal|v\/copyright)\//,
+  /^https:\/\/www\.bilibili\.com\/(?:audio|blackroom|festival|judgement|protocal|v\/copyright)\//,
 ]
 
 export const isExcludedPage = () => darkModeUrlExclude.some(matchUrlPattern)
