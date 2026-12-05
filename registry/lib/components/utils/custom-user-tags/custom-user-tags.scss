@@ -1,0 +1,46 @@
+@import 'common';
+
+.be-custom-user-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+}
+
+.be-custom-user-tags-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-style: normal;
+  cursor: pointer;
+  user-select: none;
+  filter: grayscale(1);
+  opacity: 0.55;
+  transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+  &:hover {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+
+  &.has-tags {
+    filter: none;
+    opacity: 1;
+  }
+}
+
+.be-custom-user-tags-chip {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 10em;
+  padding: 0 6px;
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 18px;
+  @include single-line();
+}
+
+// 黑名单管理页的用户名是块级元素, 改为行内块使标签图标与标签能显示在用户名右侧
+.black-list-warp .black-name {
+  display: inline-block;
+}
