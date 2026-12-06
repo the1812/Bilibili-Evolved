@@ -41,9 +41,11 @@ const createTagContainer = (mode: TagIconMode) => {
   const container = document.createElement('span')
   container.className = tagContainerClass
   container.dataset.mode = mode
+  container.style.cursor = 'pointer'
   const icon = document.createElement('span')
-  icon.className = tagIconClass
-  icon.textContent = '🏷'
+  icon.className = 'be-icon mdi mdi-tag'
+  icon.style.setProperty('--size', '16px')
+  icon.setAttribute('aria-hidden', 'true')
   container.appendChild(icon)
   // 点击图标或任意标签都打开编辑弹窗
   container.addEventListener('click', event => {

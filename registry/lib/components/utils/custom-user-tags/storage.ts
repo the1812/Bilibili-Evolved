@@ -21,9 +21,9 @@ export const parseTagString = (text: string) =>
 /** 解析标签文本的颜色: 相同文本的标签在所有用户间共用颜色, 未注册的文本使用默认颜色 */
 const resolveTagColors = (text: string): CustomUserTagColors => {
   const { options } = getComponentSettings<CustomUserTagsOptions>(componentName)
-  const registered = (options.tagColors ?? {})[text]
-  if (registered !== undefined) {
-    return { ...registered }
+  const { tagColors } = options
+  if (tagColors && Object.hasOwn(tagColors, text)) {
+    return { ...tagColors[text] }
   }
   return { bgColor: defaultTagBgColor, fgColor: defaultTagFgColor }
 }

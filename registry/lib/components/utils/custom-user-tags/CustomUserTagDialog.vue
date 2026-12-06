@@ -11,7 +11,7 @@
         UID: {{ mid }}
       </a>
     </div>
-    <div class="be-custom-user-tag-dialog-list">
+    <div v-if="tags.length > 0" class="be-custom-user-tag-dialog-list">
       <div v-for="(tag, index) in tags" :key="index" class="tag-row">
         <TextBox v-model="tag.text" placeholder="标签名" />
         <div class="color-field">
@@ -49,8 +49,8 @@
       标签仅用于自己的记录, 相同标签在不同用户间共用颜色
     </div>
     <div class="be-custom-user-tag-dialog-actions">
-      <VButton type="primary" @click="save()">保存</VButton>
       <VButton :disabled="tags.length === 0" @click="clear()">清除</VButton>
+      <VButton type="primary" @click="save()">保存</VButton>
     </div>
   </div>
 </template>
@@ -94,14 +94,14 @@ const removeTag = (index: number) => {
 }
 
 const save = () => {
-  const saved = saveCustomUserTags(props.mid, tags.value)
-  refreshTagIcons()
-  Toast.success(
-    saved.length === 0
-      ? `已清除 ${props.uname} 的全部标签`
-      : `已保存标签: ${saved.map(tag => tag.text).join(', ')}`,
-    '自定义用户标签',
-  )
+  try {
+    saveCustomUserTags(props.mid, tags.value)
+    refreshTagIcons()
+  } catch (error) {
+    console.error(error)
+    Toast.error(`保存 ${props.uname} 的标签失败: ${(error as Error).message}`, '自定义用户标签')
+    return
+  }
   emit('dialog-close')
 }
 
@@ -117,7 +117,8 @@ const clear = () => {
 .be-custom-user-tag-dialog {
   @include v-stretch(8px);
   min-width: 400px;
-  padding: 8px;
+  padding: 4px 16px 8px;
+  font-size: 12px;
   &-user {
     @include h-center(8px);
     .name {
@@ -171,7 +172,7 @@ const clear = () => {
     }
   }
   &-add {
-    @include h-center(6px);
+    @include h-center(8px);
     .be-textbox {
       flex: 1 1 0;
       min-width: 0;
@@ -187,6 +188,7 @@ const clear = () => {
   &-actions {
     @include h-center(8px);
     justify-content: flex-end;
+    padding: 8px 0;
   }
 }
 </style>
