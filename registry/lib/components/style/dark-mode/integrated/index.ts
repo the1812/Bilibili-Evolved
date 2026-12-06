@@ -10,7 +10,10 @@ import {
   integratedDarkModeClass,
   isDarkModePageBlocked,
   isExcludedPage,
+  isMangaPage,
+  isMangaReaderPage,
   observeLiveTheme,
+  onOfficialThemeChange,
   observeOfficialTheme,
   readOfficialDarkMode,
   usesLiveThemeAttribute,
@@ -67,9 +70,11 @@ const toggleMeta = (metaName: string, darkContent?: string) => {
 }
 
 const livePage = usesLiveThemeAttribute()
+const mangaPage = isMangaPage()
+const mangaReaderPage = isMangaReaderPage()
 const syncPageStyle = (enabled: boolean) => {
   const classes = document.body?.classList
-  const dark = (livePage || enabled) && !isDarkModePageBlocked()
+  const dark = (livePage || mangaReaderPage || enabled) && !isDarkModePageBlocked()
   if (!classes || classes.contains(integratedDarkModeClass) === dark) {
     return
   }
@@ -93,7 +98,7 @@ export const component = defineComponentMetadata({
   unload: () => syncPageStyle(false),
   tags: [componentsTags.style, componentsTags.general],
   options,
-  instantStyles: livePage ? [] : instantStyles,
+  instantStyles: livePage || mangaPage ? [] : instantStyles,
   plugin: {
     displayName: '深色模式 - 提前注入',
     description: {
@@ -108,6 +113,19 @@ export const component = defineComponentMetadata({
           loadInstantStyle({ ...component, instantStyles })
           observeLiveTheme(() => syncPageStyle(true))
         })
+        return
+      }
+      if (mangaReaderPage) {
+        contentLoaded(() =>
+          onOfficialThemeChange(() => {
+            const classes = document.documentElement.classList
+            if (classes.contains('theme-light') || !classes.contains('theme-dark')) {
+              classes.remove('theme-light')
+              classes.add('theme-dark')
+            }
+            syncPageStyle(true)
+          }),
+        )
         return
       }
       const darkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
