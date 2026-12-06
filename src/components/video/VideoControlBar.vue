@@ -31,6 +31,9 @@ defineExpose({ items })
 <style lang="scss">
 @import 'common';
 
+$icon-size: 22px;
+$fullscreen-icon-size: 28px;
+
 .be-video-control-bar-extend {
   display: flex;
   .squirtle-controller-wrap & {
@@ -49,18 +52,16 @@ defineExpose({ items })
     }
     .be-icon svg,
     .be-icon {
-      $size: 22px;
-      font-size: $size;
-      width: $size;
-      height: $size;
+      font-size: $icon-size;
+      width: $icon-size;
+      height: $icon-size;
       color: #fff;
       fill: #fff;
       @include on-fullscreen {
         @media screen and (min-width: 750px) {
-          $size: 28px;
-          font-size: $size;
-          width: $size;
-          height: $size;
+          font-size: $fullscreen-icon-size;
+          width: $fullscreen-icon-size;
+          height: $fullscreen-icon-size;
         }
       }
     }
@@ -110,29 +111,27 @@ defineExpose({ items })
   }
 }
 .bpx-player-control-wrap {
-  .be-video-control-bar-extend {
-    min-width: 0;
-  }
+  .be-video-control-bar-extend,
   .be-video-control-bar-extend-item {
-    flex-shrink: 1 !important;
+    flex-shrink: 0;
   }
-  .bpx-state-controls-small & .be-video-control-bar-extend-item {
-    width: 28px;
+  .be-video-control-bar-extend .bp-svgicon {
+    display: inline-flex;
+    vertical-align: middle;
+    padding-top: 0;
+    position: relative;
+    top: 1px;
   }
-  .bpx-state-controls-small & .be-video-control-bar-extend .bp-svgicon {
-    .be-icon,
-    .be-icon svg {
-      font-size: 22px;
-      width: 22px;
-      height: 22px;
+  .bpx-state-controls-small & {
+    .be-video-control-bar-extend-item {
+      width: 28px;
     }
-  }
-  .bpx-player-container:not(.bpx-state-controls-small) & {
-    @include on-fullscreen {
-      @media screen and (min-width: 750px) {
-        .be-video-control-bar-extend-item button {
-          padding-top: 3px;
-        }
+    .be-video-control-bar-extend .bp-svgicon {
+      .be-icon,
+      .be-icon svg {
+        font-size: $icon-size;
+        width: $icon-size;
+        height: $icon-size;
       }
     }
   }
