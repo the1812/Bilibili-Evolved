@@ -329,7 +329,7 @@ export default Vue.extend({
   & * {
     -webkit-tap-highlight-color: transparent;
   }
-  body.dark & {
+  @include dark {
     color: var(--be-color-text-title, #eee);
   }
   .selected-color {

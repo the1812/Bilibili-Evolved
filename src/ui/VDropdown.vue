@@ -221,7 +221,7 @@ export default Vue.extend({
     -webkit-tap-highlight-color: transparent;
     outline: none !important;
   }
-  body.dark & {
+  @include dark {
     background-color: var(--be-color-button-bg, #333);
   }
   &:not(.disabled) {

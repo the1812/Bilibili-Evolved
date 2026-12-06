@@ -124,7 +124,7 @@ export default defineComponent({
   color: #000;
   background-color: #fff;
 
-  body.dark & {
+  @include dark {
     color: var(--be-color-text-title, #eee);
     background-color: var(--be-color-popup-bg, #444);
   }
@@ -137,7 +137,7 @@ export default defineComponent({
 
     background-color: #8882;
 
-    body.dark & {
+    @include dark {
       background-color: var(--be-color-popup-bg, #333);
     }
 
@@ -168,7 +168,7 @@ export default defineComponent({
     color: #000;
     background-color: #fff;
 
-    body.dark & {
+    @include dark {
       color: var(--be-color-text-title, #eee);
       background-color: var(--be-color-popup-bg, #444);
     }

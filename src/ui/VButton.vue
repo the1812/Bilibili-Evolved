@@ -45,6 +45,7 @@ export default Vue.extend({
 </script>
 
 <style lang="scss" scoped>
+@import './common';
 .be-button {
   outline: none !important;
   line-height: normal;
@@ -62,7 +63,7 @@ export default Vue.extend({
   & * {
     -webkit-tap-highlight-color: transparent;
   }
-  body.dark & {
+  @include dark {
     color: var(--be-color-text-title, #eee);
   }
   &.round {
@@ -95,10 +96,9 @@ export default Vue.extend({
     background-color: #fff;
     box-shadow: 0 0 0 1px #8884;
     transition: box-shadow 0.2s ease-out;
-  }
-  body.dark &.light {
-    background-color: var(--be-color-button-bg, #333);
-    // box-shadow: 0 0 0 1px transparent;
+    @include dark {
+      background-color: var(--be-color-button-bg, #333);
+    }
   }
   &:not(.disabled):not(.no-effects) {
     &:hover,
@@ -136,16 +136,16 @@ export default Vue.extend({
         background-color: #fff;
         box-shadow: 0 0 0 1px var(--theme-color), 0 0 0 3px var(--theme-color-20);
       }
-    }
-    body.dark &.light {
-      &:hover {
-        background-color: var(--be-color-button-bg, #333);
-        box-shadow: 0 0 0 1px var(--theme-color);
-      }
-      &:active,
-      &:focus-within {
-        background-color: var(--be-color-button-bg, #333);
-        box-shadow: 0 0 0 1px var(--theme-color), 0 0 0 3px var(--theme-color-20);
+      @include dark {
+        &:hover {
+          background-color: var(--be-color-button-bg, #333);
+          box-shadow: 0 0 0 1px var(--theme-color);
+        }
+        &:active,
+        &:focus-within {
+          background-color: var(--be-color-button-bg, #333);
+          box-shadow: 0 0 0 1px var(--theme-color), 0 0 0 3px var(--theme-color-20);
+        }
       }
     }
   }
