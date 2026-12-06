@@ -159,8 +159,7 @@ export const aria2Rpc: DownloadVideoOutput = {
       )
       const defaultPath = typeof message === 'object' ? message?.dir : undefined
       if (typeof defaultPath !== 'string' || !defaultPath) {
-        await logError(`获取 aria2 默认下载路径失败: ${JSON.stringify(message)}`)
-        return
+        throw new Error(`获取 aria2 默认下载路径失败: ${JSON.stringify(message)}`)
       }
       defaultDirectory = defaultPath
     }
