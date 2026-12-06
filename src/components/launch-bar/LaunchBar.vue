@@ -17,7 +17,7 @@
           @focus="openSuggestList"
           @input="handleSearch($event)"
           @keydown.enter.stop="handleEnter"
-          @keydown.esc.stop="closeSuggestList"
+          @keydown.esc.stop="handleEscape"
           @keydown.shift.delete="handleDeleteActive"
           @keydown.up.stop="handleUp"
           @keydown.down.stop="handleDown"
@@ -233,6 +233,13 @@ const openSuggestList = () => {
 const closeSuggestList = () => {
   isOpen.value = false
   resetFocus()
+}
+
+const handleEscape = (event: KeyboardEvent) => {
+  if (event.isComposing) {
+    return
+  }
+  input.value?.blur()
 }
 
 const handleFocusOut = (event: FocusEvent) => {
