@@ -19,22 +19,20 @@
     </div>
   </div>
 </template>
-<script lang="ts">
+<script setup lang="ts">
+import { ref } from 'vue'
 import { VIcon } from '@/ui'
+import type { VideoControlBarItem } from './video-control-bar'
 
-export default Vue.extend({
-  components: {
-    VIcon,
-  },
-  data() {
-    return {
-      items: [],
-    }
-  },
-})
+const items = ref<VideoControlBarItem[]>([])
+
+defineExpose({ items })
 </script>
 <style lang="scss">
 @import 'common';
+
+$icon-size: 22px;
+$fullscreen-icon-size: 28px;
 
 .be-video-control-bar-extend {
   display: flex;
@@ -54,17 +52,17 @@ export default Vue.extend({
     }
     .be-icon svg,
     .be-icon {
-      $size: 22px;
-      font-size: $size;
-      width: $size;
-      height: $size;
+      font-size: $icon-size;
+      width: $icon-size;
+      height: $icon-size;
       color: #fff;
       fill: #fff;
       @include on-fullscreen {
-        $size: 28px;
-        font-size: $size;
-        width: $size;
-        height: $size;
+        @media screen and (min-width: 750px) {
+          font-size: $fullscreen-icon-size;
+          width: $fullscreen-icon-size;
+          height: $fullscreen-icon-size;
+        }
       }
     }
   }
@@ -113,9 +111,28 @@ export default Vue.extend({
   }
 }
 .bpx-player-control-wrap {
-  @include on-fullscreen {
-    & .be-video-control-bar-extend-item button {
-      padding-top: 2px;
+  .be-video-control-bar-extend,
+  .be-video-control-bar-extend-item {
+    flex-shrink: 0;
+  }
+  .be-video-control-bar-extend .bp-svgicon {
+    display: inline-flex;
+    vertical-align: middle;
+    padding-top: 0;
+    position: relative;
+    top: 1px;
+  }
+  .bpx-state-controls-small & {
+    .be-video-control-bar-extend-item {
+      width: 28px;
+    }
+    .be-video-control-bar-extend .bp-svgicon {
+      .be-icon,
+      .be-icon svg {
+        font-size: $icon-size;
+        width: $icon-size;
+        height: $icon-size;
+      }
     }
   }
 }
