@@ -1,4 +1,5 @@
 import { defineComponentMetadata } from '@/components/define'
+import { feedsHomeUrlPattern } from '@/core/utils/urls'
 import { feedsCardsManager } from '@/components/feeds/api'
 import { feedsFilterPlugin } from './plugin'
 import { type FeedsFilterOptions, options } from './options'
@@ -52,9 +53,6 @@ export const component = defineComponentMetadata({
       },
     })
   },
-  urlInclude: [
-    // 仅动态首页
-    /^https:\/\/t\.bilibili\.com\/$/,
-  ],
+  urlInclude: [feedsHomeUrlPattern],
   plugin: feedsFilterPlugin,
 })
