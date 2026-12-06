@@ -59,7 +59,7 @@ export const feedsUrls = [
   /^https:\/\/www\.bilibili\.com\/opus\/[\d]+$/,
 ]
 /** 含有专栏的页面 */
-export const columnUrls = [/^https:\/\/www\.bilibili\.com\/read\/cv/]
+export const columnUrls = [/^https:\/\/www\.bilibili\.com\/(?:read\/cv|opus\/)/]
 /** 含有播放器的页面 */
 export const playerUrls = [
   '//player.bilibili.com',

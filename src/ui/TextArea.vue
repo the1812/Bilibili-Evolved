@@ -22,6 +22,7 @@ export default Vue.extend({
 })
 </script>
 <style lang="scss">
+@import './common';
 .be-text-area {
   flex: 1 1 32px;
   min-width: 32px;
@@ -47,7 +48,7 @@ export default Vue.extend({
     outline: none !important;
     color: black;
     font-size: inherit;
-    body.dark & {
+    @include dark {
       color: var(--be-color-text-content, #eee);
     }
     &:disabled {

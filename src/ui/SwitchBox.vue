@@ -88,7 +88,7 @@ export default Vue.extend({
       background-color: #fff;
       border: 1px solid #ddd;
       // box-shadow: 0 1px 8px 0px #0004;
-      body.dark & {
+      @include dark {
         border-color: var(--be-color-thumb-border, #555);
         background-color: var(--be-color-thumb-bg, #666);
       }
@@ -101,7 +101,7 @@ export default Vue.extend({
         background-color: var(--theme-color);
         border-color: transparent;
         left: calc(100% - 18px);
-        body.dark & {
+        @include dark {
           border-color: transparent;
           background-color: var(--theme-color);
         }

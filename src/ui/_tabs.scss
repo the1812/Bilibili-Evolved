@@ -1,3 +1,4 @@
+@import 'common';
 @mixin tabs-style {
   .default-tabs {
     display: flex;
@@ -57,7 +58,7 @@
         min-width: 10px;
         box-sizing: content-box;
         line-height: 1;
-        body.dark & {
+        @include dark {
           background-color: #333;
         }
       }

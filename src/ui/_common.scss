@@ -1,7 +1,13 @@
+@mixin dark {
+  body.dark &,
+  .be-dark & {
+    @content;
+  }
+}
 @mixin shadow {
   box-shadow: 0 4px 12px 0 rgba(0, 0, 0, 0.05);
   // box-shadow: #0002 0 1px 10px 1px;
-  body.dark & {
+  @include dark {
     box-shadow: 0 4px 12px 0 rgba(0, 0, 0, 0.2);
   }
 }
@@ -83,14 +89,14 @@
   border: 1px solid #8882;
   box-sizing: border-box;
   @include shadow();
-  body.dark & {
+  @include dark {
     background-color: var(--be-color-card-bg, #282828);
     color: var(--be-color-text-title, #eee);
   }
 }
 @mixin popup($radius: 8px) {
   @include card($radius);
-  body.dark & {
+  @include dark {
     background-color: var(--be-color-popup-bg, #222);
   }
 }
@@ -99,7 +105,7 @@
   color: black;
   border-radius: $radius;
   border: 1px solid #e8e8e8;
-  body.dark & {
+  @include dark {
     background-color: var(--be-color-card-bg, #222);
     color: var(--be-color-text-title, #eee);
     border-color: var(--be-color-card-border, #333);
@@ -122,7 +128,7 @@
   color: black;
   fill: black;
   stroke: black;
-  body.dark & {
+  @include dark {
     color: var(--be-color-text-title, #eee);
     fill: var(--be-color-text-title, #eee);
     stroke: var(--be-color-text-title, #eee);
@@ -133,7 +139,7 @@
 }
 @mixin default-background-color($dark-color: var(--be-color-panel-bg, #333)) {
   background-color: #fff;
-  body.dark & {
+  @include dark {
     background-color: $dark-color;
   }
 }
