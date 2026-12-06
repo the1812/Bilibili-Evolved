@@ -1,4 +1,4 @@
-import { dqa } from './utils'
+import { deleteValue, dqa } from './utils'
 import { select } from './spin-query'
 import { matchCurrentPage, playerUrls } from './utils/urls'
 
@@ -148,16 +148,25 @@ const everyNodesObserver: {
  */
 export const allMutations = (callback: MutationCallback) => {
   if (!everyNodesObserver.observer) {
-    everyNodesObserver.callbacks.push(callback)
     const [observer, config] = allMutationsOn(document.body, records =>
-      everyNodesObserver.callbacks.forEach(c => c(records, everyNodesObserver.observer)),
+      Array.from(everyNodesObserver.callbacks).forEach(c =>
+        c(records, everyNodesObserver.observer),
+      ),
     )
     everyNodesObserver.observer = observer
     everyNodesObserver.config = config
-  } else {
-    everyNodesObserver.callbacks.push(callback)
   }
+  everyNodesObserver.callbacks.push(callback)
+  callback([], everyNodesObserver.observer)
   return everyNodesObserver
+}
+
+/**
+ * 清理使用 `allMutations` 注册的回调函数
+ * @param callback 回调函数
+ */
+export const removeAllMutationsCallback = (callback: MutationCallback) => {
+  deleteValue(everyNodesObserver.callbacks, c => c === callback)
 }
 
 export const intersectionObserve = (

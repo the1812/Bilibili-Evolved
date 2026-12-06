@@ -188,7 +188,7 @@ export const loadKeymap = lodash.once(() => {
         showTip,
       })
 
-      const actionSuccess = !lodash.isNil(actionResult)
+      const actionSuccess = !lodash.isNil(actionResult) && actionResult !== false
       if (binding.action.prevent ?? actionSuccess) {
         e.stopImmediatePropagation()
         e.preventDefault()
