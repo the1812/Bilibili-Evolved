@@ -1,16 +1,8 @@
 <template>
   <div class="screenshot-thumbnail">
-    <img v-if="objectUrl" :src="objectUrl" />
-    <div v-if="objectUrl" class="mask">
-      <a
-        ref="link"
-        target="_blank"
-        class="link"
-        style="display: none"
-        :href="objectUrl"
-        :download="filename"
-      ></a>
-      <button class="save" title="保存" @click="save">
+    <img v-if="screenshot.url" :src="screenshot.url" />
+    <div v-if="screenshot.url" class="mask">
+      <button class="save" title="保存" :disabled="saving" @click="save">
         <VIcon :size="28" icon="mdi-content-save-outline"></VIcon>
       </button>
       <button class="copy" title="复制" @click="copy">
@@ -19,69 +11,58 @@
       <button class="discard" title="丢弃" @click="discard">
         <VIcon :size="28" icon="mdi-delete-forever-outline"></VIcon>
       </button>
-      <span class="time">{{ time }}</span>
+      <span class="time">{{ screenshot.time }}</span>
     </div>
     <div v-else class="loading" @click="discard"></div>
   </div>
 </template>
-<script lang="ts">
+<script setup lang="ts">
+import { ref } from 'vue'
 import { VIcon } from '@/ui'
+import { DownloadPackage } from '@/core/download'
+import { getComponentSettings } from '@/core/settings'
+import { logError } from '@/core/utils/log'
 import { Screenshot } from './screenshot'
+import type { ScreenshotOptions } from './options'
 
-export default Vue.extend({
-  components: {
-    VIcon,
+const props = defineProps({
+  screenshot: {
+    type: Screenshot,
+    required: true,
   },
-  props: {
-    screenshot: {
-      type: Screenshot,
-      required: true,
-    },
-  },
-  data() {
-    return {
-      showCopyTip: false,
-    }
-  },
-  computed: {
-    objectUrl() {
-      return this.screenshot.url
-    },
-    filename() {
-      return this.screenshot.filename
-    },
-    time() {
-      return this.screenshot.time
-    },
-  },
-  methods: {
-    discard() {
-      this.$emit('discard')
-    },
-    async copy() {
-      const screenshot = this.screenshot as Screenshot
-      await navigator.clipboard.write([
-        new ClipboardItem({ [screenshot.mimeType]: screenshot.blob }),
-      ])
-      this.showCopyTip = true
-      setTimeout(() => {
-        this.showCopyTip = false
-      }, 1000)
-    },
-    save() {
-      const link = this.$refs.link as HTMLAnchorElement
-      link.addEventListener(
-        'click',
-        e => {
-          e.stopPropagation()
-        },
-        { capture: true, once: true },
-      )
-      link.click()
-      this.discard()
-    },
+  componentName: {
+    type: String,
+    required: true,
   },
 })
+const emit = defineEmits(['discard'])
+const showCopyTip = ref(false)
+const saving = ref(false)
+
+const discard = () => emit('discard')
+
+const copy = async () => {
+  const { screenshot } = props
+  await navigator.clipboard.write([new ClipboardItem({ [screenshot.mimeType]: screenshot.blob })])
+  showCopyTip.value = true
+  unsafeWindow.setTimeout(() => {
+    showCopyTip.value = false
+  }, 1000)
+}
+
+const save = async () => {
+  saving.value = true
+  try {
+    const { format } = getComponentSettings<ScreenshotOptions>(props.componentName).options
+    const { filename, blob } = await props.screenshot.getFormattedFile(format)
+    await DownloadPackage.single(filename, blob)
+    discard()
+  } catch (error) {
+    logError(error instanceof Error ? error : String(error))
+  } finally {
+    saving.value = false
+  }
+}
 </script>
 <style lang="scss">
 .screenshot-thumbnail {

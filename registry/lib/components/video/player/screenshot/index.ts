@@ -13,6 +13,7 @@ import {
 } from '../common/screenshot/screenshot'
 import { defineComponentMetadata } from '@/components/define'
 import ScreenshotContainer from '../common/screenshot/ScreenshotContainer.vue'
+import { options } from '../common/screenshot/options'
 
 let screenShotsList: Vue & {
   screenshots: Screenshot[]
@@ -34,7 +35,10 @@ const takeScreenshotButton: VideoControlBarItem = {
     if (video instanceof HTMLVideoElement) {
       const screenshot = takeScreenshot(video, e.shiftKey)
       if (!screenShotsList) {
-        screenShotsList = mountVueComponent(ScreenshotContainer)
+        screenShotsList = mountVueComponent({
+          ...ScreenshotContainer,
+          propsData: { componentName: 'videoScreenshot' },
+        })
         document.body.insertAdjacentElement('beforeend', screenShotsList.$el)
       }
       screenShotsList.screenshots.unshift(screenshot)
@@ -57,6 +61,7 @@ export const component = defineComponentMetadata({
   name: 'videoScreenshot',
   displayName: '启用视频截图',
   tags: [componentsTags.video],
+  options,
   entry: enable,
   urlInclude: playerUrls,
   reload: enable,
