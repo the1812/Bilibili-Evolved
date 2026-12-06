@@ -60,7 +60,7 @@ export const bangumiBatchInput: DownloadVideoInput = {
           } as EpisodeItem
         }
       }
-      const items: any[] = json.result.main_section.episodes
+      const items: any[] = json.result.main_section ? json.result.main_section.episodes : []
       const subItems: any[] =
         json.result.section?.flatMap((subSection: any) => subSection.episodes) ?? []
       const allItems = [...items, ...subItems]
