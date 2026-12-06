@@ -68,14 +68,15 @@ const emptySettings: ComponentSettings = {
     },
   ),
 }
-const temporaryComponentSettings = new WeakMap<ComponentMetadata, ComponentSettings>()
 export const registerTemporaryComponentSettings = (component: ComponentMetadata) => {
-  const storedOptions = settings.userComponents[component.name]?.settings.options
-  const { options: defaults } = componentToSettings(component)
-  temporaryComponentSettings.set(component, {
-    enabled: true,
-    options: fillComponentOptionDefaults(lodash.cloneDeep(storedOptions ?? {}), defaults),
-  })
+  const { name } = component
+  const existing = settings.userComponents[name]?.settings ?? settings.components[name]
+  const { options } = componentToSettings(component)
+  if (existing) {
+    fillComponentOptionDefaults(existing.options, options)
+  } else {
+    settings.components[name] = { enabled: true, options }
+  }
 }
 
 /**
@@ -107,15 +108,9 @@ export const getComponentSettings = <O extends UnknownOptions>(
   } else {
     componentMetadata = component
   }
-  const temporary = temporaryComponentSettings.get(componentMetadata)
-  if (temporary) {
-    return temporary as ComponentSettings<O>
-  }
-  if (isUserComponent(componentMetadata)) {
-    const { name } = componentMetadata
-    return (settings.userComponents[name]?.settings ?? emptySettings) as any
-  }
-  return settings.components[componentMetadata.name] as any
+  const { name } = componentMetadata
+  return (settings.userComponents[name]?.settings ??
+    settings.components[name]) as ComponentSettings<O>
 }
 
 /**
