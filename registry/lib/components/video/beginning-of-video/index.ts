@@ -22,6 +22,24 @@ const removeStartTime = (rawUrl: string): string => {
   return rawUrl
 }
 
+const handleVideoCardClick = (e: MouseEvent) => {
+  const link = (e.target as HTMLElement).closest<HTMLAnchorElement>('a')
+  if (!link) {
+    return
+  }
+  if (!link.closest('.bili-video-card')) {
+    return
+  }
+  const { href } = link
+  if (!href || !videoPagePath.test(href)) {
+    return
+  }
+  const cleaned = removeStartTime(href)
+  if (cleaned !== href) {
+    link.href = cleaned
+  }
+}
+
 export const component = defineComponentMetadata({
   name: 'cleanStartVideo',
   displayName: '新视频永远从头开始',
@@ -30,27 +48,8 @@ export const component = defineComponentMetadata({
     link: 'https://github.com/Earchaut',
   },
   entry: () => {
-    document.addEventListener(
-      'click',
-      (e: MouseEvent) => {
-        const link = (e.target as HTMLElement).closest<HTMLAnchorElement>('a')
-        if (!link) {
-          return
-        }
-        if (!link.closest('.bili-video-card')) {
-          return
-        }
-        const { href } = link
-        if (!href || !videoPagePath.test(href)) {
-          return
-        }
-        const cleaned = removeStartTime(href)
-        if (cleaned !== href) {
-          link.href = cleaned
-        }
-      },
-      true,
-    )
+    document.addEventListener('click', handleVideoCardClick, true)
+    document.addEventListener('auxclick', handleVideoCardClick, true)
   },
   tags: [componentsTags.video, componentsTags.utils],
 })
