@@ -19,19 +19,14 @@
     </div>
   </div>
 </template>
-<script lang="ts">
+<script setup lang="ts">
+import { ref } from 'vue'
 import { VIcon } from '@/ui'
+import type { VideoControlBarItem } from './video-control-bar'
 
-export default Vue.extend({
-  components: {
-    VIcon,
-  },
-  data() {
-    return {
-      items: [],
-    }
-  },
-})
+const items = ref<VideoControlBarItem[]>([])
+
+defineExpose({ items })
 </script>
 <style lang="scss">
 @import 'common';
@@ -113,6 +108,23 @@ export default Vue.extend({
   }
 }
 .bpx-player-control-wrap {
+  .be-video-control-bar-extend {
+    min-width: 0;
+  }
+  .be-video-control-bar-extend-item {
+    flex-shrink: 1 !important;
+  }
+  .bpx-state-controls-small & .be-video-control-bar-extend-item {
+    width: 28px;
+  }
+  .bpx-state-controls-small & .be-video-control-bar-extend .bp-svgicon {
+    .be-icon,
+    .be-icon svg {
+      font-size: 22px;
+      width: 22px;
+      height: 22px;
+    }
+  }
   @include on-fullscreen {
     & .be-video-control-bar-extend-item button {
       padding-top: 2px;
