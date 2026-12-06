@@ -10,7 +10,10 @@
     </div>
     <h2 class="patterns-header" @click="patternsCollapsed = !patternsCollapsed">
       关键词
-      <VIcon icon="mdi-chevron-up" :size="18" :class="{ collapsed: patternsCollapsed }" />
+      <span class="patterns-summary">
+        <span>{{ patternsCollapsed ? `展开 ${patterns.length} 条` : '收起' }}</span>
+        <VIcon icon="mdi-chevron-up" :size="18" :class="{ collapsed: patternsCollapsed }" />
+      </span>
     </h2>
     <div
       ref="addPatternInput"
@@ -81,7 +84,7 @@ import {
   forEachFeedsCard,
   RepostFeedsCard,
 } from '@/components/feeds/api'
-import { select } from '@/core/spin-query'
+import { selectLazy } from '@/core/spin-query'
 import { attributes, attributesSubtree } from '@/core/observer'
 import { VIcon, TextBox, VButton } from '@/ui'
 import { BlockableCard, hasBlockedPattern } from './pattern'
@@ -156,11 +159,6 @@ watch(blockSideCards, () => {
 
 onMounted(async () => {
   updateBlockSide()
-  const tabBar = await select('.feed-card .tab-bar, .bili-dyn-list-tabs__list')
-  if (!tabBar) {
-    console.error('tabBar not found')
-    return
-  }
   document.body.classList.add('enable-feeds-filter')
   const specialTypes = {
     'self-repost': {
@@ -173,11 +171,15 @@ onMounted(async () => {
     .filter(([, type]) => type.id <= 2048 && type.id !== 0)
     .map(([name, type]) => [name, lodash.clone(type)])
 
+  const tabBar = await selectLazy('.feed-card .tab-bar, .bili-dyn-list-tabs__list')
   cardsManager.value = await forEachFeedsCard({
     added: card => {
       updateCard(card)
     },
   })
+  if (!cardsManager.value) {
+    return
+  }
   updateCards()
   if (cardsManager.value.managerType === 'v1') {
     const tab = tabBar.querySelector('.tab:nth-child(1) .tab-text') as HTMLAnchorElement
@@ -186,7 +188,7 @@ onMounted(async () => {
     })
   }
   if (cardsManager.value.managerType === 'v2') {
-    const mainContainer = (await select('.bili-dyn-home--member main')) as HTMLElement
+    const mainContainer = await selectLazy('.bili-dyn-home--member main')
     /** 类型过滤选中"全部" */
     const isAllTypesSelected = () => Boolean(dq('.bili-dyn-list-tabs__item:first-child.active'))
     /** 关注列表选中"全部动态" */
@@ -293,6 +295,17 @@ body.disable-feeds-filter-card {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    .patterns-summary {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: normal;
+      line-height: 1;
+      > span {
+        color: var(--be-color-text-placeholder, #888);
+      }
+    }
     .be-icon {
       transition: transform 0.2s ease-out;
       &.collapsed {
