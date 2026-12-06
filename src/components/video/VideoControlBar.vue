@@ -56,10 +56,12 @@ defineExpose({ items })
       color: #fff;
       fill: #fff;
       @include on-fullscreen {
-        $size: 28px;
-        font-size: $size;
-        width: $size;
-        height: $size;
+        @media screen and (min-width: 750px) {
+          $size: 28px;
+          font-size: $size;
+          width: $size;
+          height: $size;
+        }
       }
     }
   }
@@ -125,9 +127,13 @@ defineExpose({ items })
       height: 22px;
     }
   }
-  @include on-fullscreen {
-    & .be-video-control-bar-extend-item button {
-      padding-top: 2px;
+  .bpx-player-container:not(.bpx-state-controls-small) & {
+    @include on-fullscreen {
+      @media screen and (min-width: 750px) {
+        .be-video-control-bar-extend-item button {
+          padding-top: 3px;
+        }
+      }
     }
   }
 }
