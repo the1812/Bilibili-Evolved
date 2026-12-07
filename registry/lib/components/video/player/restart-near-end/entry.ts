@@ -1,510 +1,677 @@
 import { playerAgent } from '@/components/video/player-agent'
-import { videoChange } from '@/core/observer'
-import { addComponentListener, ComponentSettings, metadataToOptions } from '@/core/settings'
-import { isEmbeddedPlayer, playerReady } from '@/core/utils'
-import { formatDuration } from '@/core/utils/formatters'
-import { sq } from '@/core/spin-query'
-import { isInOfficialEnding, tryGetOfficialEnding } from './ending'
-import { parseUrlTimeParam, waitForHistoryResume } from './history'
-import { Options, options, ToastDefaultAction, ToastPosition } from './options'
-import { ManagedPlayerToast, showManagedPlayerToast, ToastMode } from './toast-ui'
+import { addControlBarButton, removeControlBarButton } from '@/components/video/video-control-bar'
+import { mutationObserve, videoChange } from '@/core/observer'
+import {
+  addComponentListener,
+  getComponentSettings,
+  removeComponentListener,
+} from '@/core/settings'
+import { Toast } from '@/core/toast'
+import { delay, isEmbeddedPlayer } from '@/core/utils'
+import { getOfficialEnding } from './ending'
+import {
+  getConfirmedResumeTime,
+  getHistoryJumpTime,
+  getPlayerContainer,
+  hasUrlStartTime,
+  HistoryHints,
+  onHistoryJumpApplied,
+  recordHistoryHints,
+} from './history'
+import {
+  getManifestStatus,
+  isStartupResumeVisit,
+  matchVideoLocation,
+  normalizeId,
+  VideoIdentity,
+} from './identity'
+import { Options, ToastDefaultAction } from './options'
+import { remainingWindow, ResumeWindow, updateResumeWindow } from './resume-window'
+import {
+  blocksEarlyInput,
+  createVisitInputHandler,
+  EarlyInput,
+  matchesPlaybackSource,
+  PlaybackSource,
+  playbackSource,
+} from './source'
+import {
+  getProgressDragLanding,
+  getStartupResumeTime,
+  ProgressDrag,
+  StartupSeekState,
+} from './startup-seek'
+import { showRestartToast } from './toast-ui'
 
-export interface RestartSessionState {
-  /** 当前分 P/集是否启用自动近结尾重头 */
-  autoEnabled: boolean
-  /** 触发重头前记录的原进度 */
-  originalTime: number | null
+const componentName = 'restartNearEnd'
+const controlName = 'restartNearEndControl'
+const controlSetting = `${componentName}.enableControlButton`
+const modifiers = ['altKey', 'ctrlKey', 'metaKey', 'shiftKey'] as const
+const settings = () => getComponentSettings<Options>(componentName).options
+const getVideo = () => playerAgent.query.video.element.sync() as HTMLVideoElement | null
+const seenHints: HistoryHints = new WeakMap()
+
+interface Session extends VideoIdentity, ResumeWindow, StartupSeekState {
+  readonly visit: symbol
+  status: 'enabled' | 'disabled' | 'awaitingJump' | 'handled' | PlaybackSource
+  detection: AbortController
+  source?: PlaybackSource
+  originalTime?: number
+  closeToast?: () => void
+  returnedDrag?: number
+  drag?: ProgressDrag
 }
 
-let enabled = false
-let videoChangeBound = false
-let bindingVideoChange = false
-let activeToast: ManagedPlayerToast | null = null
-let sessionToken = 0
-let controlButtonMounted = false
-let bindRetryCount = 0
-const MaxBindRetry = 10
-const defaultOptions: Options = metadataToOptions(options)
-let latestOptions: Options = { ...defaultOptions }
+let lifecycle: AbortController | undefined
+let active: Session | undefined
+let earlyInput: EarlyInput | undefined
+let lastDrag:
+  | { aid: string; cid: string; key: string; time: number; visitedOther?: boolean }
+  | undefined
+let hints: { player: HTMLElement; observer: MutationObserver } | undefined
+let controlUpdate = Promise.resolve()
 
-const session: RestartSessionState = {
-  autoEnabled: true,
-  originalTime: null,
-}
-
-const log = (...args: unknown[]) => {
-  console.info('[restartNearEnd]', ...args)
-}
-
-const normalizeOptions = (raw?: Partial<Options> | Record<string, unknown>): Options => {
-  const thresholdPercent = Number(raw?.thresholdPercent)
-  const minDuration = Number(raw?.minDuration)
-  const historyWaitTimeout = Number(raw?.historyWaitTimeout)
-  const toastDurationSeconds = Number(raw?.toastDurationSeconds)
-  const toastPosition = raw?.toastPosition
-  const defaultAction = raw?.defaultAction
-  return {
-    thresholdPercent:
-      Number.isFinite(thresholdPercent) && thresholdPercent > 0
-        ? thresholdPercent
-        : defaultOptions.thresholdPercent,
-    enableOfficialEnding: raw?.enableOfficialEnding !== false,
-    enableControlButton: raw?.enableControlButton !== false,
-    respectUrlTimeParam: raw?.respectUrlTimeParam !== false,
-    minDuration:
-      Number.isFinite(minDuration) && minDuration >= 0 ? minDuration : defaultOptions.minDuration,
-    historyWaitTimeout:
-      Number.isFinite(historyWaitTimeout) && historyWaitTimeout > 0
-        ? historyWaitTimeout
-        : defaultOptions.historyWaitTimeout,
-    toastDurationSeconds:
-      Number.isFinite(toastDurationSeconds) && toastDurationSeconds >= 1
-        ? toastDurationSeconds
-        : defaultOptions.toastDurationSeconds,
-    toastPosition: Object.values(ToastPosition).includes(toastPosition as ToastPosition)
-      ? (toastPosition as ToastPosition)
-      : defaultOptions.toastPosition,
-    defaultAction: Object.values(ToastDefaultAction).includes(defaultAction as ToastDefaultAction)
-      ? (defaultAction as ToastDefaultAction)
-      : defaultOptions.defaultAction,
+const stopSession = () => {
+  active?.detection.abort()
+  active?.closeToast?.()
+  if (earlyInput?.session) {
+    earlyInput = undefined
   }
+  active = undefined
 }
 
-const disposeToast = () => {
-  activeToast?.dispose()
-  activeToast = null
-}
+const getPlayerManifest = () => playerAgent.nativeApi?.getManifest?.()
+const isEpisodePage = (url: URL) => /^\/bangumi\/play\/(?:ep|ss)\d+\/?$/.test(url.pathname)
+const hasCurrentManifest = (url: URL, session: Session) =>
+  getManifestStatus(url, session.location, getPlayerManifest) === 'match'
 
-const resetSessionProgress = () => {
-  session.originalTime = null
-  session.autoEnabled = true
-}
-
-/** 组件是否处于启用运行状态（供附带插件判断快捷键是否生效） */
-export const isComponentEnabled = () => enabled
-
-const waitForDuration = async (video: HTMLVideoElement) => {
-  if (Number.isFinite(video.duration) && video.duration > 0) {
-    return video.duration
+const getCurrentUrl = (session: Session) => {
+  if (active !== session) {
+    return undefined
   }
-  await new Promise<void>(resolve => {
-    if (video.readyState >= 1 && Number.isFinite(video.duration) && video.duration > 0) {
-      resolve()
-      return
-    }
-    video.addEventListener('loadedmetadata', () => resolve(), { once: true })
-  })
-  const duration = await sq(
-    () => video.duration,
-    value => Number.isFinite(value) && value > 0,
-    { maxRetry: 20, queryInterval: 100 },
-  )
-  return duration && Number.isFinite(duration) ? duration : null
-}
-
-export const seekAndPlay = async (time: number) => {
-  const seekResult = playerAgent.seek(time)
-  if (seekResult === null) {
-    const videoElement = (await playerAgent.query.video.element()) as HTMLVideoElement | null
-    if (videoElement) {
-      videoElement.currentTime = time
-    }
+  const url = new URL(document.URL)
+  const { aid, cid, bvid } = unsafeWindow
+  const location = matchVideoLocation(session, url, { aid, cid, bvid }, getPlayerManifest)
+  if (location === undefined) {
+    return undefined
   }
-  const video = (await playerAgent.query.video.element()) as HTMLVideoElement | null
-  if (!video) {
-    return
-  }
-  try {
-    await video.play()
-  } catch (e) {
-    log('play() rejected, trying muted autoplay', e)
-    const wasMuted = video.muted
-    video.muted = true
-    try {
-      await video.play()
-      if (!wasMuted) {
-        video.muted = false
+  if (!session.location && lastDrag) {
+    if (lastDrag.cid === location.cid) {
+      if (lastDrag.visitedOther && lastDrag.key === location.key && lastDrag.aid === location.aid) {
+        session.returnedDrag = lastDrag.time
       }
-    } catch (e2) {
-      log('muted autoplay also rejected', e2)
+      lastDrag = undefined
+    } else if (isEpisodePage(url)) {
+      lastDrag.visitedOther = true
     }
   }
+  session.location = location
+  return url
 }
 
-const goNextEpisode = async () => {
-  // 原生 API: 播放器清单确认有下一分 P 时直接切换 (番剧的下一集不在此清单内, 走按钮兜底)
-  if (playerAgent.nativeApi?.getManifest?.()?.hasNext) {
-    playerAgent.nextPart()
-    return
+const getSession = () => {
+  const cid = normalizeId(unsafeWindow.cid)
+  if (!cid) {
+    return undefined
   }
-  const nextButton = playerAgent.query.control.buttons.next.sync()
-  if (nextButton) {
-    nextButton.click()
-    return
+  if (active?.cid !== cid) {
+    const previousLocation = active?.location ?? active?.previousLocation
+    stopSession()
+    active = {
+      cid,
+      visit: Symbol(cid),
+      previousLocation,
+      remainingMs: settings().historyWaitTimeout,
+      status: 'enabled',
+      detection: new AbortController(),
+    }
   }
-  const fallback = dq(
-    '.bpx-player-control-bottom .bpx-player-ctrl-next, .bilibili-player-video-btn-next',
-  ) as HTMLElement | null
-  if (fallback) {
-    fallback.click()
-    return
-  }
-  // 没有「下一集」入口时把进度拉到最后, 由播放器自身的播完逻辑衔接下一集/选集面板
-  const video = (await playerAgent.query.video.element()) as HTMLVideoElement | null
-  if (!video) {
-    return
-  }
-  const { duration } = video
-  if (!Number.isFinite(duration) || duration <= 0) {
-    return
-  }
-  video.currentTime = duration
-  try {
-    await video.play()
-  } catch (e) {
-    log('seek-to-end play() rejected', e)
-  }
+  return active
 }
 
-/** 还原到触发前进度; 无记录时返回 false */
-export const restoreOriginalProgress = async () => {
-  if (session.originalTime === null) {
-    log('restore skipped: no saved progress')
+const getCurrentVideo = (session: Session) => (getCurrentUrl(session) ? getVideo() : null)
+
+const getActionVideo = (session: Session) => {
+  const video = getCurrentVideo(session)
+  return video && session.source && matchesPlaybackSource(session.source, video) ? video : null
+}
+
+const seekAndPlay = (session: Session, time: number) => {
+  const video = getActionVideo(session)
+  if (!video || !Number.isFinite(video.duration) || video.duration <= 0 || time > video.duration) {
     return false
   }
-  await seekAndPlay(session.originalTime)
-  log('restored', session.originalTime)
+  if (document.hidden && video.paused) {
+    // The native seek may also start playback. Leave a paused background tab paused.
+    video.currentTime = time
+    return true
+  }
+  let usedNativeSeek = false
+  try {
+    const { nativeApi } = playerAgent
+    if (nativeApi?.seek) {
+      // The legacy agent's seek also rewrites a toast later, possibly after the episode changes.
+      nativeApi.seek(time)
+      usedNativeSeek = true
+    }
+  } catch (error) {
+    console.warn('[restartNearEnd] seek:', error)
+  }
+  const current = getActionVideo(session)
+  if (!current) {
+    return false
+  }
+  if (!usedNativeSeek) {
+    current.currentTime = time
+  }
+  if (current.paused) {
+    // Respect autoplay policy; don't change the user's mute state.
+    current.play().catch(none)
+  }
   return true
 }
 
-/** 切换当前分 P 自动重头 */
-export const toggleSessionAutoEnabled = () => {
-  session.autoEnabled = !session.autoEnabled
-  log('autoEnabled=', session.autoEnabled)
-  return session.autoEnabled
+const restart = (session: Session, resumeTime: number) => {
+  if (!seekAndPlay(session, 0)) {
+    return false
+  }
+  session.originalTime = resumeTime
+  return true
 }
 
-/**
- * 控制栏 / 快捷键主操作:
- * - 有保存进度: 还原
- * - 否则: 切换自动重头开关
- */
-export const runPrimaryControlAction = async () => {
-  if (session.originalTime !== null) {
-    return restoreOriginalProgress()
+const restore = (session: Session) => {
+  if (session.originalTime !== undefined && seekAndPlay(session, session.originalTime)) {
+    session.originalTime = undefined
+    session.closeToast?.()
   }
-  const enabledNow = toggleSessionAutoEnabled()
-  const { Toast } = await import('@/core/toast')
-  Toast.info(
-    enabledNow ? '已开启：近结尾将自动从头播放' : '已关闭：本集不再自动从头播放',
-    '近结尾自动重头',
-    2500,
-  )
-  return enabledNow
 }
 
-/** 手动选择模式下从头播放: 以点击时刻的进度作为可还原点 */
-const restartFromBeginning = async () => {
-  const video = (await playerAgent.query.video.element()) as HTMLVideoElement | null
-  const playerTime = playerAgent.nativeApi?.getCurrentTime?.() ?? video?.currentTime ?? 0
-  session.originalTime = Math.max(Number(playerTime) || 0, 0)
-  await seekAndPlay(0)
-  log('manual restart', session.originalTime)
+let probePlayer: (event?: Event) => void
+
+// An ED lookup owns one exact media element and resource, not the entire visit.
+const releaseReplacedConfirmation = (session: Session, video: HTMLVideoElement | null) => {
+  const pending = session.status
+  if (
+    typeof pending === 'object' &&
+    (pending.video !== video || pending.src !== video.currentSrc)
+  ) {
+    session.status = 'enabled'
+  }
 }
 
-const applyRestart = async (mode: ToastMode, originalTime: number) => {
-  const manualRestart = latestOptions.defaultAction === ToastDefaultAction.Manual
-  if (!manualRestart) {
-    session.originalTime = originalTime
-    await seekAndPlay(0)
+const handleResume = async (
+  session: Session,
+  sourceUrl: URL,
+  video: HTMLVideoElement,
+  time: number,
+  requireManifest = false,
+) => {
+  if (session.status === 'awaitingJump') {
+    // The jump has finished; its old element's emptied listener must not cancel a replacement.
+    session.detection.abort()
+    session.detection = new AbortController()
   }
-  activeToast = showManagedPlayerToast({
-    mode,
-    originalTime,
-    restarted: !manualRestart,
-    durationMs: latestOptions.toastDurationSeconds * 1000,
-    position: latestOptions.toastPosition,
-    onRestart: () => {
-      restartFromBeginning().then(none)
-    },
-    onRestore: () => {
-      restoreOriginalProgress().then(none)
-    },
-    onNext: () => {
-      goNextEpisode().then(none)
-    },
-  })
-  log(
-    'applied restart',
-    mode,
-    manualRestart ? 'manual' : 'auto',
-    formatDuration(Math.floor(originalTime)),
-  )
-}
-
-const handleVideo = async (token: number) => {
-  disposeToast()
-  resetSessionProgress()
-  if (!enabled || isEmbeddedPlayer()) {
-    return
+  const { detection } = session
+  const { signal } = detection
+  const source = playbackSource(video)
+  session.status = source
+  const sampledAt = performance.now()
+  const position = video.currentTime
+  const onSeeking = () => {
+    if (session.status === source && getVideo() === video && matchesPlaybackSource(source, video)) {
+      detection.abort()
+    }
   }
-
-  // 分享链接自带时间参数 (?t=) 是明确的跳转意图, 不进入续播判定
-  if (latestOptions.respectUrlTimeParam && parseUrlTimeParam(document.URL) !== null) {
-    log('skip: url time param', document.URL)
-    return
-  }
-
-  const currentOptions = latestOptions
-  log('start handle', {
-    thresholdPercent: currentOptions.thresholdPercent,
-    enableOfficialEnding: currentOptions.enableOfficialEnding,
-    url: document.URL,
-  })
-
-  await playerReady()
-  if (!enabled || token !== sessionToken) {
-    return
-  }
-
-  const video = (await playerAgent.query.video.element()) as HTMLVideoElement | null
-  if (!video || !enabled || token !== sessionToken) {
-    return
-  }
-
-  const duration = await waitForDuration(video)
-  if (!duration || !enabled || token !== sessionToken) {
-    log('skip: invalid duration', duration)
-    return
-  }
-  if (duration < currentOptions.minDuration) {
-    log('skip: duration too short', duration)
-    return
-  }
-
-  // 先拿到时长, 再做历史检测, 避免把开播前几秒误判成历史
-  const history = await waitForHistoryResume({
-    timeoutMs: currentOptions.historyWaitTimeout,
-    duration,
-    thresholdPercent: currentOptions.thresholdPercent,
-  })
-  if (!enabled || token !== sessionToken) {
-    return
-  }
-  if (!history) {
-    log('skip: no history resume')
-    return
-  }
-  if (!session.autoEnabled) {
-    log('skip: session auto disabled')
-    return
-  }
-
-  const playerTime = playerAgent.nativeApi?.getCurrentTime?.() ?? video.currentTime
-  const originalTime = Math.max(history.time, Number(playerTime) || 0)
-  const progressRatio = originalTime / duration
-  log('resume position', {
-    source: history.source,
-    originalTime,
-    duration,
-    progressRatio,
-  })
-
-  // 官方片尾必须真实有效: start 应靠近片尾
-  let mode: ToastMode | null = null
-  if (currentOptions.enableOfficialEnding) {
-    const ending = await tryGetOfficialEnding()
-    if (!enabled || token !== sessionToken) {
+  try {
+    video.addEventListener('seeking', onSeeking, { once: true, signal })
+    const rate = video.playbackRate
+    const officialEnding = settings().enableOfficialEnding
+      ? await Promise.race([
+          getOfficialEnding(sourceUrl, session.cid, time, video.duration).catch(() => null),
+          delay(800).then(() => null),
+        ])
+      : null
+    if (signal.aborted || session.status !== source) {
       return
     }
-    const validEnding =
-      ending &&
-      ending.start > 0 &&
-      ending.start >= duration * 0.5 &&
-      isInOfficialEnding(originalTime, ending)
-    if (validEnding) {
-      mode = 'ending'
-      log('mode=ending', ending)
-    } else {
-      log('official ending not matched', ending)
+    const options = settings()
+    const ending = options.enableOfficialEnding ? officialEnding : null
+    const url = getCurrentUrl(session)
+    if (
+      (requireManifest || options.respectUrlTimeParam) &&
+      hasUrlStartTime(url ?? new URL(document.URL))
+    ) {
+      detection.abort()
+      return
     }
-  }
-
-  if (!mode) {
-    if (progressRatio >= currentOptions.thresholdPercent / 100) {
-      mode = 'progress'
-      log('mode=progress')
-    } else {
-      log('skip: below threshold', {
-        progressPercent: Math.round(progressRatio * 1000) / 10,
-        thresholdPercent: currentOptions.thresholdPercent,
-      })
+    if (
+      !url ||
+      getVideo() !== video ||
+      !matchesPlaybackSource(source, video) ||
+      (requireManifest && (session.returnedDrag === undefined || !hasCurrentManifest(url, session)))
+    ) {
+      // Record a manifest conflict or inspect a preloaded replacement for its own evidence.
+      session.status = 'enabled'
+      probePlayer()
+      return
     }
-  }
+    const elapsed = (performance.now() - sampledAt) / 1000
+    const advance = video.currentTime - position
+    if (
+      !getPlayerContainer(video) ||
+      blocksEarlyInput(earlyInput, session, video) ||
+      video.seeking ||
+      advance < -2 ||
+      advance > elapsed * Math.max(rate, video.playbackRate) + 2 ||
+      !Number.isFinite(video.duration) ||
+      video.duration < options.minDuration ||
+      time > video.duration ||
+      (!ending && time * 100 < video.duration * options.thresholdPercent)
+    ) {
+      return
+    }
 
-  if (!mode || !enabled || token !== sessionToken) {
-    return
+    session.status = 'handled'
+    session.source = source
+    const restarted = options.defaultAction === ToastDefaultAction.Restart && restart(session, time)
+    const currentVideo = getActionVideo(session)
+    const player = currentVideo && getPlayerContainer(currentVideo)
+    if (!player) {
+      return
+    }
+    const nextEpisodeId = ending?.nextEpisodeId
+    session.closeToast = showRestartToast(player, {
+      ending: !!ending,
+      time,
+      restarted,
+      durationSeconds: options.toastDurationSeconds,
+      position: options.toastPosition,
+      onPrimary: () => {
+        if (restarted) {
+          restore(session)
+        } else {
+          const current = getActionVideo(session)
+          if (current) {
+            restart(session, current.currentTime)
+          }
+        }
+      },
+      onNext: nextEpisodeId
+        ? () => {
+            if (getActionVideo(session)) {
+              location.assign(`/bangumi/play/ep${nextEpisodeId}`)
+            }
+          }
+        : undefined,
+    })
+  } catch (error) {
+    console.warn('[restartNearEnd] resume detection:', error)
+  } finally {
+    video.removeEventListener('seeking', onSeeking)
   }
-
-  await applyRestart(mode, originalTime)
 }
 
-const runForCurrentVideo = () => {
-  sessionToken += 1
-  const token = sessionToken
-  handleVideo(token).then(none)
-}
-
-const bindVideoChange = async () => {
-  if (videoChangeBound || bindingVideoChange || !enabled) {
+const observeProgressDrag = (session: Session, video: HTMLVideoElement | null, type: string) => {
+  const verified = video && hasCurrentManifest(new URL(document.URL), session)
+  const time = getProgressDragLanding(session.drag, type, verified ? video : null)
+  if (time === undefined) {
     return
   }
-  bindingVideoChange = true
-  try {
-    const ok = await videoChange(() => {
-      if (!enabled) {
+  session.drag = undefined
+  const options = settings()
+  if (
+    time !== null &&
+    Number.isFinite(video.duration) &&
+    video.duration >= options.minDuration &&
+    time > 0 &&
+    time <= video.duration &&
+    time * 100 >= video.duration * options.thresholdPercent
+  ) {
+    const { aid, cid, key } = session.location
+    lastDrag = { aid, cid, key, time }
+  }
+}
+
+const onProgressRelease = (event: PointerEvent) => {
+  const session = active
+  const drag = session?.drag
+  if (!event.isTrusted || !drag || event.pointerId !== drag.pointerId) {
+    return
+  }
+  if (event.type === 'pointercancel' || event.clientX === drag.startX) {
+    session.drag = undefined
+    return
+  }
+  // Native pointerup/change handlers can issue the final seek after document capture.
+  window.setTimeout(() => {
+    if (active === session && session.drag === drag) {
+      observeProgressDrag(session, getCurrentVideo(session), 'pointerup')
+    }
+  }, 0)
+}
+
+const detectResume = (
+  player: HTMLElement | null,
+  records: MutationRecord[] = [],
+  event?: Event,
+) => {
+  let sampledVideo: HTMLVideoElement | null | undefined
+  const hasHint =
+    player &&
+    recordHistoryHints(
+      player,
+      records,
+      () => {
+        const session = getSession()
+        if (session && getCurrentUrl(session)) {
+          return session.visit
+        }
+        const status = getManifestStatus(new URL(document.URL), unsafeWindow, getPlayerManifest)
+        return status === 'conflict' ? null : undefined
+      },
+      seenHints,
+      () => {
+        sampledVideo = getVideo()
+        return sampledVideo && getPlayerContainer(sampledVideo) === player ? sampledVideo : null
+      },
+    )
+  // Even a rejected native hint may reveal a conflict with an in-flight confirmation.
+  if (records.length && sampledVideo === undefined) {
+    return
+  }
+  const session = getSession()
+  if (!session) {
+    return
+  }
+  const url = getCurrentUrl(session)
+  const video = sampledVideo ?? getVideo()
+  if (session.drag && event?.isTrusted && event.target === video) {
+    observeProgressDrag(session, url ? video : null, event.type)
+  }
+  releaseReplacedConfirmation(session, url ? video : null)
+  const ready = updateResumeWindow(session, url && player ? video : null, document.hidden)
+  const interrupted = url && video && blocksEarlyInput(earlyInput, session, video)
+  const options = settings()
+  if (url && options.respectUrlTimeParam && hasUrlStartTime(url)) {
+    session.status = 'handled'
+    session.detection.abort()
+  }
+  if (
+    !url ||
+    !video ||
+    !player ||
+    interrupted ||
+    session.remainingMs <= 0 ||
+    session.status !== 'enabled' ||
+    session.detection.signal.aborted
+  ) {
+    return
+  }
+  const afterData = session.startupSeek && session.startupSeek.afterData
+  const verifiedDrag =
+    event?.isTrusted &&
+    event.target === video &&
+    session.returnedDrag !== undefined &&
+    !hasUrlStartTime(url) &&
+    hasCurrentManifest(url, session)
+      ? session.returnedDrag
+      : undefined
+  const startupTime =
+    event?.target === video && isStartupResumeVisit(session, url, getPlayerManifest)
+      ? getStartupResumeTime(session, event.type, video, verifiedDrag)
+      : null
+  if (!ready || video.duration < options.minDuration) {
+    return
+  }
+  if (hasHint) {
+    const time = getConfirmedResumeTime(video, player, session.visit, seenHints)
+    if (time !== null) {
+      handleResume(session, url, video, time)
+    }
+  } else if (
+    startupTime !== null &&
+    startupTime * 100 >= video.duration * options.thresholdPercent
+  ) {
+    handleResume(session, url, video, startupTime, afterData)
+  }
+}
+
+const getInputContext = () => {
+  const session = getSession()
+  const video = getVideo()
+  return { session, video, player: video && getPlayerContainer(video) }
+}
+
+const onUserInput = (
+  event: MouseEvent | KeyboardEvent,
+  { session, video, player }: ReturnType<typeof getInputContext>,
+) => {
+  const url = session && getCurrentUrl(session)
+  if (session) {
+    session.returnedDrag = undefined
+    if (event.type === 'pointerdown' || event.type === 'keydown') {
+      session.drag = undefined
+    }
+  }
+  if (!url) {
+    if (video && event.target instanceof Element && player?.contains(event.target)) {
+      earlyInput = playbackSource(video)
+    }
+    return
+  }
+  const pointer = event as PointerEvent
+  if (
+    event.type === 'pointerdown' &&
+    pointer.isPrimary &&
+    pointer.button === 0 &&
+    !modifiers.some(key => event[key]) &&
+    session.status !== 'disabled' &&
+    video?.currentSrc &&
+    !video.seeking &&
+    isEpisodePage(url) &&
+    event.target instanceof Element
+  ) {
+    const timeline = playerAgent.query.control?.progress?.sync?.()
+    if (timeline && player?.contains(timeline) && timeline.contains(event.target)) {
+      lastDrag = undefined
+      if (hasCurrentManifest(url, session)) {
+        session.drag = {
+          ...playbackSource(video),
+          pointerId: pointer.pointerId,
+          startX: pointer.clientX,
+        }
+      }
+    }
+  }
+  if (session.detection.signal.aborted || (video && blocksEarlyInput(earlyInput, session, video))) {
+    return
+  }
+  releaseReplacedConfirmation(session, video)
+  const activating = 'key' in event ? ['Enter', ' '].includes(event.key) : event.button === 0
+  const options = settings()
+  const time =
+    activating &&
+    !modifiers.some(key => event[key]) &&
+    (session.status === 'enabled' || session.status === 'awaitingJump') &&
+    player &&
+    !video.seeking &&
+    event.target instanceof Element &&
+    !(options.respectUrlTimeParam && hasUrlStartTime(url))
+      ? getHistoryJumpTime(event.target, player, session.visit, seenHints, video)
+      : null
+  if (time === null) {
+    session.detection.abort()
+    return
+  }
+  if (event.type !== 'click') {
+    return
+  }
+  if (session.status === 'awaitingJump') {
+    session.detection.abort()
+    session.detection = new AbortController()
+  }
+  session.status = 'awaitingJump'
+  onHistoryJumpApplied(video, time, options.historyWaitTimeout, session.detection, () => {
+    if (
+      !event.defaultPrevented &&
+      getCurrentVideo(session) === video &&
+      getPlayerContainer(video)
+    ) {
+      handleResume(session, url, video, time)
+    }
+  })
+}
+
+probePlayer = event => {
+  const video = getVideo()
+  const player = video && getPlayerContainer(video)
+  if (hints && hints.player !== player) {
+    hints.observer.disconnect()
+    hints = undefined
+  }
+  if (player && !hints) {
+    // mutationObserve also supplies the initial snapshot, even before the first CID is available.
+    const [observer] = mutationObserve(
+      [player],
+      { childList: true, characterData: true, subtree: true },
+      records => detectResume(player, records),
+    )
+    hints = { player, observer }
+    if (!event) {
+      return
+    }
+  }
+  detectResume(player, [], event)
+}
+
+const onControlButton = () => {
+  const session = active
+  if (!session || !getCurrentUrl(session) || !settings().enableControlButton) {
+    return
+  }
+  if (session.originalTime !== undefined) {
+    restore(session)
+    return
+  }
+  if (session.status === 'handled' || remainingWindow(session) <= 0) {
+    Toast.info('本次续播判定已结束', '近结尾自动重头', 2500)
+    return
+  }
+  const enable = session.status === 'disabled'
+  if (enable) {
+    earlyInput = undefined
+    session.status = 'enabled'
+    session.detection = new AbortController()
+    probePlayer()
+  } else {
+    lastDrag = undefined
+    session.drag = undefined
+    session.returnedDrag = undefined
+    session.status = 'disabled'
+    session.detection.abort()
+    session.closeToast?.()
+  }
+  Toast.info(enable ? '已开启本集自动重头' : '已关闭本集自动重头', '近结尾自动重头', 2500)
+}
+
+const syncControlBar = () => {
+  // The shared control bar mounts asynchronously. Apply changes in order on fast toggles.
+  controlUpdate = controlUpdate
+    .then(async () => {
+      if (!lifecycle || !settings().enableControlButton) {
+        await removeControlBarButton(controlName)
         return
       }
-      runForCurrentVideo()
+      await addControlBarButton({
+        name: controlName,
+        displayName: '近结尾重头 / 还原进度',
+        icon: 'mdi-replay',
+        order: 4,
+        action: onControlButton,
+      })
     })
-    if (ok) {
-      videoChangeBound = true
-      bindRetryCount = 0
-      log('videoChange bound')
-      return
-    }
-    if (bindRetryCount >= MaxBindRetry || !enabled) {
-      log('videoChange bind giving up', { bindRetryCount })
-      bindingVideoChange = false
-      return
-    }
-    bindRetryCount += 1
-    log('videoChange not ready, retry later', { bindRetryCount })
-    window.setTimeout(() => {
-      bindingVideoChange = false
-      bindVideoChange().then(none)
-    }, 1000)
-  } catch (error) {
-    log('videoChange bind failed', error)
-    if (bindRetryCount >= MaxBindRetry || !enabled) {
-      log('videoChange bind giving up after error', { bindRetryCount })
-      bindingVideoChange = false
-      return
-    }
-    bindRetryCount += 1
-    window.setTimeout(() => {
-      bindingVideoChange = false
-      bindVideoChange().then(none)
-    }, 1000)
-  } finally {
-    if (videoChangeBound) {
-      bindingVideoChange = false
-    }
-  }
+    .catch(error => console.warn('[restartNearEnd] control bar:', error))
 }
 
-const controlBarButtonName = 'restartNearEndControl'
-
-const mountControlButton = async () => {
-  if (controlButtonMounted || !enabled || !latestOptions.enableControlButton) {
+export const stopRestartNearEnd = () => {
+  if (!lifecycle) {
     return
   }
-  controlButtonMounted = true
-  try {
-    const { addControlBarButton, removeControlBarButton } = await import(
-      '@/components/video/video-control-bar'
-    )
-    if (!enabled || !latestOptions.enableControlButton) {
-      controlButtonMounted = false
-      return
-    }
-    await addControlBarButton({
-      name: controlBarButtonName,
-      displayName: '近结尾重头',
-      icon: 'mdi-replay',
-      order: 4,
-      action: () => {
-        runPrimaryControlAction().then(none)
-      },
-    })
-    if (!enabled || !latestOptions.enableControlButton) {
-      await removeControlBarButton(controlBarButtonName)
-      controlButtonMounted = false
-      return
-    }
-    log('control button mounted')
-  } catch (error) {
-    controlButtonMounted = false
-    log('control button unavailable', error)
-  }
+  lifecycle.abort()
+  lifecycle = undefined
+  lastDrag = undefined
+  earlyInput = undefined
+  hints?.observer.disconnect()
+  hints = undefined
+  stopSession()
+  syncControlBar()
 }
 
-const unmountControlButton = async () => {
-  if (!controlButtonMounted) {
+export const startRestartNearEnd = () => {
+  if (lifecycle || isEmbeddedPlayer()) {
     return
   }
-  controlButtonMounted = false
-  try {
-    const { removeControlBarButton } = await import('@/components/video/video-control-bar')
-    await removeControlBarButton(controlBarButtonName)
-    log('control button removed')
-  } catch (error) {
-    log('control button remove failed', error)
+  const controller = new AbortController()
+  lifecycle = controller
+  const { signal } = controller
+  // The core can receive a disable before its first async component load has settled.
+  let stoppedByListener = false
+  const onEnabled = (enabled: boolean) => {
+    if (!enabled && !signal.aborted) {
+      stoppedByListener = true
+      stopRestartNearEnd()
+    }
   }
-}
-
-const bindOptionListeners = lodash.once(() => {
-  addComponentListener('restartNearEnd.thresholdPercent', (value: number) => {
-    latestOptions = normalizeOptions({ ...latestOptions, thresholdPercent: value })
-    log('option thresholdPercent=', latestOptions.thresholdPercent)
-  })
-  addComponentListener('restartNearEnd.enableOfficialEnding', (value: boolean) => {
-    latestOptions = normalizeOptions({ ...latestOptions, enableOfficialEnding: value })
-  })
-  addComponentListener('restartNearEnd.enableControlButton', (value: boolean) => {
-    latestOptions = normalizeOptions({ ...latestOptions, enableControlButton: value })
-    if (value) {
-      mountControlButton().then(none)
+  addComponentListener(componentName, onEnabled)
+  addComponentListener(controlSetting, syncControlBar)
+  signal.addEventListener('abort', () => {
+    removeComponentListener(controlSetting, syncControlBar)
+    const unwatch = () => removeComponentListener(componentName, onEnabled)
+    if (stoppedByListener) {
+      // Removing the running listener would skip the next subscriber in the live array.
+      queueMicrotask(unwatch)
     } else {
-      unmountControlButton().then(none)
+      // On uninstall, the component's settings path only exists until unload returns.
+      unwatch()
     }
   })
-  addComponentListener('restartNearEnd.respectUrlTimeParam', (value: boolean) => {
-    latestOptions = normalizeOptions({ ...latestOptions, respectUrlTimeParam: value })
-  })
-  addComponentListener('restartNearEnd.defaultAction', (value: ToastDefaultAction) => {
-    latestOptions = normalizeOptions({ ...latestOptions, defaultAction: value })
-  })
-  addComponentListener('restartNearEnd.toastDurationSeconds', (value: number) => {
-    latestOptions = normalizeOptions({ ...latestOptions, toastDurationSeconds: value })
-  })
-  addComponentListener('restartNearEnd.toastPosition', (value: ToastPosition) => {
-    latestOptions = normalizeOptions({ ...latestOptions, toastPosition: value })
-  })
-})
-
-export const startRestartNearEnd = async (settings?: ComponentSettings<Options>) => {
-  enabled = true
-  if (settings?.options) {
-    latestOptions = normalizeOptions(settings.options)
-  } else {
-    latestOptions = normalizeOptions(latestOptions)
+  syncControlBar()
+  const capture = { capture: true, signal }
+  const onInput = createVisitInputHandler(getInputContext, onUserInput)
+  document.addEventListener('pointerup', onProgressRelease, capture)
+  document.addEventListener('pointercancel', onProgressRelease, capture)
+  for (const type of ['pointerdown', 'pointercancel', 'click', 'keydown'] as const) {
+    document.addEventListener(type, onInput, capture)
   }
-  bindOptionListeners()
-  log('started', latestOptions)
-  mountControlButton().then(none)
-  runForCurrentVideo()
-  await bindVideoChange()
-}
-
-export const stopRestartNearEnd = async () => {
-  enabled = false
-  sessionToken += 1
-  // videoChange 监听按页面只注册一次 (回调内检查 enabled), 停用时不注销
-  bindingVideoChange = false
-  bindRetryCount = 0
-  disposeToast()
-  resetSessionProgress()
-  await unmountControlButton()
-  log('stopped')
+  // Media events do not bubble. Capture them across player replacements, but ignore other media.
+  const onMedia = (event: Event) => {
+    if (event.target === getVideo()) {
+      probePlayer(event)
+    }
+  }
+  for (const type of [
+    'loadedmetadata',
+    'loadeddata',
+    'durationchange',
+    'emptied',
+    'waiting',
+    'canplay',
+    'play',
+    'playing',
+    'pause',
+    'seeking',
+    'seeked',
+  ]) {
+    document.addEventListener(type, onMedia, capture)
+  }
+  document.addEventListener('visibilitychange', probePlayer, { signal })
+  probePlayer()
+  videoChange(
+    () => {
+      if (!signal.aborted) {
+        probePlayer()
+      }
+    },
+    { signal },
+  ).catch(error => console.warn('[restartNearEnd] videoChange:', error))
 }

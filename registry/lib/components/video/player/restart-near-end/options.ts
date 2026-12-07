@@ -27,6 +27,7 @@ export const options = defineOptionsMetadata({
       step: 1,
     },
   },
+  /** 番剧/影视: 优先使用官方片尾区间 (ending.ts) */
   enableOfficialEnding: {
     defaultValue: true,
     displayName: '优先使用官方片尾点 (番剧/影视)',
@@ -35,6 +36,7 @@ export const options = defineOptionsMetadata({
     defaultValue: true,
     displayName: '在播放器控制栏显示按钮',
   },
+  /** 分享链接 ?t= 为显式跳转意图, 默认不进入判定 (history.ts hasUrlStartTime) */
   respectUrlTimeParam: {
     defaultValue: true,
     displayName: '忽略带时间参数的链接',

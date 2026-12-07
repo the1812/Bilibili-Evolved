@@ -1,64 +1,66 @@
 import { bilibiliApi, getJsonWithCredentials } from '@/core/ajax'
-import { bangumiUrls, matchCurrentPage } from '@/core/utils/urls'
+import { normalizeId } from './identity'
 
-export interface OfficialEnding {
-  start: number
-  end: number
+interface SeasonEpisode {
+  ep_id?: number | string
+  id?: number | string
+  cid: number | string
+  skip?: { ed?: { start: number; end: number } }
+}
+interface SeasonData {
+  episodes?: SeasonEpisode[]
+  section?: { episodes?: SeasonEpisode[] }[]
 }
 
-const getEpisodeIdFromUrl = () => {
-  const epMatch = document.URL.match(/\/bangumi\/play\/ep(\d+)/i)
-  if (epMatch) {
-    return Number.parseInt(epMatch[1])
+const episodeId = (episode?: SeasonEpisode) => normalizeId(episode?.ep_id ?? episode?.id)
+
+/** 命中当前集的官方片尾时, 一并取同一分组的下一集. */
+export const getOfficialEnding = async (url: URL, cid: string, time: number, duration: number) => {
+  const match = url.pathname.match(/^\/bangumi\/play\/(ep|ss)([1-9]\d*)\/?$/)
+  const currentCid = normalizeId(cid)
+  if (!match || !currentCid || !Number.isFinite(time) || !Number.isFinite(duration)) {
+    return null
+  }
+  const [, type, id] = match
+  const param = type === 'ep' ? 'ep_id' : 'season_id'
+  // BangumiInfo.fetchInfo 会弹出业务错误; 片尾信息是可选的, 失败和超时由调用方回退.
+  const season = await bilibiliApi<SeasonData>(
+    getJsonWithCredentials(`https://api.bilibili.com/pgc/view/web/season?${param}=${id}`),
+    '获取番剧片尾信息失败',
+    false,
+  )
+  const groups = [season.episodes ?? [], ...(season.section ?? []).map(s => s.episodes ?? [])]
+  for (const episodes of groups) {
+    const index = episodes.findIndex(
+      episode =>
+        normalizeId(episode.cid) === currentCid && (type === 'ss' || episodeId(episode) === id),
+    )
+    if (index === -1) {
+      continue
+    }
+    const current = episodes[index]
+    // skip.ed 的起止值已经是秒, 与原始剧集 duration 的毫秒单位不同.
+    const ed = current.skip?.ed
+    if (
+      !ed ||
+      !Number.isFinite(ed.start) ||
+      !Number.isFinite(ed.end) ||
+      ed.start <= 0 ||
+      ed.end <= ed.start ||
+      ed.end > Math.ceil(duration) ||
+      time < ed.start ||
+      time >= ed.end
+    ) {
+      return null
+    }
+    const next = episodes[index + 1]
+    const nextId = episodeId(next)
+    const nextCid = normalizeId(next?.cid)
+    const currentId = episodeId(current)
+    return {
+      nextEpisodeId:
+        currentId && nextId !== currentId && nextCid && nextCid !== currentCid ? nextId : undefined,
+    }
   }
   return null
-}
-
-const normalizeSeconds = (value: number) => (value > 100000 ? value / 1000 : value)
-
-/**
- * 从番剧 season 接口读取官方片尾点 (best-effort).
- * 普通投稿视频通常没有该数据, 失败时返回 null 并由进度模式兜底.
- */
-export const tryGetOfficialEnding = async (): Promise<OfficialEnding | null> => {
-  if (!matchCurrentPage(bangumiUrls)) {
-    return null
-  }
-  const epid = getEpisodeIdFromUrl()
-  if (!epid) {
-    return null
-  }
-  try {
-    const data = await bilibiliApi(
-      getJsonWithCredentials(`https://api.bilibili.com/pgc/view/web/season?ep_id=${epid}`),
-      '获取番剧片尾信息失败',
-      false,
-    )
-    const episodes: any[] = [
-      ...(data.episodes ?? []),
-      ...((data.section ?? []) as any[]).flatMap((section: any) => section.episodes ?? []),
-    ]
-    const current = episodes.find(ep => Number(ep.ep_id ?? ep.id) === epid)
-    const ed = current?.skip?.ed
-    if (!ed || typeof ed.start !== 'number') {
-      return null
-    }
-    const start = normalizeSeconds(ed.start)
-    const end = typeof ed.end === 'number' ? normalizeSeconds(ed.end) : start
-    // start=0 常见于无片尾占位数据, 不能当作有效片尾
-    if (!Number.isFinite(start) || start <= 0) {
-      return null
-    }
-    return { start, end }
-  } catch {
-    return null
-  }
-}
-
-/** 历史点是否已进入官方片尾区 */
-export const isInOfficialEnding = (time: number, ending: OfficialEnding | null) => {
-  if (!ending) {
-    return false
-  }
-  return time >= ending.start
 }
