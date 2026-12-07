@@ -18,7 +18,7 @@ export const hasUrlStartTime = (url: URL) => {
   return time !== null && /^\d+(?:\.\d+)?$/.test(time) && Number.isFinite(Number(time))
 }
 
-/** 播放器根容器: bpx 新版 / 旧版, 提示与续播检测都限定在此范围内 (AGENTS 选择器规范) */
+/** 播放器根容器: bpx 新版 / 旧版, 提示与续播检测都限定在此范围内. */
 export const getPlayerContainer = (video: HTMLVideoElement) =>
   video.closest<HTMLElement>('.bpx-player-container, #bilibili-player, .bilibili-player')
 
