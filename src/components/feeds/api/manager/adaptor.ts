@@ -56,10 +56,17 @@ addData(ListAdaptorKey, (adaptors: FeedsCardsListAdaptor[]) => {
         const listSelector = '.bili-dyn-list__items, .dynamic-list'
         let currentList: HTMLElement | null = null
         let cardListObserver: MutationObserver | undefined
-        childListSubtree(container, () => {
-          const list = container.querySelector<HTMLElement>(listSelector)
+        childListSubtree(container, async () => {
+          let list = container.querySelector<HTMLElement>(listSelector)
           if (list === currentList) {
             return
+          }
+          if (cardListObserver) {
+            await Promise.resolve()
+            list = container.querySelector<HTMLElement>(listSelector)
+            if (list === currentList) {
+              return
+            }
           }
           cardListObserver?.disconnect()
           currentList = list
