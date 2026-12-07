@@ -1,0 +1,5 @@
+body:not(.disable-feeds-filter) {
+  .space-dynamic__content .space-feeds-filter-block {
+    display: none !important;
+  }
+}
