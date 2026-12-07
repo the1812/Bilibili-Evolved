@@ -19,11 +19,8 @@ import { ref, shallowRef, watch, onMounted } from 'vue'
 import { select } from '@/core/spin-query'
 import { raiseEvent } from '@/core/utils'
 import { setControlBarLocked, waitForControlBar } from '@/components/live/live-control-bar'
-import {
-  originalTextAreaSelector,
-  sendButtonSelector,
-  leftControllerSelector,
-} from './original-elements'
+import { originalTextAreaSelector } from '../common/danmaku-input'
+import { sendButtonSelector, leftControllerSelector } from './original-elements'
 
 const element = ref<HTMLElement>()
 const value = ref('')

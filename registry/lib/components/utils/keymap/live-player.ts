@@ -1,3 +1,5 @@
+import { fullscreenInputSelector, originalTextAreaSelector } from '../../live/common/danmaku-input'
+
 interface LivePlayerInfo {
   playerId?: string
   playerStatus: number
@@ -103,6 +105,29 @@ export const livePlayer = {
       current.player.updateDMSetting({ display })
     }
     return display
+  },
+  focusDanmakuInput: () => {
+    const selectors = [
+      '.live-player-mounter .danmaku-send-bar.enabled input',
+      fullscreenInputSelector,
+      originalTextAreaSelector,
+    ]
+    for (const element of selectors.flatMap(selector => dqa(selector))) {
+      if (
+        !(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) ||
+        element.disabled ||
+        element.readOnly ||
+        !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) ||
+        (document.fullscreenElement && !document.fullscreenElement.contains(element))
+      ) {
+        continue
+      }
+      element.focus()
+      if (document.activeElement === element) {
+        return element
+      }
+    }
+    return null
   },
   togglePip: (repeat: boolean) => {
     const current = getPlayer()

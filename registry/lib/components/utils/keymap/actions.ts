@@ -314,6 +314,9 @@ export const builtInActions: Record<string, KeyBindingAction> = {
     displayName: '聚焦弹幕输入框',
     ignoreFocus: false,
     run: () => {
+      if (matchCurrentPage(liveUrls)) {
+        return livePlayer.focusDanmakuInput()
+      }
       const input = playerAgent.query.bilibiliPlayer
         .sync()
         ?.querySelector<HTMLInputElement>('.bpx-player-dm-input')
