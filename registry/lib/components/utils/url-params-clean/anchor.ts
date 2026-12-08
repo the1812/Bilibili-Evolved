@@ -74,8 +74,8 @@ export const cleanAnchors = async (getCleanUrl: (u: string) => string) => {
   // 全站点击/中键/右键菜单前清理, 避免跳转后再通过 replaceState 清理产生重复历史记录
   const captureEvents = ['click', 'auxclick', 'contextmenu']
   captureEvents.forEach(type => document.addEventListener(type, cleanEventAnchor, true))
-  // 兜底处理在点击回调中才追加追踪参数的链接
-  const bubbleEvents = ['click', 'auxclick']
+  // 兜底处理在点击或右键回调中才追加追踪参数的链接
+  const bubbleEvents = ['click', 'auxclick', 'contextmenu']
   bubbleEvents.forEach(type => window.addEventListener(type, cleanEventAnchor))
 
   contentLoaded(() => {

@@ -20,9 +20,11 @@ const urlExclude = [
   /\/\/www\.bilibili\.com\/v\/copyright\//,
 ]
 
+const bilibiliHostPattern =
+  // spell-checker: disable-next-line
+  /(^|\.)(bilibili\.com|bilibili\.cn|bilibili\.tv|biligame\.com|b23\.tv|bili2233\.cn)$/i
 const isBilibiliUrl = (url: URL) =>
-  (url.protocol === 'http:' || url.protocol === 'https:') &&
-  /(^|\.)(bilibili\.com|b23\.tv)$/i.test(url.hostname)
+  (url.protocol === 'http:' || url.protocol === 'https:') && bilibiliHostPattern.test(url.hostname)
 
 const entry = async () => {
   if (isNotHtml() || isIframe()) {
