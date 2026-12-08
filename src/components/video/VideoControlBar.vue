@@ -115,6 +115,9 @@ $fullscreen-icon-size: 28px;
   .be-video-control-bar-extend-item {
     flex-shrink: 0;
   }
+  .be-video-control-bar-extend-item button {
+    font: inherit;
+  }
   .be-video-control-bar-extend .bp-svgicon {
     display: inline-flex;
     vertical-align: middle;
