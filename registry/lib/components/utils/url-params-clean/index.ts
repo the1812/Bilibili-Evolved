@@ -12,6 +12,18 @@ import { cleanAnchors } from './anchor'
 const displayName = '网址参数清理'
 const name = 'urlParamsClean'
 export const console = useScopedConsole(displayName)
+
+const urlExclude = [
+  /game\.bilibili\.com\/fgo/,
+  /live\.bilibili\.com\/p\/html\/live-app-hotrank\//,
+  /\/\/www\.bilibili\.com\/pc\/community\/copyright\//,
+  /\/\/www\.bilibili\.com\/v\/copyright\//,
+]
+
+const isBilibiliUrl = (url: URL) =>
+  (url.protocol === 'http:' || url.protocol === 'https:') &&
+  /(^|\.)(bilibili\.com|b23\.tv)$/i.test(url.hostname)
+
 const entry = async () => {
   if (isNotHtml() || isIframe()) {
     return
@@ -64,7 +76,6 @@ const entry = async () => {
     'noTitleBar',
     'msource',
     'live_from',
-    'plat_id',
     'extra_jump_from',
     'subarea_rank',
     'popular_rank',
@@ -114,7 +125,19 @@ const entry = async () => {
   const [tailingSlash] = registerAndGetData('urlParamsClean.tailingSlash', builtInTailingSlash)
 
   const getCleanUrl = (originalUrl: string) => {
-    const url = new URL(originalUrl, location.origin)
+    let url: URL
+    try {
+      url = new URL(originalUrl, location.href)
+    } catch (error) {
+      return originalUrl
+    }
+    if (!isBilibiliUrl(url)) {
+      return originalUrl
+    }
+    const targetUrl = url.toString()
+    if (urlExclude.some(it => matchPattern(targetUrl, it))) {
+      return originalUrl
+    }
     const urlParams = [...new URLSearchParams(url.search).entries()].map(
       ([key, value]) => `${key}=${encodeURIComponent(value)}`,
     )
@@ -127,47 +150,58 @@ const entry = async () => {
       }
       if (
         siteSpecifiedParams.some(
-          ({ match, param }) => document.URL.match(match) && p.startsWith(`${param}=`),
+          ({ match, param }) => matchPattern(targetUrl, match) && p.startsWith(`${param}=`),
         )
       ) {
         return false
       }
       return true
     })
+    let changed = filteredParams.length !== urlParams.length
     const filteredParamsString = filteredParams.join('&')
     tailingSlash.forEach(({ match }) => {
       const pathName = url.pathname
       if (matchPattern(pathName, match) && pathName.endsWith('/')) {
         url.pathname = pathName.slice(0, pathName.length - 1)
+        changed = true
       }
     })
+    if (!changed) {
+      return originalUrl
+    }
     const query = filteredParamsString ? `?${filteredParamsString}` : ''
     url.search = query
     return url.toString()
   }
 
-  const createHistoryHook = (
-    original: (data: unknown, unused: string, url: string, ...restArgs: unknown[]) => void,
-  ) => {
+  type HistoryMethod = (
+    data: unknown,
+    unused: string,
+    url?: string | URL | null,
+    ...restArgs: unknown[]
+  ) => void
+
+  const createHistoryHook = (original: HistoryMethod) => {
     return function historyHook(
       data: unknown,
       unused: string,
-      url: string,
+      url?: string | URL | null,
       ...restArgs: unknown[]
     ) {
       if (url === undefined || url === null) {
         return original.call(this, data, unused, url, ...restArgs)
       }
+      const urlString = url.toString()
       const resolvedUrl = (() => {
         try {
-          return new URL(url, location.origin + location.pathname).toString()
+          return new URL(urlString, location.href).toString()
         } catch (error) {
-          console.warn('History API URL', `解析失败: ${url}`)
-          return url
+          console.warn('History API URL', `解析失败: ${urlString}`)
+          return urlString
         }
       })()
       const newUrl = getCleanUrl(resolvedUrl)
-      if (newUrl !== url) {
+      if (newUrl !== resolvedUrl) {
         console.log('History API 拦截', resolvedUrl, newUrl)
         return original.call(this, data, unused, newUrl, ...restArgs)
       }
@@ -179,11 +213,16 @@ const entry = async () => {
   const originalReplaceState = unsafeWindow.history.replaceState
   unsafeWindow.history.replaceState = createHistoryHook(originalReplaceState)
 
+  const originalOpen = unsafeWindow.open
+  unsafeWindow.open = function open(url?: string | URL, target?: string, features?: string) {
+    return originalOpen.call(this, url ? getCleanUrl(url.toString()) : url, target, features)
+  }
+
   const clean = () => {
     const newUrl = getCleanUrl(document.URL)
     if (newUrl !== document.URL) {
       console.log('直接清理', document.URL, newUrl)
-      window.history.replaceState(history.state, '', newUrl)
+      originalReplaceState.call(unsafeWindow.history, unsafeWindow.history.state, '', newUrl)
     }
   }
 
@@ -191,9 +230,9 @@ const entry = async () => {
     cleanAnchors(getCleanUrl)
   }
 
-  const { fullyLoaded } = await import('@/core/life-cycle')
+  const { contentLoaded } = await import('@/core/life-cycle')
   const { urlChange } = await import('@/core/observer')
-  fullyLoaded(() => {
+  contentLoaded(() => {
     urlChange(() => clean())
   })
 }
@@ -213,6 +252,5 @@ export const component = defineComponentMetadata({
   entry,
   options,
   tags: [componentsTags.utils],
-  /* spell-checker: disable */
-  urlExclude: [/game\.bilibili\.com\/fgo/, /live\.bilibili\.com\/p\/html\/live-app-hotrank\//],
+  urlExclude,
 })
