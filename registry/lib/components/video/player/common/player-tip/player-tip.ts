@@ -16,11 +16,25 @@ let tipTimeoutHandle: number
  */
 export const showPlayerTip = async (text: string, icon: string) => {
   ensureStyle()
+  const livePlayerElement = (
+    unsafeWindow.livePlayer as
+      | { getOperableElements?: () => { mainElement: HTMLElement } }
+      | undefined
+  )?.getOperableElements?.().mainElement
   const player = matchCurrentPage(liveUrls)
-    ? dq('.live-player-mounter')
+    ? livePlayerElement?.closest('.live-player-mounter') ?? dq('.live-player-mounter')
     : await playerAgent.query.playerArea()
   if (!player) {
     return
+  }
+  // 活动直播间的播放器位于 iframe 中
+  const playerDocument = player.ownerDocument
+  if (playerDocument !== document) {
+    for (const style of [ensureStyle(), dq('#be-mdi')]) {
+      if (style && !playerDocument.getElementById(style.id)) {
+        playerDocument.head.appendChild(style.cloneNode(true))
+      }
+    }
   }
   if (!dq(player, '.player-tip-container')) {
     player.insertAdjacentHTML(

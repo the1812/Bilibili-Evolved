@@ -4,6 +4,7 @@ import {
   getComponentSettings,
   removeComponentListener,
 } from '@/core/settings'
+import { childListSubtree } from '@/core/observer'
 import { select, sq } from '@/core/spin-query'
 import { mountVueComponent } from '@/core/utils'
 import { useScopedConsole } from '@/core/utils/log'
@@ -40,6 +41,9 @@ const scheduleCalcPanelWidth = () => {
 }
 
 let draggerInstance: Vue
+let videoObserver: MutationObserver
+let observedVideo: HTMLVideoElement
+const videoEvents = ['loadedmetadata', 'resize'] as const
 const load = async () => {
   addComponentListener(`${name}.targetRatio`, calcPanelWidth)
   addComponentListener(`${name}.maxWidth`, calcPanelWidth)
@@ -55,6 +59,22 @@ const load = async () => {
   }
   calcPanelWidth()
 
+  const player = video.closest('.player-ctnr')
+  if (player) {
+    videoObserver = childListSubtree(player, () => {
+      const currentVideo = dq('.live-player-ctnr video') as HTMLVideoElement
+      if (currentVideo === observedVideo) {
+        return
+      }
+      videoEvents.forEach(event => observedVideo?.removeEventListener(event, calcPanelWidth))
+      observedVideo = currentVideo
+      videoEvents.forEach(event => observedVideo?.addEventListener(event, calcPanelWidth))
+      calcPanelWidth()
+    })[0]
+  } else {
+    console.warn('未找到播放器容器')
+  }
+
   const aside = (await select('.aside-area')) as HTMLElement
   if (!aside) {
     console.warn('未找到侧边栏')
@@ -69,6 +89,10 @@ const unload = () => {
   removeComponentListener(`${name}.maxWidth`, calcPanelWidth)
   window.removeEventListener('customWidthReset', calcPanelWidth)
   window.removeEventListener('resize', scheduleCalcPanelWidth)
+  videoObserver?.disconnect()
+  videoObserver = undefined
+  videoEvents.forEach(event => observedVideo?.removeEventListener(event, calcPanelWidth))
+  observedVideo = undefined
   document.documentElement.style.removeProperty('--live-chat-panel-width')
   if (draggerInstance) {
     draggerInstance.$el.remove()
