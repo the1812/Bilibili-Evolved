@@ -1,313 +1,201 @@
 /* eslint-disable no-underscore-dangle */
-/* eslint-disable yoda */
-import { defineComponentMetadata } from '@/components/define'
-import { CommentItem, CommentReplyItem } from '@/components/utils/comment-apis'
+import {
+  defineComponentMetadata,
+  defineOptionsMetadata,
+  OptionsOfMetadata,
+} from '@/components/define'
+import type { ComponentEntry } from '@/components/types'
+import { CommentItem, CommentReplyItem, forEachCommentItem } from '@/components/utils/comment-apis'
+import { getJsonWithCredentials } from '@/core/ajax'
+import { childListSubtree } from '@/core/observer'
 import { select } from '@/core/spin-query'
+import { useScopedConsole } from '@/core/utils/log'
 
-// 新版评论区IP属地获取
-const getIpLocation = (item: CommentReplyItem) => {
-  const reply = item.frameworkSpecificProps
-  return reply?.reply_control?.location ?? undefined
+interface ReplyControl {
+  location?: string
 }
 
-let version = 2
-let bbComment: any
-
-const marginLeft = 15
-
-// 带IP属地显示的评论创建
-const createListCon = function listCon(item, i, pos) {
-  const blCon = this._parentBlacklistDom(item, i, pos)
-  const con = [
-    `<div class="con ${pos === i ? 'no-border' : ''}">`,
-    `<div class="user">${this._createNickNameDom(item)}`,
-    this._createLevelLink(item),
-    this._identity(item.mid, item.assist, item.member.fans_detail),
-    `${this._createNameplate(item.member.nameplate) + this._createUserSailing(item)}</div>`,
-    this._createMsgContent(item),
-    this._createPerfectReply(item),
-    '<div class="info">',
-    this._createPlatformDom(item.content.plat),
-    '<span class="time-location">',
-    '<span class="reply-time">'.concat(this._formateTime(item.ctime), '</span>'),
-    item?.reply_control?.location
-      ? `<span class="reply-location" style="margin-left:${marginLeft}px;">${
-          item?.reply_control?.location || ''
-        }</span>`
-      : '',
-    '</span>',
-    item.lottery_id
-      ? ''
-      : `<span class="like ${item.action === 1 ? 'liked' : ''}"><i></i><span>${
-          item.like ? item.like : ''
-        }</span></span>`,
-    item.lottery_id ? '' : `<span class="hate ${item.action === 2 ? 'hated' : ''}"><i></i></span>`,
-    item.lottery_id ? '' : this._createReplyBtn(item.rcount),
-    item.lottery_id && item.mid !== bbComment.userStatus.mid
-      ? ''
-      : `<div class="operation more-operation"><div class="spot"></div><div class="opera-list"><ul>${
-          this._canSetTop(item)
-            ? `<li class="set-top">${item.isUpTop ? '取消置顶' : '设为置顶'}</li>`
-            : ''
-        }${this._canBlackList(item.mid) ? '<li class="blacklist">加入黑名单</li>' : ''}${
-          this._canReport(item.mid) ? '<li class="report">举报</li>' : ''
-        }${
-          this._canDel(item.mid) && !item.isTop
-            ? `<li class="del" data-mid="${item.mid}">删除</li>`
-            : ''
-        }</ul></div></div>`,
-    this._createLotteryContent(item.content),
-    this._createVoteContent(item.content),
-    this._createTags(item),
-    '</div>',
-    '<div class="reply-box">',
-    this._createSubReplyList(
-      item.replies,
-      item.rcount,
-      false,
-      item.rpid,
-      item.folder && item.folder.has_folded,
-      item.reply_control,
-    ),
-    '</div>',
-    '<div class="paging-box">',
-    '</div>',
-    '</div>',
-  ].join('')
-  return item.state === bbComment.blacklistCode ? blCon : con
+interface LegacyReply {
+  reply_control?: ReplyControl
 }
 
-// 带IP属地显示的回复创建
-const createSubReplyItem = function subReply(item, i) {
-  const dom = [
-    `<div class="reply-item reply-wrap" data-id="${item.rpid}" data-index="${i}">`,
-    this._createSubReplyUserFace(item),
-    '<div class="reply-con">',
-    '<div class="user">',
-    this._createNickNameDom(item),
-    this._createLevelLink(item),
-    this._identity(item.mid),
-    this._createSubMsgContent(item),
-    '</div>',
-    '</div>',
-    '<div class="info">',
-    '<span class="time-location">',
-    '<span class="reply-time">'.concat(this._formateTime(item.ctime), '</span>'),
-    item?.reply_control?.location
-      ? `<span class="reply-location" style="margin-left:${marginLeft}px;">${
-          item?.reply_control?.location || ''
-        }</span>`
-      : '',
-    '</span>',
-    `<span class="like ${item.action === 1 ? 'liked' : ''}"><i></i><span>${
-      item.like ? item.like : ''
-    }</span></span>`,
-    `<span class="hate ${item.action === 2 ? 'hated' : ''}"><i></i></span>`,
-    '<span class="reply btn-hover">回复</span>',
-    `<div class="operation btn-hover btn-hide-re"><div class="spot"></div><div class="opera-list"><ul>${
-      this._canBlackList(item.mid) ? '<li class="blacklist">加入黑名单</li>' : ''
-    }${this._canReport(item.mid) ? '<li class="report">举报</li>' : ''}${
-      this._canDel(item.mid) ? `<li class="del" data-mid="${item.mid}">删除</li>` : ''
-    }</ul></div></div>`,
-    '</div>',
-    '</div>',
-  ].join('')
+type LegacyRenderMethod = (...args: unknown[]) => unknown
 
-  return dom
+interface LegacyComment {
+  prototype: Record<'_createListCon' | '_createSubReplyItem', LegacyRenderMethod | undefined>
 }
 
-// 音频区专用带IP属地显示的渲染器
-const audioCreateRender = function render(original) {
-  return function renderItem(item, ...args) {
-    const html = original.call(this, item, ...args)
-    const ipLocation = item.reply_control?.location
-    if (!ipLocation) {
-      return html
-    }
-    const rendered = document.createElement('template')
-    rendered.innerHTML = html
-    const time = rendered.content.querySelector('span.time')
-    if (!time || time.nextElementSibling?.matches('span.ip-location')) {
-      return html
-    }
-    const location = document.createElement('span')
-    location.className = 'ip-location'
-    location.textContent = ipLocation
-    time.insertAdjacentElement('afterend', location)
-    return rendered.innerHTML
+interface ArticleViewInfo {
+  data?: {
+    location?: string
   }
 }
 
-// 小黑屋专用带IP属地显示的评论创建
-const blackroomCreateListCon = function listCon(e, n, t) {
-  const r = this._parentBlacklistDom(e, n, t)
-  const i = [
-    `<div class="con ${t === n ? 'no-border' : ''}">`,
-    `<div class="user">${this._identity(e.mid, e.assist, e.member.fans_detail)}`,
-    `<a data-usercard-mid="${e.mid}" href="//space.bilibili.com/${
-      e.mid
-    }" target="_blank" class="name ${this._createVipClass(
-      e.member.vip.vipType,
-      e.member.vip.vipStatus,
-      e.member.vip.themeType,
-    )}">${this._unhtmlFix(
-      e.member.uname,
-    )}</a><a class="level-link" href="//www.bilibili.com/blackboard/help.html#%E4%BC%9A%E5%91%98%E7%AD%89%E7%BA%A7%E7%9B%B8%E5%85%B3" target="_blank"><i class="level l${
-      e.member.level_info.current_level
-    }"></i></a>${this._createNameplate(e.member.nameplate)}${this._createUserSailing(
-      (e.member && e.member.user_sailing) || {},
-    )}</div>`,
-    this._createMsgContent(e),
-    '<div class="info">',
-    e.floor ? `<span class="floor">#${e.floor}</span>` : '',
-    this._createPlatformDom(e.content.plat),
-    `<span class="time">${this._formateTime(e.ctime)}</span>`,
-    e?.reply_control?.location
-      ? `<span style="margin-left:${marginLeft - 15}px;">${e?.reply_control?.location || ''}</span>`
-      : '',
-    e.lottery_id
-      ? ''
-      : `<span class="like ${1 === e.action ? 'liked' : ''}"><i></i><span>${
-          e.like || ''
-        }</span></span>`,
-    e.lottery_id ? '' : `<span class="hate ${2 === e.action ? 'hated' : ''}"><i></i></span>`,
-    e.lottery_id ? '' : this._createReplyBtn(e.rcount),
-    e.lottery_id && e.mid !== this.userStatus.mid
-      ? ''
-      : `<div class="operation more-operation"><div class="spot"></div><div class="opera-list"><ul>${
-          this._canSetTop(e)
-            ? `<li class="set-top">${e.isUpTop ? '取消置顶' : '设为置顶'}</li>`
-            : ''
-        }${this._canBlackList(e.mid) ? '<li class="blacklist">加入黑名单</li>' : ''}${
-          this._canReport(e.mid) ? '<li class="report">举报</li>' : ''
-        }${
-          this._canDel(e.mid) && !e.isTop ? `<li class="del" data-mid="${e.mid}">删除</li>` : ''
-        }</ul></div></div>`,
-    this._createLotteryContent(e.content),
-    this._createVoteContent(e.content),
-    this._createTags(e),
-    '</div>',
-    '<div class="reply-box">',
-    this._createSubReplyList(e.replies, e.rcount, !1, e.rpid, e.folder && e.folder.has_folded),
-    '</div>',
-    '<div class="paging-box">',
-    '</div>',
-    '</div>',
-  ].join('')
-  return e.state === this.blacklistCode ? r : i
-}
-
-// 小黑屋专用带IP属地显示的回复创建
-const blackroomCreateSubReplyItem = function subReply(e, n) {
-  const t = [
-    `<div class="reply-item reply-wrap" data-id="${e.rpid}" data-index="${n}">`,
-    `<a href="//space.bilibili.com/${e.mid}" data-usercard-mid="${e.mid}" target="_blank" class="reply-face">`,
-    `<img src="${this._trimHttpFix(
-      this._webpFix(e.member.avatar, {
-        w: 52,
-        h: 52,
-      }),
-    )}" alt="">`,
-    '</a>',
-    '<div class="reply-con">',
-    '<div class="user">',
-    `<a href="//space.bilibili.com/${e.mid}" target="_blank" data-usercard-mid="${
-      e.mid
-    }" class="name ${this._createVipClass(
-      e.member.vip.vipType,
-      e.member.vip.vipStatus,
-      e.member.vip.themeType,
-    )}">${this._unhtmlFix(e.member.uname)}</a>`,
-    `<a class="level-link" href="//www.bilibili.com/blackboard/help.html#%E4%BC%9A%E5%91%98%E7%AD%89%E7%BA%A7%E7%9B%B8%E5%85%B3" target="_blank"><i class="level l${e.member.level_info.current_level}"></i></a>`,
-    this._createSubMsgContent(e),
-    '</div>',
-    '</div>',
-    '<div class="info">',
-    `<span class="time">${this._formateTime(e.ctime)}</span>`,
-    e?.reply_control?.location
-      ? `<span style="margin-left:${marginLeft - 15}px;">${e?.reply_control?.location || ''}</span>`
-      : '',
-    `<span class="like ${1 === e.action ? 'liked' : ''}"><i></i><span>${
-      e.like || ''
-    }</span></span>`,
-    `<span class="hate ${2 === e.action ? 'hated' : ''}"><i></i></span>`,
-    '<span class="reply btn-hover">回复</span>',
-    `<div class="operation btn-hover btn-hide-re"><div class="spot"></div><div class="opera-list"><ul>${
-      this._canBlackList(e.mid) ? '<li class="blacklist">加入黑名单</li>' : ''
-    }${this._canReport(e.mid) ? '<li class="report">举报</li>' : ''}${
-      this._canDel(e.mid) ? `<li class="del" data-mid="${e.mid}">删除</li>` : ''
-    }</ul></div></div>`,
-    '</div>',
-    '</div>',
-  ].join('')
-  return t
-}
-
-const observer = new MutationObserver(mutations => {
-  mutations.forEach(() => {
-    // 监听旧版评论区全局变量
-    if (typeof unsafeWindow.bbComment !== 'undefined') {
-      // 评论创建函数替换
-      bbComment = unsafeWindow.bbComment
-      if (unsafeWindow.location.href.split('/')[3] === 'audio') {
-        // 音频区特判
-        ;['_createListCon', '_createSubReplyItem'].forEach(method => {
-          bbComment.prototype[method] = audioCreateRender(bbComment.prototype[method])
-        })
-      } else if (unsafeWindow.location.href.split('/')[3] === 'blackroom') {
-        // 小黑屋特判
-        // 三个谜之函数的polyfill（不知为何无法直接调用，会报错）
-        bbComment.prototype._unhtmlFix = function unhtml(e, n) {
-          return e
-            ? e.replace(
-                n || /[&<">'](?:(amp|lt|quot|gt|#39|nbsp|#\\d+);)?/g,
-                // eslint-disable-next-line @typescript-eslint/no-shadow
-                function replaceHtmlCharacters(e, n) {
-                  return n ? e : { '<': '', '&': '', '"': '', '>': '', "'": '' }[e]
-                },
-              )
-            : ''
-        }
-        bbComment.prototype._trimHttpFix = function trimHttp(e) {
-          return e ? e.replace(/^http:/, '') : ''
-        }
-        bbComment.prototype._webpFix = function webp(e, n) {
-          if (!e) {
-            return e
-          }
-          const t = e.match(/(.*\\.(jpg|jpeg|gif|png|bmp))(\\?.*)?/)
-          let r = -1 !== e.indexOf('/bfs/')
-          if (!t || 'gif' === t[2] || 'bmp' === t[2] || !r) {
-            return e
-          }
-          r = n.w
-          e = n.h
-          e = r && e ? `@${r}w_${e}h` : '@'
-          n = t[3] || ''
-          return this.isWebp ? `${t[1] + e}.webp${n}` : `${t[1] + e}.${t[2]}${n}`
-        }
-
-        bbComment.prototype._createListCon = blackroomCreateListCon
-        bbComment.prototype._createSubReplyItem = blackroomCreateSubReplyItem
-      } else {
-        // 其他情况旧版评论区替换
-        bbComment.prototype._createListCon = createListCon
-        bbComment.prototype._createSubReplyItem = createSubReplyItem
-      }
-      version = 1
-      observer.disconnect()
+interface OpusInitialState {
+  detail?: {
+    basic?: {
+      rid_str?: string
     }
-  })
+  }
+}
+
+const options = defineOptionsMetadata({
+  replacements: {
+    defaultValue: '{}',
+    displayName: 'IP 属地文本替换（修改后刷新页面生效）',
+    multiline: true,
+    validator: (value: string, oldValue: string) => {
+      if (!value.trim()) {
+        return '{}'
+      }
+      try {
+        const parsed = JSON.parse(value)
+        const valid =
+          parsed !== null &&
+          typeof parsed === 'object' &&
+          !Array.isArray(parsed) &&
+          Object.values(parsed).every(it => typeof it === 'string')
+        return valid ? value : oldValue
+      } catch {
+        return oldValue
+      }
+    },
+  },
 })
 
-observer.observe(document.head, { childList: true })
+type Options = OptionsOfMetadata<typeof options>
+
+const logger = useScopedConsole('ipShow')
+const marginLeft = 15
+const legacyLocationClassName = 'reply-location ip-show-location'
+const articleLocationClassName = 'ip-show-article-location'
+const opusLocationClassName = 'ip-show-opus-location'
+
+let getReplacementSource: () => string = () => '{}'
+let replacementsSource: string | undefined
+let replacements = new Map<string, string>()
+
+const parseReplacements = (raw: string) => {
+  const result = new Map<string, string>()
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return result
+    }
+    Object.entries(parsed).forEach(([key, value]) => {
+      if (typeof value === 'string') {
+        result.set(key, value)
+      }
+    })
+  } catch {
+    // 非法内容已在选项校验中阻止, 这里忽略历史遗留的异常值
+  }
+  return result
+}
+
+const getReplacements = () => {
+  const source = getReplacementSource()
+  if (source !== replacementsSource) {
+    replacementsSource = source
+    replacements = parseReplacements(source)
+  }
+  return replacements
+}
+
+const applyReplacements = (location?: string) => {
+  if (!location) {
+    return location
+  }
+  const rules = getReplacements()
+  if (rules.size === 0) {
+    return location
+  }
+  let result = location
+  for (const [target, replacement] of rules) {
+    if (result.includes(target)) {
+      result = result.replaceAll(target, () => replacement)
+    }
+  }
+  return result
+}
+
+const getLocationString = (reply: unknown) => {
+  const location =
+    reply !== null && typeof reply === 'object'
+      ? (reply as LegacyReply).reply_control?.location
+      : undefined
+  if (!location) {
+    return undefined
+  }
+  return applyReplacements(location)
+}
+
+const injectLegacyLocation = (html: string, item: unknown) => {
+  const location = getLocationString(item)
+  if (!location) {
+    return html
+  }
+  if (html.includes('class="reply-time"')) {
+    return html.replace(
+      /(<span class="reply-time">[\s\S]*?<\/span>)/,
+      matched => `${matched}<span class="${legacyLocationClassName}">${location}</span>`,
+    )
+  }
+  if (html.includes('class="time"')) {
+    return html.replace(
+      /(<span class="time">)([\s\S]*?)(<\/span>)/,
+      (_, start, content, end) => `${start}${content}&nbsp;&nbsp;${location}${end}`,
+    )
+  }
+  return html
+}
+
+const hookedComments = new WeakSet<LegacyComment>()
+
+const hookLegacyComments = (bbComment: LegacyComment) => {
+  if (hookedComments.has(bbComment)) {
+    return
+  }
+  hookedComments.add(bbComment)
+  const wrap = (method: '_createListCon' | '_createSubReplyItem') => {
+    const original = bbComment.prototype[method]
+    if (typeof original !== 'function') {
+      return
+    }
+    bbComment.prototype[method] = new Proxy(original, {
+      apply(target, thisArg, args) {
+        const result = Reflect.apply(target, thisArg, args)
+        if (typeof result !== 'string') {
+          return result
+        }
+        return injectLegacyLocation(result, args[0])
+      },
+    })
+  }
+  wrap('_createListCon')
+  wrap('_createSubReplyItem')
+}
+
+const setupLegacyCommentHook = () => {
+  const existing = unsafeWindow.bbComment as LegacyComment | undefined
+  if (existing) {
+    hookLegacyComments(existing)
+    return
+  }
+  let bbComment: LegacyComment | undefined
+  Object.defineProperty(unsafeWindow, 'bbComment', {
+    configurable: true,
+    get: () => bbComment,
+    set: (value: LegacyComment) => {
+      bbComment = value
+      hookLegacyComments(value)
+    },
+  })
+}
 
 const processItems = (items: CommentReplyItem[]) => {
   items.forEach(async item => {
-    const location = getIpLocation(item)
-    if (location === undefined) {
-      return
-    }
+    const location = getLocationString(item.frameworkSpecificProps)
     const replyTime = await (() => {
       if (item.shadowDomEntry) {
         return select(() => item.shadowDomEntry.querySelector('#pubdate'), {
@@ -324,11 +212,14 @@ const processItems = (items: CommentReplyItem[]) => {
       return
     }
     const existingLocation = replyTime.querySelector('.ip-location') as HTMLElement | null
+    if (!location) {
+      existingLocation?.remove()
+      return
+    }
     if (existingLocation !== null) {
       existingLocation.innerText = location
       return
     }
-
     const replyLocation = document.createElement('span')
     replyLocation.className = 'ip-location'
     replyLocation.style.marginLeft = `${marginLeft}px`
@@ -337,17 +228,112 @@ const processItems = (items: CommentReplyItem[]) => {
   })
 }
 
-const entry = async () => {
-  const { forEachCommentItem } = await import('@/components/utils/comment-apis')
-  const addIpLocation = (comment: CommentItem) => {
-    if (version === 2) {
-      processItems([comment, ...comment.replies])
-      comment.addEventListener('repliesUpdate', replies => processItems(replies.detail))
-    }
+const fetchArticleLocation = async (cv: string) => {
+  try {
+    const response = await getJsonWithCredentials<ArticleViewInfo>(
+      `https://api.bilibili.com/x/article/viewinfo?id=${cv}`,
+    )
+    return applyReplacements(response.data?.location)
+  } catch (error) {
+    logger.warn(`获取专栏 ${cv} 的作者 IP 属地失败`, error)
+    return undefined
   }
-  forEachCommentItem({
-    added: addIpLocation,
+}
+
+const insertArticleLocation = async (cv: string) => {
+  const location = await fetchArticleLocation(cv)
+  if (!location) {
+    return
+  }
+  const articleDetail = await select('.article-detail')
+  const publishText = articleDetail?.querySelector('.publish-text')
+  const container = publishText?.parentElement
+  if (!publishText || !container) {
+    return
+  }
+  if (container.querySelector(`.${articleLocationClassName}`)) {
+    return
+  }
+  const locationElement = document.createElement('span')
+  locationElement.className = articleLocationClassName
+  locationElement.textContent = `${location} · `
+  publishText.insertAdjacentElement('afterend', locationElement)
+}
+
+const insertOpusLocation = (location: string) => {
+  const authorPub = document.querySelector('.opus-module-author__pub')
+  if (!authorPub) {
+    return
+  }
+  const text = `${location} ·\u00a0`
+  const existingLocation = authorPub.querySelector<HTMLElement>(`.${opusLocationClassName}`)
+  if (existingLocation) {
+    if (existingLocation.textContent !== text) {
+      existingLocation.textContent = text
+    }
+    return
+  }
+  const locationElement = document.createElement('span')
+  locationElement.className = opusLocationClassName
+  locationElement.textContent = text
+  authorPub.insertAdjacentElement('afterbegin', locationElement)
+}
+
+let servedOpusRid: string | undefined
+
+const serveOpusArticle = async (state?: OpusInitialState) => {
+  const basic = state?.detail?.basic
+  // 专栏形式的 opus 中 rid_str 为纯数字的 cv 号; 视频等类型的 rid_str 不是数字, 交给 API 判定即可
+  if (!basic?.rid_str || !/^\d+$/.test(basic.rid_str) || servedOpusRid === basic.rid_str) {
+    return
+  }
+  servedOpusRid = basic.rid_str
+  const location = await fetchArticleLocation(basic.rid_str)
+  if (!location) {
+    servedOpusRid = undefined
+    return
+  }
+  insertOpusLocation(location)
+  // 页面 hydration 会替换作者区域, 复用已获取的属地并在其后恢复节点
+  childListSubtree(document.body, () => insertOpusLocation(location))
+}
+
+const setupArticleAuthorLocation = async () => {
+  const cvMatch = location.pathname.match(/^\/read\/cv(\d+)/)
+  if (cvMatch) {
+    await insertArticleLocation(cvMatch[1])
+    return
+  }
+  if (!location.pathname.startsWith('/opus/')) {
+    return
+  }
+  const initialState = unsafeWindow.__INITIAL_STATE__ as OpusInitialState | undefined
+  if (initialState) {
+    await serveOpusArticle(initialState)
+    return
+  }
+  let opusState: OpusInitialState | undefined
+  Object.defineProperty(unsafeWindow, '__INITIAL_STATE__', {
+    configurable: true,
+    get: () => opusState,
+    set: (value: OpusInitialState) => {
+      opusState = value
+      serveOpusArticle(value)
+    },
   })
+}
+
+const entry: ComponentEntry<Options> = async ({ settings }) => {
+  getReplacementSource = () => settings.options.replacements
+  setupLegacyCommentHook()
+  // 组件需要在所有含评论区的页面运行, 因此不设置 urlInclude, 只按路径处理后缀页面
+  setupArticleAuthorLocation().catch(error => logger.warn('处理专栏/动态作者 IP 属地失败', error))
+
+  const addIpLocation = (comment: CommentItem) => {
+    processItems([comment, ...comment.replies])
+    comment.addEventListener('repliesUpdate', replies => processItems(replies.detail))
+  }
+  forEachCommentItem({ added: addIpLocation })
 }
 
 export const component = defineComponentMetadata({
@@ -358,5 +344,12 @@ export const component = defineComponentMetadata({
   },
   displayName: '评论区IP属地显示',
   tags: [componentsTags.utils],
+  instantStyles: [
+    {
+      name: 'ipShow',
+      style: () => import('./ip-show.scss'),
+    },
+  ],
+  options,
   entry,
 })
