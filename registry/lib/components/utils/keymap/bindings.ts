@@ -1,7 +1,9 @@
 import { getActiveElement, isTyping, matchUrlPattern } from '@/core/utils'
-import { mediaListUrls, watchlaterUrls } from '@/core/utils/urls'
-import { clickElement, changeVideoTime, showTip } from './actions'
+import { liveUrls, matchCurrentPage, mediaListUrls, watchlaterUrls } from '@/core/utils/urls'
+import { childListSubtree } from '@/core/observer'
+import { select } from '@/core/spin-query'
 import { shadowDomObserver } from '@/core/shadow-root'
+import { clickElement, changeVideoTime, showTip } from './actions'
 import { shouldBlockBilibiliPlayerShortcut } from './bilibili-player-shortcuts'
 
 export interface KeyBindingActionContext {
@@ -111,6 +113,7 @@ export const loadKeymap = lodash.once(() => {
       e.preventDefault()
       return
     }
+    const eventDocument = e.sourceEvent.view?.document ?? document
     config.bindings.forEach(binding => {
       if (binding.keys.length === 0) {
         return
@@ -120,7 +123,7 @@ export const loadKeymap = lodash.once(() => {
         return
       }
 
-      const isTypingNow = isTyping()
+      const isTypingNow = isTyping(eventDocument)
 
       // 打字时无视快捷键
       if (binding.action.ignoreTyping !== false && isTypingNow) {
@@ -132,10 +135,11 @@ export const loadKeymap = lodash.once(() => {
         if (isTypingNow) {
           return true
         }
-        const activeElement = getActiveElement()
-        if (([document.body, null] as (Element | null)[]).includes(activeElement)) {
+        const activeElement = getActiveElement(eventDocument)
+        if (([eventDocument.body, null] as (Element | null)[]).includes(activeElement)) {
           return false
         }
+        const { HTMLMediaElement, HTMLDivElement, HTMLInputElement } = eventDocument.defaultView
         if (activeElement instanceof HTMLMediaElement) {
           return false
         }
@@ -264,20 +268,43 @@ export const loadKeymap = lodash.once(() => {
     consumedMouseButtons.clear()
   }
 
-  document.body.addEventListener('keydown', keyboardHandler, { capture: true })
-  document.body.addEventListener('keyup', keyboardUpHandler, { capture: true })
-  document.body.addEventListener('mousedown', mouseHandler, { capture: true })
-  document.body.addEventListener('mouseup', mouseUpHandler, { capture: true })
-  document.body.addEventListener('auxclick', auxClickHandler, { capture: true })
+  const bindEvents = (target: EventTarget) => {
+    target.addEventListener('keydown', keyboardHandler, { capture: true })
+    target.addEventListener('keyup', keyboardUpHandler, { capture: true })
+    target.addEventListener('mousedown', mouseHandler, { capture: true })
+    target.addEventListener('mouseup', mouseUpHandler, { capture: true })
+    target.addEventListener('auxclick', auxClickHandler, { capture: true })
+  }
+  bindEvents(document.body)
   window.addEventListener('blur', blurHandler)
+  if (matchCurrentPage(liveUrls)) {
+    const boundFrames = new WeakSet<HTMLIFrameElement>()
+    select('.live-player-bg .player').then(player => {
+      if (!player) {
+        return
+      }
+      childListSubtree(player, () => {
+        player.querySelectorAll('iframe').forEach(frame => {
+          if (boundFrames.has(frame)) {
+            return
+          }
+          boundFrames.add(frame)
+          const bindDocument = () => {
+            const frameDocument = frame.contentDocument
+            if (!frameDocument) {
+              return
+            }
+            bindEvents(frameDocument)
+            frameDocument.defaultView?.addEventListener('blur', blurHandler)
+          }
+          frame.addEventListener('load', bindDocument)
+          bindDocument()
+        })
+      })
+    })
+  }
   shadowDomObserver.watchShadowDom({
-    added: shadowDom => {
-      shadowDom.shadowRoot.addEventListener('keydown', keyboardHandler, { capture: true })
-      shadowDom.shadowRoot.addEventListener('keyup', keyboardUpHandler, { capture: true })
-      shadowDom.shadowRoot.addEventListener('mousedown', mouseHandler, { capture: true })
-      shadowDom.shadowRoot.addEventListener('mouseup', mouseUpHandler, { capture: true })
-      shadowDom.shadowRoot.addEventListener('auxclick', auxClickHandler, { capture: true })
-    },
+    added: shadowDom => bindEvents(shadowDom.shadowRoot),
   })
   return config
 })

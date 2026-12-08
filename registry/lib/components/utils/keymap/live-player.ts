@@ -19,6 +19,7 @@ interface LivePlayer {
   play: () => void
   pause: () => void
   refresh: () => void
+  once: (event: 'webPlayerCreated', callback: () => void) => void
   volume: (value: number) => void
   mute: (muted: boolean) => void
   updateDMSetting: (settings: { display: boolean }) => void
@@ -35,11 +36,34 @@ const getPlayer = () => {
 
 export const livePlayer = {
   refresh: (repeat: boolean) => {
-    const player = getPlayer()?.player
-    if (!player?.refresh) {
+    const current = getPlayer()
+    if (!current?.player.refresh) {
       return null
     }
     if (!repeat) {
+      const {
+        player,
+        info: { playerStatus },
+      } = current
+      if (playerStatus === 1) {
+        // 避免重复进入网页全屏导致活动页播放器隐藏
+        player.setFullscreenStatus(0)
+        player.once('webPlayerCreated', () => {
+          setTimeout(() => player.setFullscreenStatus(1), 0)
+        })
+      } else if (playerStatus === 2) {
+        player.once('webPlayerCreated', () => {
+          setTimeout(() => {
+            if (
+              !document.fullscreenElement &&
+              !player.getOperableElements().mainElement.ownerDocument.fullscreenElement
+            ) {
+              return
+            }
+            player.setFullscreenStatus(2)
+          }, 0)
+        })
+      }
       player.refresh()
     }
     return true
@@ -107,23 +131,28 @@ export const livePlayer = {
     return display
   },
   focusDanmakuInput: () => {
+    const inputDocument =
+      getPlayer()?.player.getOperableElements?.().mainElement.ownerDocument ?? document
+    const { HTMLInputElement, HTMLTextAreaElement } = inputDocument.defaultView
     const selectors = [
       '.live-player-mounter .danmaku-send-bar.enabled input',
       fullscreenInputSelector,
       originalTextAreaSelector,
     ]
-    for (const element of selectors.flatMap(selector => dqa(selector))) {
+    for (const element of selectors.flatMap(selector =>
+      Array.from(inputDocument.querySelectorAll(selector)),
+    )) {
       if (
         !(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) ||
         element.disabled ||
         element.readOnly ||
         !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) ||
-        (document.fullscreenElement && !document.fullscreenElement.contains(element))
+        (inputDocument.fullscreenElement && !inputDocument.fullscreenElement.contains(element))
       ) {
         continue
       }
       element.focus()
-      if (document.activeElement === element) {
+      if (inputDocument.activeElement === element) {
         return element
       }
     }
@@ -135,10 +164,13 @@ export const livePlayer = {
     if (!video || !current.player.changeUIStatus) {
       return null
     }
-    const isCurrentVideo = document.pictureInPictureElement === video
+    const videoDocument = video.ownerDocument
+    const isCurrentVideo = videoDocument.pictureInPictureElement === video
     if (
       !isCurrentVideo &&
-      (!document.pictureInPictureEnabled || video.disablePictureInPicture || video.readyState === 0)
+      (!videoDocument.pictureInPictureEnabled ||
+        video.disablePictureInPicture ||
+        video.readyState === 0)
     ) {
       return null
     }
