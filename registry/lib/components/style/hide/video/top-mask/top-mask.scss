@@ -1,4 +1,8 @@
-.bpx-player-top-wrap,
+.bpx-player-top-wrap {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
 .bilibili-player-video-top {
   display: none !important;
 }
