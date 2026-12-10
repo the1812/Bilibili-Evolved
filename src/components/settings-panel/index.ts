@@ -14,9 +14,13 @@ export const WidgetsPlugin = 'widgets'
 
 const options = defineOptionsMetadata({
   themeColor: {
-    defaultValue: '#00A0D8',
+    defaultValue: '#00AEEC',
     displayName: '主题颜色',
     color: true,
+  },
+  overridePageThemeColor: {
+    defaultValue: true,
+    displayName: '覆盖原生主题色',
   },
   scriptLoadingMode: {
     defaultValue: LoadingMode.Delay,
