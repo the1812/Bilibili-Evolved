@@ -1,6 +1,6 @@
 import { childList } from '@/core/observer'
 import { dq, getUID } from '@/core/utils'
-import { getJson } from '@/core/ajax'
+import { getJsonWithCredentials } from '@/core/ajax'
 
 // https://github.com/lovelyyoshino/Bilibili-Live-API/blob/master/API.WebSocket.md
 const protocolVersionCodes = {
@@ -215,7 +215,7 @@ export class LiveSocket extends EventTarget {
   /** 启动WebSocket */
   async start() {
     this.stopRequested = false
-    const roomConfig = await getJson(
+    const roomConfig = await getJsonWithCredentials(
       `https://api.live.bilibili.com/room/v1/Danmu/getConf?room_id=${this.roomID}&platform=pc&player=web`,
     )
     if (this.stopRequested) {
