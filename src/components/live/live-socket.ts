@@ -67,7 +67,7 @@ class SocketBufferHelper {
           const { pako } = await import('@/third-party/pako-inflate')
           const decodeResult = await decodeBuffer(pako.inflate(bodyBuffer))
           if (decodeResult) {
-            result.messages = decodeResult.map(it => it.messages[0])
+            result.messages = decodeResult.flatMap(it => it.messages ?? [])
           }
         } else if (result.protocolVersion === protocolVersionCodes.json) {
           result.messages = [JSON.parse(this.textDecoder.decode(bodyBuffer))]
@@ -172,6 +172,7 @@ export class LiveSocket extends EventTarget {
   private liveTime = new LiveTimeExtractor()
   private bufferHelper = new SocketBufferHelper()
   private stopRequested = false
+  private retryTimer: number
 
   /** 创建直播间的WebSocket处理
    * @param roomID 直播间房间号
@@ -192,7 +193,7 @@ export class LiveSocket extends EventTarget {
   /** 重启WebSocket */
   restart() {
     this.dispatchEvent(new CustomEvent('restart'))
-    if (!this.stopRequested && this.autoRetry) {
+    if (!this.stopRequested && this.autoRetry && !this.retryTimer) {
       console.log(`Live Socket: unexpected disconnect, retry in ${this.retryInterval}ms`)
       const index = this.servers.indexOf(this.selectedServer)
       if (index < this.servers.length - 1) {
@@ -203,14 +204,26 @@ export class LiveSocket extends EventTarget {
         ;[this.selectedServer] = this.servers
       }
       console.log('Live Socket: server changed to', this.selectedServer)
-      setTimeout(() => this.start(), this.retryInterval)
+      this.retryTimer = window.setTimeout(() => {
+        this.retryTimer = 0
+        if (!this.stopRequested && this.autoRetry) {
+          this.start().catch(error => console.error('Live Socket: start failed', error))
+        }
+      }, this.retryInterval)
     }
   }
   /** 启动WebSocket */
   async start() {
+    this.stopRequested = false
     const roomConfig = await getJson(
       `https://api.live.bilibili.com/room/v1/Danmu/getConf?room_id=${this.roomID}&platform=pc&player=web`,
     )
+    if (this.stopRequested) {
+      return
+    }
+    if (roomConfig?.code !== 0 || !roomConfig.data?.token) {
+      throw new Error(`Live Socket: 获取连接信息失败: ${roomConfig?.message || '缺少连接令牌'}`)
+    }
     const hostServers: { host: string }[] = lodash.get(roomConfig, 'data.host_server_list', [])
     // let server = 'broadcastlv.chat.bilibili.com'
     // if (hostServers.length > 0) {
@@ -239,7 +252,7 @@ export class LiveSocket extends EventTarget {
     this.webSocket.addEventListener('open', () => {
       const enterRoomData = {
         roomid: this.roomID,
-        uid: parseInt(getUID()),
+        uid: Number(getUID()) || 0,
         protover: 2,
         platform: 'web',
         clientVer: '1.10.1',
@@ -254,12 +267,15 @@ export class LiveSocket extends EventTarget {
       )
     })
     this.webSocket.addEventListener('message', async e => {
-      const [data] = await this.bufferHelper.decode(e.data)
-      this.dispatchEvent(
-        new CustomEvent('message', {
-          detail: data,
-        }),
-      )
+      const packets = await this.bufferHelper.decode(e.data)
+      packets.forEach(data => {
+        this.dispatchEvent(
+          new CustomEvent('message', {
+            detail: data,
+          }),
+        )
+      })
+      const [data] = packets
       switch (data.operation) {
         case liveOperationCodes.enterRoomResponse: {
           if (this.heartBeatTimer) {
@@ -282,7 +298,7 @@ export class LiveSocket extends EventTarget {
           break
         }
         case liveOperationCodes.message: {
-          if (!data.messages) {
+          if (!data.messages?.some((body: any) => body.cmd === 'DANMU_MSG')) {
             break
           }
           const startTime = await this.liveTime.getLiveTime()
@@ -331,10 +347,17 @@ export class LiveSocket extends EventTarget {
   /** 关闭WebSocket */
   stop() {
     this.stopRequested = true
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer)
+      this.retryTimer = 0
+    }
     if (this.heartBeatTimer) {
       clearInterval(this.heartBeatTimer)
     }
-    if (this.webSocket && this.webSocket.readyState === WebSocket.OPEN) {
+    if (
+      this.webSocket &&
+      ([WebSocket.CONNECTING, WebSocket.OPEN] as number[]).includes(this.webSocket.readyState)
+    ) {
       this.webSocket.close()
     }
   }
