@@ -66,6 +66,7 @@
     "terser-webpack-plugin": "^5.0.1",
     "to-string-loader": "^1.2.0",
     "ts-node": "^10.7.0",
+    "tslib": "^2.9.1",
     "tsx": "4.22.4",
     "typescript": "6.0.3",
     "vue-eslint-parser": "^9.4.3",

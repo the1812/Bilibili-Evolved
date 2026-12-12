@@ -20,8 +20,8 @@ export const github: CdnConfig = {
     },
     fflate: jsDelivr.library.fflate,
     sortable: {
-      url: `https://${host}/SortableJS/Sortable/1.14.0/Sortable.min.js`,
-      sha256: '0ea5a6fbfbf5434b606878533cb7a66bcf700f0f08afe908335d0978fb63ad94',
+      url: `https://${host}/SortableJS/Sortable/1.15.7/Sortable.min.js`,
+      sha256: 'bf4241bc73fef7f11c59a283a69fe8051cdd31c6d8ff5a2b9ba219e7831fcf76',
     },
     streamsaver: {
       url: `https://${host}/jimmywarting/StreamSaver.js/2.0.6/StreamSaver.js`,
