@@ -15,7 +15,7 @@ importers:
         specifier: ^2.3.6
         version: 2.4.1
       glob:
-        specifier: ^7.1.7
+        specifier: ^7.2.3
         version: 7.2.3
 
 packages:
