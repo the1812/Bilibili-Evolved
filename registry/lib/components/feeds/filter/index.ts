@@ -4,8 +4,18 @@ import { feedsFilterPlugin } from './plugin'
 import { type FeedsFilterOptions, options } from './options'
 import { ComponentEntry } from '@/components/types'
 import { addComponentListener } from '@/core/settings'
+import { addStyle } from '@/core/style'
 
 const entry: ComponentEntry<FeedsFilterOptions> = async ({ metadata }) => {
+  if (location.hostname === 'space.bilibili.com') {
+    const { setupSpaceFilter } = await import('./space')
+    const { default: style } = await import('./space.scss')
+    addStyle(style, 'feeds-filter-space')
+    setupSpaceFilter().catch(error => {
+      console.error('初始化空间动态过滤失败。', { componentName: metadata.name, error })
+    })
+    return
+  }
   const { select } = await import('@/core/spin-query')
   let leftPanel: HTMLElement
   if (feedsCardsManager.managerType === 'v2') {
@@ -52,9 +62,6 @@ export const component = defineComponentMetadata({
       },
     })
   },
-  urlInclude: [
-    // 仅动态首页
-    /^https:\/\/t\.bilibili\.com\/$/,
-  ],
+  urlInclude: [/^https:\/\/t\.bilibili\.com\/$/, /^https:\/\/space\.bilibili\.com\//],
   plugin: feedsFilterPlugin,
 })

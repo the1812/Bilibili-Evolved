@@ -165,7 +165,7 @@ export class FeedsCardsManagerV2 extends FeedsCardsManager {
       return
     }
     const card = await parseCard(node)
-    if (!card.presented) {
+    if (!card.presented || this.cards.some(existing => existing.element === node)) {
       return
     }
     this.cards.push(card)
