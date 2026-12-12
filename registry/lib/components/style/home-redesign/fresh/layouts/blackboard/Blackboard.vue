@@ -1,5 +1,10 @@
 <template>
-  <div class="fresh-home-blackboard" @mouseenter="destroyTimer" @mouseleave="createTimer">
+  <div
+    ref="blackboard"
+    class="fresh-home-blackboard"
+    @mouseenter="destroyTimer"
+    @mouseleave="createTimer"
+  >
     <div class="fresh-home-header">
       <div class="fresh-home-header-title">活动</div>
       <a
@@ -17,20 +22,19 @@
       v-for="(b, i) of blackboards"
       :id="'blackboard' + i"
       :key="i"
+      v-model="currentIndex"
       class="fresh-home-blackboard-radio"
       type="radio"
       name="blackboard"
-      :checked="i === 0"
-      :data-index="i"
+      :value="i"
     />
-    <div class="fresh-home-blackboard-cards">
+    <div ref="cardsContainer" class="fresh-home-blackboard-cards" :title="currentTitle">
       <a
         v-for="(b, i) of blackboards"
         :key="i"
         class="fresh-home-blackboard-card"
         target="_blank"
         :href="b.url"
-        :title="b.title"
       >
         <DpiImage
           class="fresh-home-blackboard-card-image"
@@ -39,7 +43,7 @@
           :size="{ width: 500, height: 250 }"
           :intersection="{ root: cardsContainer }"
         />
-        <div class="fresh-home-blackboard-card-title" :title="b.title">
+        <div class="fresh-home-blackboard-card-title">
           {{ b.title }}
         </div>
       </a>
@@ -51,94 +55,80 @@
     </div>
   </div>
 </template>
-<script lang="ts">
+<script setup lang="ts">
+import { computed, onBeforeMount, onBeforeUnmount, onMounted, ref } from 'vue'
 import { VButton, VIcon, DpiImage } from '@/ui'
-import { addComponentListener } from '@/core/settings'
-import { getBlackboards } from './api'
+import { addComponentListener, removeComponentListener } from '@/core/settings'
+import { Blackboard, getBlackboards } from './api'
 
 const autoPlayInterval = 5000
 const wheelInterval = 400
-const radioSelector = '.fresh-home-blackboard-radio'
 
-export default Vue.extend({
-  components: {
-    VButton,
-    VIcon,
-    DpiImage,
-  },
-  data() {
-    return {
-      blackboards: [],
-      timer: 0,
+const blackboard = ref<HTMLElement | null>(null)
+const cardsContainer = ref<HTMLElement | null>(null)
+const blackboards = ref<Blackboard[]>([])
+const currentIndex = ref(0)
+const currentTitle = computed(() => blackboards.value[currentIndex.value]?.title)
+let timer = 0
+let lastWheelTime = 0
+
+const stepCard = (offset: number) => {
+  const count = blackboards.value.length
+  if (count === 0) {
+    return
+  }
+  currentIndex.value = (currentIndex.value + offset + count) % count
+}
+
+const createTimer = () => {
+  if (timer) {
+    return
+  }
+  timer = window.setInterval(() => {
+    if (!document.hasFocus() || blackboard.value.matches(':hover')) {
+      return
     }
-  },
-  computed: {
-    cardsContainer() {
-      return this.$el.querySelector('.fresh-home-blackboard-cards')
-    },
-  },
-  async created() {
-    const blackboards = await getBlackboards()
-    this.blackboards = blackboards.filter(b => !b.isAd)
-  },
-  mounted() {
-    this.createTimer()
-    const cards = this.cardsContainer as HTMLElement
-    let lastWheelTime = 0
-    const handleWheel = (e: WheelEvent) => {
-      if (!e.deltaY || e.deltaX) {
-        return
-      }
-      e.preventDefault()
-      if (e.timeStamp - lastWheelTime >= wheelInterval) {
-        lastWheelTime = e.timeStamp
-        this.stepCard(e.deltaY > 0 ? 1 : -1)
-      }
-    }
-    addComponentListener(
-      'freshHome.horizontalWheelScroll',
-      (scroll: boolean) => {
-        if (scroll) {
-          cards.addEventListener('wheel', handleWheel, { passive: false })
-        } else {
-          cards.removeEventListener('wheel', handleWheel)
-        }
-      },
-      true,
-    )
-  },
-  beforeDestroy() {
-    this.destroyTimer()
-  },
-  methods: {
-    stepCard(offset: number) {
-      const count = this.blackboards.length
-      if (count === 0) {
-        return
-      }
-      const current = parseInt(dq(`${radioSelector}:checked`).getAttribute('data-index'))
-      const target = (current + offset + count) % count
-      ;(dq(`${radioSelector}[data-index='${target}']`) as HTMLInputElement).checked = true
-    },
-    createTimer() {
-      if (this.timer) {
-        return
-      }
-      this.timer = window.setInterval(() => {
-        if (!document.hasFocus() || this.$el.matches(':hover')) {
-          return
-        }
-        this.stepCard(1)
-      }, autoPlayInterval)
-    },
-    destroyTimer() {
-      if (!this.timer) {
-        return
-      }
-      window.clearInterval(this.timer)
-      this.timer = 0
-    },
-  },
+    stepCard(1)
+  }, autoPlayInterval)
+}
+
+const destroyTimer = () => {
+  window.clearInterval(timer)
+  timer = 0
+}
+
+const handleWheel = (e: WheelEvent) => {
+  if (!e.deltaY || e.deltaX) {
+    return
+  }
+  e.preventDefault()
+  if (e.timeStamp - lastWheelTime >= wheelInterval) {
+    lastWheelTime = e.timeStamp
+    stepCard(e.deltaY > 0 ? 1 : -1)
+  }
+}
+
+const syncWheelScroll = (scroll: boolean) => {
+  if (scroll) {
+    cardsContainer.value.addEventListener('wheel', handleWheel, { passive: false })
+  } else {
+    cardsContainer.value.removeEventListener('wheel', handleWheel)
+  }
+}
+
+onBeforeMount(async () => {
+  blackboards.value = (await getBlackboards()).filter(b => !b.isAd)
+})
+
+onMounted(() => {
+  createTimer()
+  addComponentListener('freshHome.horizontalWheelScroll', syncWheelScroll, true)
+})
+
+onBeforeUnmount(() => {
+  destroyTimer()
+  removeComponentListener('freshHome.horizontalWheelScroll', syncWheelScroll)
+  cardsContainer.value.removeEventListener('wheel', handleWheel)
 })
 </script>
 <style lang="scss">
@@ -156,7 +146,6 @@ $max-card-count: 16;
     &-cards {
       display: flex;
       --blackboard-width: 350px;
-      --blackboard-width-without-border: calc(var(--blackboard-width) - 2px);
       --blackboard-height: var(--home-content-height);
       --image-height: 197px;
       width: var(--blackboard-width);
@@ -214,10 +203,9 @@ $max-card-count: 16;
           width: 40px;
         }
         &:checked:nth-of-type(#{$i}) ~ .fresh-home-blackboard-cards .fresh-home-blackboard-card {
-          transform: translateX(calc(-1 * #{$i - 1} * var(--blackboard-width-without-border)))
-            scale(0.9);
+          transform: translateX(#{-100% * ($i - 1)}) scale(0.9);
           &:nth-of-type(#{$i}) {
-            transform: translateX(calc(-1 * #{$i - 1} * var(--blackboard-width-without-border)));
+            transform: translateX(#{-100% * ($i - 1)});
             img {
               border-radius: var(--home-card-radius) var(--home-card-radius) 0 0;
             }
