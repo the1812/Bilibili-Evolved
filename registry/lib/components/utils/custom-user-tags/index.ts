@@ -201,7 +201,7 @@ const unload = () => {
 }
 
 export const component = defineComponentMetadata({
-  name: componentName,
+  name: 'customUserTags',
   displayName: '自定义用户标签',
   author: {
     name: 'mjysci',
