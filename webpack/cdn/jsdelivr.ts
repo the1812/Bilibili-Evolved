@@ -22,8 +22,8 @@ export const jsDelivr: CdnConfig = {
       sha256: '462ef8041fc970e3615a20a9dd2b2e3047a073b2da729ef4f02b634bba8b7b83',
     },
     sortable: {
-      url: `https://${host}/npm/sortablejs@1.14.0/Sortable.min.js`,
-      sha256: '0ea5a6fbfbf5434b606878533cb7a66bcf700f0f08afe908335d0978fb63ad94',
+      url: `https://${host}/npm/sortablejs@1.15.7/Sortable.min.js`,
+      sha256: 'bf4241bc73fef7f11c59a283a69fe8051cdd31c6d8ff5a2b9ba219e7831fcf76',
     },
     streamsaver: {
       url: `https://${host}/npm/streamsaver@2.0.6/StreamSaver.js`,
