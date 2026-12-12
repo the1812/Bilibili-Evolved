@@ -1,6 +1,8 @@
 import { playerAgent } from '@/components/video/player-agent'
 import { formatDuration } from '@/core/utils/formatters'
 import { getFriendlyTitle } from '@/core/utils/title'
+import { screenshotFormats } from './options'
+import type { ScreenshotFormat } from './options'
 
 export const ScreenshotDisabledClass = 'screenshot-disable'
 
@@ -47,7 +49,7 @@ export class Screenshot {
     }
     const context = canvas.getContext('2d')
     if (context === null) {
-      logError('视频截图失败: canvas 未创建或创建失败.')
+      logError('截图失败: 无法获取 Canvas 2D 上下文.')
       return
     }
     const videoLeft = (canvas.width - this.video.videoWidth) / 2
@@ -64,23 +66,60 @@ export class Screenshot {
     try {
       canvas.toBlob(blob => {
         if (blob === null) {
-          logError('视频截图失败: 创建 blob 失败.')
+          logError('截图失败: 创建 Blob 失败.')
           return
         }
         this.blob = blob
         this.url = URL.createObjectURL(blob)
       }, this.mimeType)
     } catch (error) {
-      logError(
-        '视频截图失败: 操作被浏览器阻止. 这通常发生于电影的试看片段, 请在正片尝试使用截图功能.',
-      )
+      logError('截图失败: 操作被浏览器阻止. 这通常发生于电影的试看片段, 请在正片尝试使用截图功能.')
     }
   }
-  get filename() {
-    return `${getFriendlyTitle()} @${this.time.replace(/:/g, '-')} ${this.timeStamp.toString()}.png`
+  get baseFilename() {
+    return `${getFriendlyTitle()} @${this.time.replace(/:/g, '-')} ${this.timeStamp.toString()}`
   }
   get id() {
     return this.videoTime.toString() + this.timeStamp.toString()
+  }
+  async getFormattedFile(format: ScreenshotFormat, quality: number) {
+    const { mimeType, extension } = screenshotFormats[format]
+    const filename = `${this.baseFilename}${extension}`
+    let { blob } = this
+    if (!blob) {
+      throw new Error('截图失败: 截图尚未生成, 请稍后重试.')
+    }
+    if (mimeType !== this.mimeType) {
+      const outputCanvas = document.createElement('canvas')
+      const context = outputCanvas.getContext('2d')
+      if (!context) {
+        throw new Error('截图失败: 无法获取 Canvas 2D 上下文.')
+      }
+      const bitmap = await unsafeWindow.createImageBitmap(blob)
+      try {
+        outputCanvas.width = bitmap.width
+        outputCanvas.height = bitmap.height
+        context.drawImage(bitmap, 0, 0)
+      } finally {
+        bitmap.close()
+      }
+      blob = await new Promise<Blob>((resolve, reject) => {
+        outputCanvas.toBlob(
+          result => {
+            if (!result) {
+              reject(new Error('截图失败: 创建 Blob 失败.'))
+            } else if (result.type !== mimeType) {
+              reject(new Error('截图失败: 浏览器不支持所选图片格式.'))
+            } else {
+              resolve(result)
+            }
+          },
+          mimeType,
+          quality === -1 ? undefined : quality / 100,
+        )
+      })
+    }
+    return { filename, blob }
   }
   revoke() {
     URL.revokeObjectURL(this.url)
