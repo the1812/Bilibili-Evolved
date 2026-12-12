@@ -55,9 +55,9 @@ const saveAll = async () => {
   const pending = screenshots.value.slice()
   try {
     const pack = new DownloadPackage()
-    const { format } = getComponentSettings<ScreenshotOptions>(props.componentName).options
+    const { format, quality } = getComponentSettings<ScreenshotOptions>(props.componentName).options
     for (const screenshot of pending) {
-      const { filename, blob } = await screenshot.getFormattedFile(format)
+      const { filename, blob } = await screenshot.getFormattedFile(format, quality)
       pack.add(filename, blob, { mtime: new Date(screenshot.timeStamp) })
     }
     await pack.emit(`${getFriendlyTitle()}.zip`)

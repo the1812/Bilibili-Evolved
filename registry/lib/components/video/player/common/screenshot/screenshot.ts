@@ -82,7 +82,7 @@ export class Screenshot {
   get id() {
     return this.videoTime.toString() + this.timeStamp.toString()
   }
-  async getFormattedFile(format: ScreenshotFormat) {
+  async getFormattedFile(format: ScreenshotFormat, quality: number) {
     const { mimeType, extension } = screenshotFormats[format]
     const filename = `${this.baseFilename}${extension}`
     let { blob } = this
@@ -104,15 +104,19 @@ export class Screenshot {
         bitmap.close()
       }
       blob = await new Promise<Blob>((resolve, reject) => {
-        outputCanvas.toBlob(result => {
-          if (!result) {
-            reject(new Error('截图失败: 创建 Blob 失败.'))
-          } else if (result.type !== mimeType) {
-            reject(new Error('截图失败: 浏览器不支持所选图片格式.'))
-          } else {
-            resolve(result)
-          }
-        }, mimeType)
+        outputCanvas.toBlob(
+          result => {
+            if (!result) {
+              reject(new Error('截图失败: 创建 Blob 失败.'))
+            } else if (result.type !== mimeType) {
+              reject(new Error('截图失败: 浏览器不支持所选图片格式.'))
+            } else {
+              resolve(result)
+            }
+          },
+          mimeType,
+          quality === -1 ? undefined : quality / 100,
+        )
       })
     }
     return { filename, blob }

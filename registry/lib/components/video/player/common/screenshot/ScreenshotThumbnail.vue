@@ -53,8 +53,8 @@ const copy = async () => {
 const save = async () => {
   saving.value = true
   try {
-    const { format } = getComponentSettings<ScreenshotOptions>(props.componentName).options
-    const { filename, blob } = await props.screenshot.getFormattedFile(format)
+    const { format, quality } = getComponentSettings<ScreenshotOptions>(props.componentName).options
+    const { filename, blob } = await props.screenshot.getFormattedFile(format, quality)
     await DownloadPackage.single(filename, blob)
     discard()
   } catch (error) {
