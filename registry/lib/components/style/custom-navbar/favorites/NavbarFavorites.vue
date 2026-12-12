@@ -113,11 +113,12 @@ async function searchAllList() {
   }
   try {
     this.loading = true
+    const keywordQuery = new URLSearchParams({ keyword: this.search })
     const jsonCurrent = await getJsonWithCredentials(
-      `https://api.bilibili.com/x/v3/fav/resource/list?media_id=${this.folder.id}&pn=${this.searchPage}&ps=${MaxPageSize}&keyword=${this.search}&order=mtime&type=0&tid=0&platform=web`,
+      `https://api.bilibili.com/x/v3/fav/resource/list?media_id=${this.folder.id}&pn=${this.searchPage}&ps=${MaxPageSize}&${keywordQuery}&order=mtime&type=0&tid=0&platform=web`,
     )
     const jsonAll = await getJsonWithCredentials(
-      `https://api.bilibili.com/x/v3/fav/resource/list?media_id=${this.folder.id}&pn=${this.searchPage}&ps=${MaxPageSize}&keyword=${this.search}&order=mtime&type=1&tid=0&platform=web`,
+      `https://api.bilibili.com/x/v3/fav/resource/list?media_id=${this.folder.id}&pn=${this.searchPage}&ps=${MaxPageSize}&${keywordQuery}&order=mtime&type=1&tid=0&platform=web`,
     )
     if (jsonCurrent.code !== 0 && jsonAll.code !== 0) {
       return

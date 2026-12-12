@@ -18,7 +18,9 @@
         <div class="dm-result-title" :title="plainTitle">{{ plainTitle }}</div>
         <div class="dm-result-meta">
           UP: {{ video.author }}
-          <span v-if="video.play != null"> · {{ video.play }}播放</span>
+          <span v-if="video.play !== undefined && video.play !== null">
+            · {{ video.play }}播放
+          </span>
           <span v-if="merged" class="dm-result-merged-text">
             · 已合并{{ mergedCount > 0 ? ` ${mergedCount} 源` : '' }}
           </span>

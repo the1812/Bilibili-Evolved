@@ -15,8 +15,8 @@ export const presetBase: Record<string, string> = {
   playerMenu: '`',
   longJumpForward: 'j',
   longJumpBackward: 'shift j',
-  jumpBackward: 'arrowLeft',
-  jumpForward: 'arrowRight',
+  jumpBackward: '',
+  jumpForward: '',
   previousPart: '[',
   nextPart: ']',
   focusDanmakuInput: 'enter',
@@ -25,6 +25,7 @@ export const presetBase: Record<string, string> = {
   // 1-9 跳转到对应百分比
   ...lodash.fromPairs(lodash.range(1, 10).map(i => [`seekProgress${i}0`, `digit${i}`])),
   sendComment: 'ctrl enter',
+  showLaunchBar: '/',
 }
 export const builtInPresets: Record<string, Record<string, string>> = {
   Default: {},
@@ -33,8 +34,6 @@ export const builtInPresets: Record<string, Record<string, string>> = {
     like: 'q',
     coin: 'w',
     favorite: 'e',
-    jumpBackward: 'arrowLeft',
-    jumpForward: 'arrowRight',
     previousPart: '[',
     nextPart: ']',
     focusDanmakuInput: 'enter',

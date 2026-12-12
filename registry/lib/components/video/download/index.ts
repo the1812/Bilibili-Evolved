@@ -24,10 +24,22 @@ const options = defineOptionsMetadata({
     defaultValue: DefaultDashExtensions.flacAudio,
     displayName: 'DASH FLAC 音频扩展名',
   },
+  dashDolbyAudioExtension: {
+    defaultValue: DefaultDashExtensions.dolbyAudio,
+    displayName: 'DASH 杜比音频扩展名',
+  },
   dashCodecFallback: {
     defaultValue: DashCodec.Avc,
     dropdownEnum: DashCodec,
     displayName: 'DASH 回退编码',
+  },
+  classifyAkamaizedCdn: {
+    defaultValue: false,
+    displayName: '区分 Akamaized 源',
+  },
+  warnIfNotPreferred: {
+    defaultValue: true,
+    displayName: '没有偏好源时警告',
   },
 })
 export type Options = OptionsOfMetadata<typeof options>

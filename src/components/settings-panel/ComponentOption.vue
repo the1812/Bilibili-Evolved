@@ -19,7 +19,11 @@
       :placeholder="text"
       @change="valueChange($event)"
     ></TextArea>
-    <SwitchBox v-if="type === 'boolean'" :checked="value" @change="valueChange($event)"></SwitchBox>
+    <SwitchBox
+      v-if="type === 'boolean'"
+      :checked="booleanValue"
+      @change="valueChange($event)"
+    ></SwitchBox>
     <ColorPicker
       v-if="type === 'color'"
       :compact="true"
@@ -94,6 +98,7 @@ const props = withDefaults(
 const settings = getComponentSettings(props.component)
 const value = ref(settings.options[props.name])
 const text = computed(() => String(value.value))
+const booleanValue = computed(() => value.value as boolean)
 const type = computed(() => {
   const { defaultValue, slider, color, dropdownEnum, multiline } = props.option
   switch (typeof defaultValue) {

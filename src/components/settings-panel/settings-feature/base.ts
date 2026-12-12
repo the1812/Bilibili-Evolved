@@ -1,4 +1,5 @@
 import { getHook } from '@/plugins/hook'
+import { getFeatureAuthors } from '../../author'
 import type {
   NamedFeature,
   RelatedSettingsFeatures,
@@ -29,7 +30,8 @@ export abstract class SettingsFeature<Metadata extends NamedFeature = NamedFeatu
   }
 
   searchText(): string | Promise<string> {
-    return `${this.name}\n${this.displayName}`
+    const authors = getFeatureAuthors(this.metadata.author).map(author => `@${author.name}`)
+    return [this.name, this.displayName, ...authors].join('\n')
   }
 
   openDetail(select: () => void) {

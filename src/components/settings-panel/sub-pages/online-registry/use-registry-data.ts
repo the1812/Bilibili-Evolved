@@ -55,7 +55,7 @@ export const useRegistryData = () => {
       const entries = await loadRegistryEntries(branch, cdn)
       list.value = await Promise.all(
         entries.map(async item => {
-          const descriptionText = await getDescriptionText({ description: item.description })
+          const descriptionText = await getDescriptionText(item)
           const authors = getFeatureAuthors(item.author).map(author => `@${author.name}`)
           return {
             ...item,
