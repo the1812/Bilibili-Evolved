@@ -51,6 +51,17 @@
 
 替换动态的 `正在直播` 面板, 能够显示超过 10 个的直播间.
 
+### [up切换栏搜索框](../../registry/dist/components/feeds/feeds-up-search-up-dynamic.js)
+`feedsUpSearchUpDynamic`
+
+**jsDelivr:** [`Stable`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@master/registry/dist/components/feeds/feeds-up-search-up-dynamic.js) / [`Preview`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@preview/registry/dist/components/feeds/feeds-up-search-up-dynamic.js)
+
+**GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/feeds/feeds-up-search-up-dynamic.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/feeds/feeds-up-search-up-dynamic.js)
+
+作者: [@QiuLiang-99 (with DeepSeek Harness)](https://github.com/QiuLiang-99)
+
+在动态首页的UP选择栏顶部加入一个搜索框。输入关键词即可按名称搜索全部已关注 UP（不受B站列表50个限制），点击搜索结果即可切换到该UP的动态。
+
 ### [动态过滤器](../../registry/dist/components/feeds/filter.js)
 `feedsFilter`
 
@@ -58,7 +69,7 @@
 
 **GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/feeds/filter.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/feeds/filter.js)
 
-按照类型或者关键词过滤动态首页的内容, 也可以移除动态页的一些侧边卡片. 详细设置请前往[动态首页](https://t.bilibili.com/)查看.
+按照类型或者关键词过滤动态首页和个人空间动态页的内容, 也可以移除动态首页的一些侧边卡片. 两处共用过滤规则, 详细设置请前往[动态首页](https://t.bilibili.com/)或组件设置查看.
 
 > 侧边卡片的 `正在直播` 指原版的板块, 如果你使用了 `直播信息扩充`, 则需要关闭该功能才能生效.
 
@@ -351,6 +362,19 @@
 
 推荐搭配 返回原版直播间 使用，以免在活动房间内失效
 
+### [直播重复弹幕合并膨胀](../../registry/dist/components/live/live-danmaku-merge.js)
+`liveDanmakuMerge`
+
+**jsDelivr:** [`Stable`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@master/registry/dist/components/live/live-danmaku-merge.js) / [`Preview`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@preview/registry/dist/components/live/live-danmaku-merge.js)
+
+**GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/live/live-danmaku-merge.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/live/live-danmaku-merge.js)
+
+作者: [@ysl](https://github.com/ysl-ovo)
+
+合并直播间中内容相同的滚动弹幕，在弹幕右侧显示数量角标，并随合并次数平滑放大文字与表情。
+
+仅忽略空格差异，支持文字与表情弹幕，合并自己发送的弹幕时会保留边框提示；数量角标不会混入弹幕文本中。超过设定的路程比例后，后续相同弹幕会独立发出，仅在 HTML/DOM 弹幕渲染模式下生效。
+
 ### [添加直播间用户超链接](../../registry/dist/components/live/liveroom-username-link.js)
 `liveroomUsernameLink`
 
@@ -401,6 +425,8 @@
 作者: [@WhiteTeal55](https://github.com/WhiteTeal55)
 
 启用直播快速截图, 将在播放器的音量按钮右边增加一个截图按钮. 装有 `快捷键扩展` 时支持键盘快捷键<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>.
+
+图片质量仅对 JPG / WebP 格式生效. 质量为 0-100, 越高画质通常越好、文件越大; -1 使用浏览器默认质量. 复制截图时始终使用 PNG.
 
 ### [直播显示分区信息](../../registry/dist/components/live/show-area.js)
 `showArea`
@@ -527,7 +553,17 @@
 
 **GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/style/dark-mode/integrated.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/style/dark-mode/integrated.js)
 
-简化版的夜间模式，可以跟随 b 站官方的深色/浅色主题。请注意这个组件仅用于将脚本的界面主题和 b 站官方主题同步，如需在自定义顶栏中切换 b 站官方主题，可以安装 `自定义顶栏 - 深色模式开关` 插件。
+简化版的夜间模式。
+
+`模式` 可选 `跟随 B 站` / `跟随系统` / `计划时段`，计划时段的结束时间小于起始时间时视为次日，如 `18:00` 至 `6:00` 表示晚上 18:00 到次日 6:00。
+
+`跟随 B 站` 模式仅将脚本的界面主题和 B 站官方主题同步，不会主动切换 B 站主题。如需在自定义顶栏中切换 B 站官方主题，可以安装 `自定义顶栏 - 深色模式开关` 插件。
+
+### 已知限制
+
+- 直播页的脚本样式始终跟随 B 站，「跟随系统」和「计划时段」不生效。
+
+> 注：在某些浏览器 (如 `Microsoft Edge`) 中，跟随系统仅会同步浏览器的亮 / 暗主题。
 
 ### [Hi-Res 音质按钮布局调整](../../registry/dist/components/style/hi-res-button-styles.js)
 `hiResButtonStyles`
@@ -688,6 +724,54 @@
 **GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/style/hide/video/top-mask.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/style/hide/video/top-mask.js)
 
 隐藏视频里鼠标经过时出现在右上角的覆盖层.
+
+### [仪表盘首页](../../registry/dist/components/style/home-redesign/dashboard.js)
+`dashboardHome`
+
+**jsDelivr:** [`Stable`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@master/registry/dist/components/style/home-redesign/dashboard.js) / [`Preview`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@preview/registry/dist/components/style/home-redesign/dashboard.js)
+
+**GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/style/home-redesign/dashboard.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/style/home-redesign/dashboard.js)
+
+作者: [@ajtn123](https://github.com/ajtn123), [@Codex](https://openai.com/codex/)
+
+用支持自定义标签页和卡片布局的仪表盘替换 B 站首页。
+
+## 使用限制
+
+与「极简首页」「清爽首页」「仅搜索首页」互斥，不可同时启用。
+
+## 选项
+
+- 在首页的「[设置](https://www.bilibili.com/?dashboardTab=settings)」标签页中，可拖动表格中的手柄调整标签页顺序，并设置各页的显示、布局、行列数和日期分组。
+- **显示「稍后再看」**同时控制标签页和视频封面上的「稍后再看」按钮。
+- 「卡片布局」控制横向、紧凑或纵向的卡片布局。
+- 「卡片行列数」控制横向和紧凑布局中的列数，纵向布局中的行数。`0` 为自动，上限为 `8`。
+- 支持日期分组的标签页可以单独开启或关闭分组。
+- 开启「在网址中记住当前标签页」后，刷新页面时会恢复网址中记录的标签页。
+- 可为不同种类的链接分别开启首页内预览。
+
+## 插件扩展
+
+插件可以在 `setup` 中向 `dashboardHome.tabs` 注入标签页。新增标签页默认按注册顺序追加，可在「设置」中显示、隐藏或排序。
+
+```ts
+addData('dashboardHome.tabs', tabs => {
+  tabs.push({
+    id: 'my-plugin-tab',
+    name: '我的插件',
+    component: () => import('./PluginTab.vue').then(module => module.default),
+  })
+})
+```
+
+`id` 用于识别标签页和恢复网址中的选中状态，请使用不含空白、稳定且唯一的 ID。标签页还可提供 `propsData`、`activeLink`（再次点击当前标签页时打开的链接）和 `fixedLayout`（`horizontal`、`compact` 或 `vertical`）。
+
+## 致谢
+
+本组件基于 `极简首页` 开发。
+
+- [the1812](https://github.com/the1812) 创建并维护了极简首页。
+- [Tinhone](https://github.com/Tinhone) 修复了极简首页在高分屏和低缩放比例下无法触底加载的问题。
 
 ### [清爽首页](../../registry/dist/components/style/home-redesign/fresh.js)
 `freshHome`
@@ -1001,6 +1085,15 @@
 
 将合集的跳转链接正确转换为对应的合集页链接
 
+### [专栏漫画模式](../../registry/dist/components/utils/column-gallery-view.js)
+`columnGalleryView`
+
+**jsDelivr:** [`Stable`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@master/registry/dist/components/utils/column-gallery-view.js) / [`Preview`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@preview/registry/dist/components/utils/column-gallery-view.js)
+
+**GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/utils/column-gallery-view.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/utils/column-gallery-view.js)
+
+在专栏右侧工具栏打开漫画阅读器，以单页或双页浏览正文图片。
+
 ### [专栏复制优化](../../registry/dist/components/utils/column-unlock.js)
 `columnUnlock`
 
@@ -1094,6 +1187,17 @@
 
 为评论提供翻译功能，支持菜单或者常驻按钮形式。
 
+### [评论区 UID 显示](../../registry/dist/components/utils/comments/uid-show.js)
+`commentUidShow`
+
+**jsDelivr:** [`Stable`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@master/registry/dist/components/utils/comments/uid-show.js) / [`Preview`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@preview/registry/dist/components/utils/comments/uid-show.js)
+
+**GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/utils/comments/uid-show.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/utils/comments/uid-show.js)
+
+作者: [@WhiteTeal55](https://github.com/WhiteTeal55)
+
+在评论区显示用户的 UID
+
 ### [自定义首页换一换数量](../../registry/dist/components/utils/custom-home-refresh-count.js)
 `customHomeRefreshCount`
 
@@ -1107,6 +1211,19 @@
 
 - **每批推荐条目数量**：输入正整数，修改后从下一次点击「换一换」开始生效。广告等推荐条目也计入数量，不等于普通视频数；轮播和独立楼层卡片不计入。
 - 请求参数在 B 站原生 WBI 签名前调整，同时解除顶部推荐卡片的响应式隐藏限制。不会补发请求凑数，实际返回数量以接口为准。
+
+### [自定义用户标签](../../registry/dist/components/utils/custom-user-tags.js)
+`customUserTags`
+
+**jsDelivr:** [`Stable`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@master/registry/dist/components/utils/custom-user-tags.js) / [`Preview`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@preview/registry/dist/components/utils/custom-user-tags.js)
+
+**GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/utils/custom-user-tags.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/utils/custom-user-tags.js)
+
+作者: [@mjysci](https://github.com/mjysci)
+
+在用户名右侧显示一个 🏷 图标和该用户的所有自定义标签, 点击图标或标签即可弹出编辑窗口, 可添加标签并单独设置每个标签的背景与文字颜色.
+
+适用于个人空间页和黑名单管理页.
 
 ### [DevClient](../../registry/dist/components/utils/dev-client.js)
 `devClient`
@@ -1285,6 +1402,17 @@
   - `自定义`
     - `占位文本`: 屏蔽首页推广模块的广告后显示"🚫已屏蔽广告"来替代空白区域.
   - `调试模式`: 用于查看是否正确屏蔽广告，启用时将边框高亮广告卡片，同时其他屏蔽选项会失效
+
+### [搜索关注 UP 主高亮](../../registry/dist/components/utils/search-followed-highlight.js)
+`searchFollowedHighlight`
+
+**jsDelivr:** [`Stable`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@master/registry/dist/components/utils/search-followed-highlight.js) / [`Preview`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@preview/registry/dist/components/utils/search-followed-highlight.js)
+
+**GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/utils/search-followed-highlight.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/utils/search-followed-highlight.js)
+
+作者: [@WhiteTeal55](https://github.com/WhiteTeal55)
+
+高亮搜索结果中已关注 UP 主的视频和专栏，仅在获取到完整关注列表时才生效。
 
 ### [搜索结果过滤](../../registry/dist/components/utils/search-result-filter.js)
 `searchResultFilter`
@@ -1993,6 +2121,17 @@ RBVP 通过命名空间机制与兼容组件联动，首批支持「记忆倍速
 
 删除视频播放器中出现的各种弹窗, 类别可在选项中分别选择. 如果之前点了收起弹窗, 则收起后的小弹窗则会直接删除. (不受类别选择影响)
 
+### [视频旋转](../../registry/dist/components/video/player/rotate.js)
+`videoRotate`
+
+**jsDelivr:** [`Stable`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@master/registry/dist/components/video/player/rotate.js) / [`Preview`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@preview/registry/dist/components/video/player/rotate.js)
+
+**GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/video/player/rotate.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/video/player/rotate.js)
+
+作者: [@WhiteTeal55](https://github.com/WhiteTeal55)
+
+在播放器控制栏添加一个旋转按钮，每次点击逆时针旋转 90°。可在 `快捷键扩展` 中绑定 `旋转视频` 快捷键（默认为无绑定）。
+
 ### [启用视频截图](../../registry/dist/components/video/player/screenshot.js)
 `videoScreenshot`
 
@@ -2001,6 +2140,8 @@ RBVP 通过命名空间机制与兼容组件联动，首批支持「记忆倍速
 **GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/video/player/screenshot.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/video/player/screenshot.js)
 
 启用视频快速截图, 将在播放器的时间右边增加一个截图按钮. 装有 `快捷键扩展` 时支持键盘快捷键<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd>.
+
+图片质量仅对 JPG / WebP 格式生效. 质量为 0-100, 越高画质通常越好、文件越大; -1 使用浏览器默认质量. 复制截图时始终使用 PNG.
 
 ### [滚轮调节音量](../../registry/dist/components/video/player/scroll-volume.js)
 `scrollVolume`
@@ -2375,6 +2516,22 @@ RBVP 通过命名空间机制与兼容组件联动，首批支持「记忆倍速
 **GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/plugins/video/download/aria2-output.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/plugins/video/download/aria2-output.js)
 
 为下载视频增加 aria2 文件导出和 RPC 输出支持.
+
+### RPC 预设路径说明
+
+自定义 RPC 预设的路径, 使用 aria2 RPC 功能下载文件时, 会根据这个路径来保存. 留空时使用 aria2 默认下载目录, 相对路径则会拼接到默认目录.
+
+变量格式同通用设置的 `文件命名格式`, 选择的输入方式未提供的变量会被忽略.
+
+合集输入源还提供 `collection` (合集名) 和 `section` (子合集名) 两个变量.
+
+#### 常用路径示例:
+
+单个(多 P)视频: `[user]/[title]/[n - ][ep]`
+
+合集: `[collection]/[section]/[n - ][ep]`
+
+番剧: `[title]/[n - ][ep]`
 
 ### [下载视频 - 空输出](../../registry/dist/plugins/video/download/empty-output.js)
 `downloadVideo.outputs.empty`
