@@ -47,17 +47,12 @@ export const showTip = showPlayerTip
 export const builtInActions: Record<string, KeyBindingAction> = {
   fullscreen: {
     displayName: '全屏',
-    run: ({ event }) =>
-      matchCurrentPage(liveUrls)
-        ? livePlayer.fullscreen(2, event.repeat)
-        : playerAgent.fullscreen(),
+    run: () => (matchCurrentPage(liveUrls) ? livePlayer.fullscreen(2) : playerAgent.fullscreen()),
   },
   webFullscreen: {
     displayName: '网页全屏',
-    run: ({ event }) =>
-      matchCurrentPage(liveUrls)
-        ? livePlayer.fullscreen(1, event.repeat)
-        : playerAgent.webFullscreen(),
+    run: () =>
+      matchCurrentPage(liveUrls) ? livePlayer.fullscreen(1) : playerAgent.webFullscreen(),
   },
   wideScreen: {
     displayName: '宽屏',
@@ -133,18 +128,16 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   },
   mute: {
     displayName: '静音',
-    run: ({ event }) => {
+    run: () => {
       if (matchCurrentPage(liveUrls)) {
-        const liveResult = livePlayer.toggleMute(event.repeat)
+        const liveResult = livePlayer.toggleMute()
         if (lodash.isNil(liveResult)) {
           return liveResult
         }
-        if (!event.repeat) {
-          if (liveResult) {
-            showTip('已静音', 'mdi-volume-off')
-          } else {
-            showTip('已取消静音', 'mdi-volume-high')
-          }
+        if (liveResult) {
+          showTip('已静音', 'mdi-volume-off')
+        } else {
+          showTip('已取消静音', 'mdi-volume-high')
         }
         return true
       }
@@ -162,8 +155,7 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   },
   pictureInPicture: {
     displayName: '画中画',
-    run: ({ event }) =>
-      matchCurrentPage(liveUrls) ? livePlayer.togglePip(event.repeat) : playerAgent.togglePip(),
+    run: () => (matchCurrentPage(liveUrls) ? livePlayer.togglePip() : playerAgent.togglePip()),
   },
   coin: {
     displayName: '投币',
@@ -179,8 +171,7 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   },
   pause: {
     displayName: '暂停/播放',
-    run: ({ event }) =>
-      matchCurrentPage(liveUrls) ? livePlayer.togglePlay(event.repeat) : playerAgent.togglePlay(),
+    run: () => (matchCurrentPage(liveUrls) ? livePlayer.togglePlay() : playerAgent.togglePlay()),
   },
   like: {
     displayName: '点赞',
@@ -217,15 +208,13 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   },
   danmaku: {
     displayName: '弹幕开关',
-    run: ({ event }) => {
+    run: () => {
       if (matchCurrentPage(liveUrls)) {
-        const liveState = livePlayer.toggleDanmaku(event.repeat)
+        const liveState = livePlayer.toggleDanmaku()
         if (lodash.isNil(liveState)) {
           return liveState
         }
-        if (!event.repeat) {
-          showDanmakuStateTip(liveState ? 'on' : 'off')
-        }
+        showDanmakuStateTip(liveState ? 'on' : 'off')
         return true
       }
       const state = playerAgent.toggleDanmaku()
@@ -326,9 +315,9 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   },
   playerMenu: {
     displayName: '播放器菜单',
-    run: ({ event }) => {
+    run: () => {
       if (matchCurrentPage(liveUrls)) {
-        return livePlayer.openMenu(event.repeat)
+        return livePlayer.openMenu()
       }
       // menu size: 386.6 x 311 (2020-03-29)
       // menu size: 176.65 x 194 (2020-06-09)
@@ -413,7 +402,7 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   ),
   refreshLive: {
     displayName: '刷新直播',
-    run: ({ event }) => (matchCurrentPage(liveUrls) ? livePlayer.refresh(event.repeat) : null),
+    run: () => (matchCurrentPage(liveUrls) ? livePlayer.refresh() : null),
   },
 }
 export const [actions] = registerAndGetData('keymap.actions', builtInActions)

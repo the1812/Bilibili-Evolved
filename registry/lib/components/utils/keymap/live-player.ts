@@ -35,55 +35,51 @@ const getPlayer = () => {
 }
 
 export const livePlayer = {
-  refresh: (repeat: boolean) => {
+  refresh: () => {
     const current = getPlayer()
     if (!current?.player.refresh) {
       return null
     }
-    if (!repeat) {
-      const {
-        player,
-        info: { playerStatus },
-      } = current
-      if (playerStatus === 1) {
-        // 避免重复进入网页全屏导致活动页播放器隐藏
-        player.setFullscreenStatus(0)
-        player.once('webPlayerCreated', () => {
-          setTimeout(() => player.setFullscreenStatus(1), 0)
-        })
-      } else if (playerStatus === 2) {
-        player.once('webPlayerCreated', () => {
-          setTimeout(() => {
-            if (
-              !document.fullscreenElement &&
-              !player.getOperableElements().mainElement.ownerDocument.fullscreenElement
-            ) {
-              return
-            }
-            player.setFullscreenStatus(2)
-          }, 0)
-        })
-      }
-      player.refresh()
+    const {
+      player,
+      info: { playerStatus },
+    } = current
+    if (playerStatus === 1) {
+      // 避免重复进入网页全屏导致活动页播放器隐藏
+      player.setFullscreenStatus(0)
+      player.once('webPlayerCreated', () => {
+        setTimeout(() => player.setFullscreenStatus(1), 0)
+      })
+    } else if (playerStatus === 2) {
+      player.once('webPlayerCreated', () => {
+        setTimeout(() => {
+          if (
+            !document.fullscreenElement &&
+            !player.getOperableElements().mainElement.ownerDocument.fullscreenElement
+          ) {
+            return
+          }
+          player.setFullscreenStatus(2)
+        }, 0)
+      })
     }
+    player.refresh()
     return true
   },
-  fullscreen: (mode: 1 | 2, repeat: boolean) => {
+  fullscreen: (mode: 1 | 2) => {
     const current = getPlayer()
     if (!current || !current.player.setFullscreenStatus) {
       return null
     }
-    if (!repeat) {
-      const { player, info } = current
-      if (mode === 1 && info.playerStatus !== mode) {
-        const playerArea = dq('.live-player-bg .player') ?? dq('.player-ctnr .player-section')
-        playerArea?.scrollIntoView({ block: 'center', behavior: 'instant' })
-      }
-      player.setFullscreenStatus(info.playerStatus === mode ? 0 : mode)
+    const { player, info } = current
+    if (mode === 1 && info.playerStatus !== mode) {
+      const playerArea = dq('.live-player-bg .player') ?? dq('.player-ctnr .player-section')
+      playerArea?.scrollIntoView({ block: 'center', behavior: 'instant' })
     }
+    player.setFullscreenStatus(info.playerStatus === mode ? 0 : mode)
     return true
   },
-  togglePlay: (repeat: boolean) => {
+  togglePlay: () => {
     const current = getPlayer()
     if (!current?.player.getVideoEl?.()) {
       return null
@@ -93,9 +89,7 @@ export const livePlayer = {
     if (!action) {
       return null
     }
-    if (!repeat) {
-      action.call(player)
-    }
+    action.call(player)
     return true
   },
   changeVolume: (change: number) => {
@@ -108,26 +102,22 @@ export const livePlayer = {
     player.volume(volume)
     return volume
   },
-  toggleMute: (repeat: boolean) => {
+  toggleMute: () => {
     const current = getPlayer()
     if (!current?.info.volume || !current.player.mute) {
       return null
     }
-    const muted = repeat ? current.info.volume.disabled : !current.info.volume.disabled
-    if (!repeat) {
-      current.player.mute(muted)
-    }
+    const muted = !current.info.volume.disabled
+    current.player.mute(muted)
     return muted
   },
-  toggleDanmaku: (repeat: boolean) => {
+  toggleDanmaku: () => {
     const current = getPlayer()
     if (!current?.info.danmaku || !current.player.updateDMSetting) {
       return null
     }
-    const display = repeat ? current.info.danmaku.display : !current.info.danmaku.display
-    if (!repeat) {
-      current.player.updateDMSetting({ display })
-    }
+    const display = !current.info.danmaku.display
+    current.player.updateDMSetting({ display })
     return display
   },
   focusDanmakuInput: () => {
@@ -158,7 +148,7 @@ export const livePlayer = {
     }
     return null
   },
-  togglePip: (repeat: boolean) => {
+  togglePip: () => {
     const current = getPlayer()
     const video = current?.player.getVideoEl?.()
     if (!video || !current.player.changeUIStatus) {
@@ -174,12 +164,10 @@ export const livePlayer = {
     ) {
       return null
     }
-    if (!repeat) {
-      current.player.changeUIStatus({ pipStatus: !isCurrentVideo })
-    }
+    current.player.changeUIStatus({ pipStatus: !isCurrentVideo })
     return true
   },
-  openMenu: (repeat: boolean) => {
+  openMenu: () => {
     const player = getPlayer()?.player.getOperableElements?.().mainElement
     if (!player) {
       return null
@@ -188,18 +176,16 @@ export const livePlayer = {
     if (!rect.width || !rect.height) {
       return null
     }
-    if (!repeat) {
-      player.dispatchEvent(
-        new MouseEvent('contextmenu', {
-          bubbles: true,
-          cancelable: true,
-          view: unsafeWindow,
-          button: 2,
-          clientX: rect.left + rect.width / 2,
-          clientY: rect.top + rect.height / 2,
-        }),
-      )
-    }
+    player.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        view: unsafeWindow,
+        button: 2,
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.top + rect.height / 2,
+      }),
+    )
     return true
   },
 }
