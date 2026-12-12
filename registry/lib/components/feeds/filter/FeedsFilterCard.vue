@@ -82,12 +82,11 @@ import {
   FeedsCardType,
   feedsCardTypes,
   forEachFeedsCard,
-  RepostFeedsCard,
 } from '@/components/feeds/api'
 import { selectLazy } from '@/core/spin-query'
 import { attributes, attributesSubtree } from '@/core/observer'
 import { VIcon, TextBox, VButton } from '@/ui'
-import { BlockableCard, hasBlockedPattern } from './pattern'
+import { hasBlockedCardPatterns } from './pattern'
 import { useFeedsFilterState } from './state'
 
 const FilterTypeSwitch = defineAsyncComponent(() => import('./FilterTypeSwitch.vue'))
@@ -116,29 +115,12 @@ const displayedPatterns = computed(() => [...patterns.value].reverse())
 const collapse = ref(!contentsOnly)
 const patternsCollapsed = ref(true)
 
-const updateCard = async (card: Readonly<FeedsCard>) => {
-  const blockableCard: BlockableCard = {
-    text: card.text,
-    username: card.username,
-  }
-  if (card.type === feedsCardTypes.repost) {
-    blockableCard.text += `\n${(card as RepostFeedsCard).repostText}`
-  }
-  const block = validPatterns.value.some(pattern =>
-    hasBlockedPattern(pattern.pattern, blockableCard),
-  )
-  if (block) {
-    card.element.classList.add('pattern-block')
-  } else {
-    card.element.classList.remove('pattern-block')
-  }
+const updateCard = (card: Readonly<FeedsCard>) => {
+  card.element.classList.toggle('pattern-block', hasBlockedCardPatterns(card, validPatterns.value))
 }
 
 const updateCards = () => {
-  if (cardsManager.value === null) {
-    return
-  }
-  cardsManager.value.cards.forEach(card => updateCard(card))
+  cardsManager.value?.cards.forEach(updateCard)
 }
 
 const addNewPattern = async (pattern: string) => {
@@ -158,8 +140,6 @@ watch(blockSideCards, () => {
 })
 
 onMounted(async () => {
-  updateBlockSide()
-  document.body.classList.add('enable-feeds-filter')
   const specialTypes = {
     'self-repost': {
       id: -1,
@@ -171,12 +151,13 @@ onMounted(async () => {
     .filter(([, type]) => type.id <= 2048 && type.id !== 0)
     .map(([name, type]) => [name, lodash.clone(type)])
 
+  if (location.hostname === 'space.bilibili.com') {
+    return
+  }
+  updateBlockSide()
+  document.body.classList.add('enable-feeds-filter')
   const tabBar = await selectLazy('.feed-card .tab-bar, .bili-dyn-list-tabs__list')
-  cardsManager.value = await forEachFeedsCard({
-    added: card => {
-      updateCard(card)
-    },
-  })
+  cardsManager.value = await forEachFeedsCard({ added: updateCard })
   if (!cardsManager.value) {
     return
   }
@@ -277,6 +258,7 @@ body.disable-feeds-filter-card {
   }
 
   &.contents-only {
+    display: flex;
     overflow: visible;
     > * {
       padding-left: 0;

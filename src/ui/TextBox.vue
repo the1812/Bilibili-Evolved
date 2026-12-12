@@ -31,6 +31,7 @@ export default Vue.extend({
 </script>
 
 <style lang="scss" scoped>
+@import './common';
 .be-textbox {
   position: relative;
   flex: 1 1 32px;
@@ -55,7 +56,7 @@ export default Vue.extend({
     color: black;
     width: 0;
     font-size: inherit;
-    body.dark & {
+    @include dark {
       color: var(--be-color-text-content, #eee);
     }
     &:disabled {

@@ -52,6 +52,8 @@ export interface OptionMetadata<V = unknown> {
   defaultValue: V
   /** 显示名称 */
   displayName?: string
+  /** 显示在选项下方的简短说明，支持行内 Markdown */
+  description?: string
   /** 如果希望这个选项显示为一个下拉框, 可以用相应的 `enum` 提供下拉框的选值, 或者也可以传入 `string[]` */
   dropdownEnum?: unknown
   /** 是否不显示在设置面板中(不自动生成选项UI) */

@@ -1,5 +1,5 @@
 import { videoChange } from '@/core/observer'
-import { matchUrlPattern } from '@/core/utils'
+import { matchUrlPattern, mountVueComponent } from '@/core/utils'
 import { playerUrls } from '@/core/utils/urls'
 
 export interface VideoControlBarItem {
@@ -11,13 +11,13 @@ export interface VideoControlBarItem {
 }
 const controlBarClass = '.be-video-control-bar-extend'
 type ControlBarComponent = { items: VideoControlBarItem[] }
-let controlBarInstance: Promise<unknown> | null = null
+let controlBarInstance: Promise<ControlBarComponent | null> | null = null
 
 const initControlBar = lodash.once(() => {
   if (!playerUrls.some(url => matchUrlPattern(url))) {
-    return Promise.resolve<unknown>(null)
+    return Promise.resolve(null)
   }
-  return new Promise<unknown>(resolve => {
+  return new Promise<ControlBarComponent>(resolve => {
     videoChange(async () => {
       const { playerAgent } = await import('@/components/video/player-agent')
       const time = await playerAgent.query.control.buttons.time()
@@ -25,7 +25,7 @@ const initControlBar = lodash.once(() => {
       if (time === null || time.parentElement?.querySelector(controlBarClass) !== null) {
         return
       }
-      const instance = new VideoControlBar().$mount()
+      const instance = mountVueComponent<ControlBarComponent>(VideoControlBar)
       time.insertAdjacentElement('afterend', instance.$el)
       resolve(instance)
     })
@@ -36,7 +36,7 @@ export const addControlBarButton = async (button: VideoControlBarItem) => {
   if (!controlBarInstance) {
     controlBarInstance = initControlBar()
   }
-  const created = (await controlBarInstance) as ControlBarComponent
+  const created = await controlBarInstance
   if (!created || created.items.some(item => item.name === button.name)) {
     return
   }
@@ -47,7 +47,7 @@ export const removeControlBarButton = async (name: string) => {
   if (!controlBarInstance) {
     return
   }
-  const created = (await controlBarInstance) as ControlBarComponent
+  const created = await controlBarInstance
   if (!created) {
     return
   }

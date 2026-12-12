@@ -1,5 +1,5 @@
 @import 'common';
-@mixin markdown {
+@mixin markdown($link-color: var(--theme-color)) {
   line-height: normal;
   > * {
     font-size: inherit;
@@ -68,7 +68,7 @@
     padding: 0 4px;
     margin: 1px 2px;
     line-height: 1.1;
-    body.dark & {
+    @include dark {
       border-color: #666;
     }
   }
@@ -82,9 +82,11 @@
     box-sizing: border-box;
     position: relative;
     // @include text-color();
-    body.dark & * {
-      // 需要覆盖夜间模式
-      color: inherit !important;
+    @include dark {
+      & * {
+        // 需要覆盖夜间模式
+        color: inherit !important;
+      }
     }
     &::before {
       content: '';
@@ -101,7 +103,7 @@
   a,
   a:focus-within,
   a:hover {
-    color: var(--theme-color);
+    color: $link-color;
   }
   > :last-child {
     margin-bottom: 0;

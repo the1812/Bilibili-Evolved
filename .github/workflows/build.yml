@@ -6,6 +6,9 @@ on:
       - master
       - master-cdn
       - preview
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     name: Build

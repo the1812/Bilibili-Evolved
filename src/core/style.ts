@@ -222,10 +222,10 @@ export const preloadStyles = lodash.once(async () => {
   } else {
     await load()
   }
+  const { initColors } = await import('./theme-color')
+  initColors()
   contentLoaded(async () => {
-    const { initColors } = await import('./theme-color')
     const { initMdiStyle } = await import('@/ui/mdi')
-    document.head.appendChild(initColors())
     const mdi = initMdiStyle()
     document.head.appendChild(mdi)
   })

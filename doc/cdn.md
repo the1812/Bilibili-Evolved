@@ -1,46 +1,31 @@
 # 更换脚本 CDN
 
-CDN 是脚本的编译时配置, 无法做进设置中于运行时切换, 如需更换, 可以参考以下步骤.
+## 切换更新源
 
-## 获取源代码
+在 [README 的安装表格](../README.md#安装)中选择另一个源的正式版, 用脚本管理器重新安装本体即可, 预览版只提供 GitHub 源.
 
-步骤同 [CONTRIBUTING.md](../CONTRIBUTING.md#搭建开发环境) 中的 `搭建开发环境` 一节.
+| 安装版本 | CDN | 本体更新分支 | 功能库分支 |
+| --- | --- | --- | --- |
+| 正式版 (jsDelivr 源) | jsDelivr | `master-cdn` | `master` |
+| 正式版 (GitHub 源) | GitHub Raw | `master` | `master` |
+| 预览版 | GitHub Raw | `preview` | `preview` |
 
-## 修改 CDN 配置
+## 已安装的功能会换源吗?
 
-CDN 配置位于 `webpack/cdn/`, 可在目录下新建一个文件, 导出一个 CDN 配置对象, 并在 `index.ts` 中将 `altCdn` 指向新的配置对象.
+自动更新器保留每个功能安装时记录的来源.
 
-配置对象的各个字段说明如下:
-```js
-{
-  owner: '你的 GitHub 用户名'
-  host: 'CDN 的域名',
-  stableClient: `正式版下载链接`,
-  previewClient: `预览版下载链接`,
-  // 第三方库配置, 注意版本要和 github.ts 里的一致, MDI 是 5.3.45
-  library: {
-    lodash: 'Lodash 下载链接',
-    protobuf: 'protobuf.js 下载链接',
-    jszip: 'JSZip 下载链接',
-    sortable: 'Sortable 下载链接',
-    mdi: 'MDI 图标库下载链接',
-  },
-  smallLogo: '脚本的小图标',
-  logo: '脚本的大图标',
-  root: (branch, ownerOverride) => 'GitHub 文件根目录',
-}
-```
+- 从功能库新安装的组件和插件会跟随本体的 CDN. 旧版中记录为 `AltCdn` 的功能也会跟随本体切换.
+- 明确指定了 GitHub、jsDelivr 或其他直链的功能仍按原来源更新. 如果希望某个功能也跟随本体, 在功能库中找到它并点击「重新安装」即可.
 
-## 编译
+## 自定义 CDN
 
-运行 `本体:编译生产版本` 任务 (`pnpm webpack --config ./webpack/webpack.prod.ts --progress`).
+如果需要使用其他 CDN, 请先按[代码贡献指南](../CONTRIBUTING.md#搭建开发环境)搭建开发环境.
 
-会得到:
-- 正式版: `dist\bilibili-evolved.user.js`
-- 预览版: `dist\bilibili-evolved.preview.user.js`
+1. 在 [webpack/cdn/](../webpack/cdn/) 下参考 [github.ts](../webpack/cdn/github.ts) 或 [jsdelivr.ts](../webpack/cdn/jsdelivr.ts) 新建配置文件, 导出一个符合 [CdnConfig](../webpack/cdn/types.ts) 的对象.
+2. 在 [webpack/cdn/index.ts](../webpack/cdn/index.ts) 中导入该对象, 将 `altCdn` 指向它. 保留 `allCdns` 中的 GitHub 和 jsDelivr 配置, 供已安装的功能使用.
 
-选择一个需要的版本, 将文件内容复制, 粘贴到油猴的新建脚本中, 保存即可.
+### 配置与更新
 
-## 更新
-
-脚本的后续更新, 需要进行 `git pull` 更新代码, 然后重新执行上一节的编译操作.
+- `repo` 使用 `用户名/仓库名` 格式, `root(branch, repo)` 会使用传入的分支和仓库返回以 `/` 结尾的文件路径.
+- `library` 中的每个资源都需要提供 `url` 和对应的 `sha256`. 更换下载地址时请保持依赖版本和文件内容一致.
+- 脚本管理器使用 `stableClient` 和 `previewClient` 作为正式版和预览版的更新及下载地址.

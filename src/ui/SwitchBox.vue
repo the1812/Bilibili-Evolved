@@ -6,8 +6,8 @@
     :aria-checked="checked"
     :aria-disabled="disabled"
     tabindex="0"
-    @keydown.space.prevent="toggle()"
-    @keydown.enter.prevent="toggle()"
+    @keydown.space.prevent="toggle"
+    @keydown.enter.prevent="toggle"
   >
     <label>
       <input
@@ -24,36 +24,36 @@
   </div>
 </template>
 
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const props = defineProps({
+  checked: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false },
+})
+const emit = defineEmits<{ (event: 'change', checked: boolean): void }>()
+const input = ref<HTMLInputElement>()
+
+const handleChange = (event: Event) => {
+  emit('change', (event.currentTarget as HTMLInputElement).checked)
+}
+const toggle = (event?: KeyboardEvent) => {
+  if (props.disabled || event?.repeat || !input.value) {
+    return
+  }
+  input.value.checked = !input.value.checked
+  emit('change', input.value.checked)
+}
+</script>
+
 <script lang="ts">
-export default Vue.extend({
+export default {
   name: 'SwitchBox',
   model: {
     prop: 'checked',
     event: 'change',
   },
-  props: {
-    checked: {
-      type: Boolean,
-      default: false,
-    },
-    disabled: {
-      type: Boolean,
-      default: false,
-    },
-  },
-  methods: {
-    handleChange(event: Event) {
-      this.$emit('change', (event.currentTarget as HTMLInputElement).checked)
-    },
-    toggle() {
-      if (this.disabled) {
-        return
-      }
-      this.$refs.input.checked = !this.$refs.input.checked
-      this.$emit('change', this.$refs.input.checked)
-    },
-  },
-})
+}
 </script>
 
 <style lang="scss">
@@ -88,7 +88,7 @@ export default Vue.extend({
       background-color: #fff;
       border: 1px solid #ddd;
       // box-shadow: 0 1px 8px 0px #0004;
-      body.dark & {
+      @include dark {
         border-color: var(--be-color-thumb-border, #555);
         background-color: var(--be-color-thumb-bg, #666);
       }
@@ -101,7 +101,7 @@ export default Vue.extend({
         background-color: var(--theme-color);
         border-color: transparent;
         left: calc(100% - 18px);
-        body.dark & {
+        @include dark {
           border-color: transparent;
           background-color: var(--theme-color);
         }

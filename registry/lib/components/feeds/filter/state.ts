@@ -194,6 +194,8 @@ const createFeedsFilterState = () => {
   return {
     patterns,
     validPatterns,
+    types,
+    specialTypes,
     blockSideCards,
     sideCards,
     savePatternConfig,

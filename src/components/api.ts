@@ -18,6 +18,7 @@ import * as switchOptions from './switch-options'
 import * as userComponent from './user-component'
 import * as categoriesData from './utils/categories/data'
 import * as categoriesUpdater from './utils/categories/updater'
+import * as column from './utils/column'
 import * as commentApis from './utils/comment-apis'
 import * as assUtils from './video/ass-utils'
 import * as playerAgent from './video/player-agent'
@@ -73,6 +74,7 @@ export const componentApis = {
     liveSocket,
   },
   utils: {
+    column,
     commentApis,
     categories: {
       updater: categoriesUpdater,

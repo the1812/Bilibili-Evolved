@@ -31,13 +31,19 @@ addData(ListAdaptorKey, (adaptors: FeedsCardsListAdaptor[]) => {
         }
         console.log('live watch')
         let cardListObserver: MutationObserver | null = null
-        childList(feedsContainer, async () => {
-          if (dq('.room-feed-content')) {
-            const cardsList = (await select('.room-feed-content .content')) as HTMLElement
-            cardListObserver?.disconnect()
+        let currentCardsList: HTMLElement | null = null
+        childListSubtree(feedsContainer, async () => {
+          const cardsList = feedsContainer.querySelector<HTMLElement>(
+            '.room-feed-content .bili-dyn-list__items',
+          )
+          if (cardsList === currentCardsList) {
+            return
+          }
+          cardListObserver?.disconnect()
+          currentCardsList = cardsList
+          if (cardsList) {
             ;[cardListObserver] = manager.updateCards(cardsList)
           } else {
-            cardListObserver?.disconnect()
             cardListObserver = null
             await Promise.all(manager.cards.map(c => c.element).map(e => manager.removeCard(e)))
           }
@@ -54,50 +60,25 @@ addData(ListAdaptorKey, (adaptors: FeedsCardsListAdaptor[]) => {
           return false
         }
         const listSelector = '.bili-dyn-list__items, .dynamic-list'
-        const vm: {
-          observer?: Promise<MutationObserver>
-          listElement?: Promise<HTMLElement | null>
-        } = {}
-        const stop = () => {
-          if (!vm.listElement || !vm.observer) {
+        let currentList: HTMLElement | null = null
+        let cardListObserver: MutationObserver | undefined
+        childListSubtree(container, async () => {
+          let list = container.querySelector<HTMLElement>(listSelector)
+          if (list === currentList) {
             return
           }
-          console.log('space feeds stop')
-          vm.observer?.then(it => it.disconnect())
-          delete vm.observer
-          delete vm.listElement
-          manager.cleanUpCards()
-        }
-        const start = () => {
-          if (vm.observer) {
-            return vm.observer
-          }
-          const newListPromise = select(listSelector) as Promise<HTMLElement>
-          vm.observer = (async () => {
-            const newList = await newListPromise
-            if (newList !== (await vm.listElement)) {
-              if (vm.listElement) {
-                stop()
-              }
-              vm.listElement = newListPromise
-              start()
+          if (cardListObserver) {
+            await Promise.resolve()
+            list = container.querySelector<HTMLElement>(listSelector)
+            if (list === currentList) {
+              return
             }
-            console.log('space feeds start')
-            const [cardListObserver] = manager.updateCards(newList)
-            return cardListObserver
-          })()
-          return vm.observer
-        }
-        childListSubtree(container, async () => {
-          if (dq(listSelector)) {
-            start()
-          } else {
-            stop()
           }
+          cardListObserver?.disconnect()
+          currentList = list
+          manager.cleanUpCards()
+          cardListObserver = list ? manager.updateCards(list)[0] : undefined
         })
-        if (dq(listSelector)) {
-          start()
-        }
         return true
       },
     },

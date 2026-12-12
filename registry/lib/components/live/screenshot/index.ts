@@ -12,6 +12,7 @@ import {
   ScreenshotDisabledClass,
 } from '../../video/player/common/screenshot/screenshot'
 import ScreenshotContainer from '../../video/player/common/screenshot/ScreenshotContainer.vue'
+import { options } from '../../video/player/common/screenshot/options'
 
 let screenShotsList: Vue & {
   screenshots: Screenshot[]
@@ -29,7 +30,10 @@ const getLiveDuration = () => dq('.control-area .text.time')?.textContent?.trim(
 
 const addScreenshot = (video: HTMLVideoElement, duration?: string) => {
   if (!screenShotsList) {
-    screenShotsList = mountVueComponent(ScreenshotContainer)
+    screenShotsList = mountVueComponent({
+      ...ScreenshotContainer,
+      propsData: { componentName: 'liveScreenshot' },
+    })
     document.body.insertAdjacentElement('beforeend', screenShotsList.$el)
   }
   screenShotsList.screenshots.unshift(new Screenshot(video, video.currentTime, false, duration))
@@ -72,6 +76,7 @@ export const component = defineComponentMetadata({
     link: 'https://github.com/WhiteTeal55',
   },
   tags: [componentsTags.live],
+  options,
   urlInclude: liveUrls,
   entry: enable,
   reload: enable,

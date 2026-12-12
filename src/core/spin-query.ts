@@ -1,4 +1,4 @@
-import { allMutations, videoChange } from './observer'
+import { allMutations, removeAllMutationsCallback, videoChange } from './observer'
 import { bwpVideoFilter, waitForForeground } from './utils'
 
 /** 轮询设置 */
@@ -68,15 +68,34 @@ export const sq = <T>(
   })
 }
 
+const waitUntilMutation = <T>(realQuery: () => T, isValid: (result: T) => boolean) => {
+  const initialResult = realQuery()
+  if (isValid(initialResult)) {
+    return Promise.resolve(initialResult)
+  }
+  return new Promise<T>(resolve => {
+    const callback = () => {
+      const result = realQuery()
+      if (isValid(result)) {
+        removeAllMutationsCallback(callback)
+        resolve(result)
+      }
+    }
+    allMutations(callback)
+  })
+}
+
 const selectCache = new Map<string, Promise<unknown>>()
+const selectLazyCache = new Map<string, Promise<unknown>>()
 const selectPromise = <T = Element>(
   query: string | (() => T | null),
   getPromise: (realQuery: () => T | null) => Promise<T>,
+  cache: Map<string, Promise<unknown>>,
 ) => {
   let realQuery: () => T | null
   if (typeof query === 'string') {
-    if (selectCache.has(query)) {
-      return selectCache.get(query) as Promise<T>
+    if (cache.has(query)) {
+      return cache.get(query) as Promise<T>
     }
     realQuery = () => document.querySelector(bwpVideoFilter(query)) as any
   } else {
@@ -85,10 +104,10 @@ const selectPromise = <T = Element>(
   const sqPromise = getPromise(realQuery)
   if (typeof query === 'string') {
     const promise = sqPromise.then(result => {
-      selectCache.delete(query)
+      cache.delete(query)
       return result
     })
-    selectCache.set(query, promise)
+    cache.set(query, promise)
     return promise
   }
   return sqPromise
@@ -99,7 +118,11 @@ const selectPromise = <T = Element>(
  * @param config 轮询设置
  */
 export const select = <T = Element>(query: string | (() => T | null), config?: SpinQueryConfig) =>
-  selectPromise(query, realQuery => sq(realQuery, v => v !== null && v !== undefined, config))
+  selectPromise(
+    query,
+    realQuery => sq(realQuery, v => v !== null && v !== undefined, config),
+    selectCache,
+  )
 
 /**
  * 通过Observer等待惰性加载的DOM元素, 也可选择其他任意对象, 得到非`null`且非`undefined`时结束
@@ -110,26 +133,21 @@ export const select = <T = Element>(query: string | (() => T | null), config?: S
 export const selectLazy = <T = Element>(query: string | (() => T | null)) =>
   selectPromise(
     query,
-    realQuery =>
-      new Promise<T>(resolve => {
-        allMutations(() => {
-          const result = realQuery()
-          if (result !== null && result !== undefined) {
-            resolve(result)
-          }
-        })
-      }),
+    realQuery => waitUntilMutation(realQuery, v => v !== null && v !== undefined),
+    selectLazyCache,
   )
 
 const selectAllCache = new Map<string, Promise<unknown>>()
+const selectAllLazyCache = new Map<string, Promise<unknown>>()
 const selectAllPromise = <T extends { length: number } = Element[]>(
   query: string | (() => T),
   getPromise: (realQuery: () => T) => Promise<T>,
+  cache: Map<string, Promise<unknown>>,
 ): Promise<T> => {
   let realQuery: () => T
   if (typeof query === 'string') {
-    if (selectAllCache.has(query)) {
-      return selectAllCache.get(query) as Promise<T>
+    if (cache.has(query)) {
+      return cache.get(query) as Promise<T>
     }
     realQuery = () => Array.from(document.querySelectorAll(bwpVideoFilter(query))) as any
   } else {
@@ -144,10 +162,10 @@ const selectAllPromise = <T extends { length: number } = Element[]>(
   const sqPromise = getPromise(realQuery)
   if (typeof query === 'string') {
     const promise = sqPromise.then(result => {
-      selectAllCache.delete(query)
+      cache.delete(query)
       return handleResult(result)
     })
-    selectAllCache.set(query, promise)
+    cache.set(query, promise)
     return promise
   }
   return sqPromise.then(result => handleResult(result))
@@ -160,7 +178,12 @@ const selectAllPromise = <T extends { length: number } = Element[]>(
 export const selectAll = <T extends { length: number } = Element[]>(
   query: string | (() => T),
   config?: SpinQueryConfig,
-) => selectAllPromise(query, realQuery => sq(realQuery, elements => elements.length > 0, config))
+) =>
+  selectAllPromise(
+    query,
+    realQuery => sq(realQuery, elements => elements.length > 0, config),
+    selectAllCache,
+  )
 /**
  * 通过Observer等待惰性加载的DOM元素, 选择所有匹配的DOM元素, 也可选择其他任意的`{ length: number }`, 在得到大于等于1个元素后结束
  *
@@ -173,14 +196,11 @@ export const selectAllLazy = <T extends { length: number } = Element[]>(
   selectAllPromise(
     query,
     realQuery =>
-      new Promise<T>(resolve => {
-        allMutations(() => {
-          const result = realQuery()
-          if (result !== null && result !== undefined) {
-            resolve(result)
-          }
-        })
-      }),
+      waitUntilMutation(
+        realQuery,
+        elements => elements !== null && elements !== undefined && elements.length > 0,
+      ),
+    selectAllLazyCache,
   )
 
 /**

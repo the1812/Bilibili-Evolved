@@ -1,3 +1,4 @@
+@import 'common';
 @mixin vanfont-family {
   font-family: "be-iconfont-vanfont" !important;
 }
@@ -31,7 +32,7 @@
     @include vanfont-family();
     content: "\E6CB";
     color: #9a9a9a;
-    body.dark & {
+    @include dark {
       color: #777;
     }
   }
@@ -39,7 +40,7 @@
     @include vanfont-family();
     content: "\E6CC";
     color: #646464;
-    body.dark & {
+    @include dark {
       color: #ddd;
     }
   }

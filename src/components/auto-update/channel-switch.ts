@@ -2,7 +2,6 @@ import { findFeatureSource } from '@/core/feature-registry'
 import { FeatureSource, switchGithubBranch } from '@/core/feature-source'
 import type { RegistryFeatureType } from '@/core/feature-types'
 import { branches, matchingUpdateBranches, meta, stableUpdateBranches } from '@/core/meta'
-import { getGeneralSettings } from '@/core/settings'
 import type { SettingsButtonAction } from '../settings-panel/component-actions/settings-action-types'
 import { updateFeature } from './utils'
 
@@ -24,7 +23,7 @@ const getChannelSwitchTarget = (type: RegistryFeatureType, name: string, source:
   return {
     branch,
     title: `从功能库安装同名${type === 'plugin' ? '插件' : '组件'}并替换当前更新源`,
-    getSource: () => findFeatureSource(type, name, branch, getGeneralSettings().cdnRoot),
+    getSource: () => findFeatureSource(type, name, branch),
   }
 }
 

@@ -42,78 +42,49 @@
     </div>
   </div>
 </template>
-<script lang="ts">
+<script setup lang="ts">
+import { nextTick, ref } from 'vue'
 import { TextBox, VButton, VIcon } from '@/ui'
 import { getComponentSettings } from '@/core/settings'
 import type { Options } from '..'
+import type { KeyBindingAction } from '../bindings'
 import { presetBase, presets } from '../presets'
 
+const props = defineProps<{
+  row: KeyBindingAction & { name: string }
+  selectedPreset: string
+}>()
 const keymapOptions = getComponentSettings<Options>('keymap').options
-export default Vue.extend({
-  components: {
-    TextBox,
-    VButton,
-    VIcon,
-  },
-  props: {
-    row: {
-      type: Object,
-      required: true,
-    },
-    selectedPreset: {
-      type: String,
-      required: true,
-    },
-  },
-  data() {
-    return {
-      presets,
-      presetBase,
-      customKeyBindings: keymapOptions.customKeyBindings,
-      editable: false,
-    }
-  },
-  created() {
-    this.checkEditable()
-  },
-  methods: {
-    checkEditable() {
-      this.editable = this.customKeyBindings[this.row.name] !== undefined
-    },
-    showReadonlyKey(preset: Record<string, string>) {
-      const { name } = this.row
-      const key = preset[name]
-      if (key === undefined) {
-        return '继承'
-      }
-      if (key === '') {
-        return '禁用'
-      }
-      return key
-    },
-    isOverwrittern(...higherPresets: Record<string, string>[]) {
-      const { name } = this.row
-      return higherPresets.some(p => p[name] !== undefined)
-    },
-    async addCustomBinding() {
-      const { name } = this.row
-      this.customKeyBindings[name] = ''
-      this.checkEditable()
-      await this.$nextTick()
-      this.$refs.customBindingTextBox.focus()
-    },
-    removeCustomBinding() {
-      const { name } = this.row
-      delete this.customKeyBindings[name]
-      this.checkEditable()
-    },
-    updateCustomBinding(text: string) {
-      console.log('update', text)
-      const { name } = this.row
-      this.customKeyBindings[name] = text
-    },
-  },
-})
+const { customKeyBindings } = keymapOptions
+const editable = ref(customKeyBindings[props.row.name] !== undefined)
+const customBindingTextBox = ref<{ focus: () => void }>()
+
+const showReadonlyKey = (preset: Record<string, string>) => {
+  const key = preset[props.row.name]
+  if (key === undefined) {
+    return '继承'
+  }
+  if (key === '') {
+    return '禁用'
+  }
+  return key
+}
+const isOverwrittern = (...higherPresets: Record<string, string>[]) =>
+  higherPresets.some(preset => preset[props.row.name] !== undefined)
+const addCustomBinding = async () => {
+  customKeyBindings[props.row.name] = ''
+  editable.value = true
+  await nextTick()
+  customBindingTextBox.value?.focus()
+}
+const removeCustomBinding = () => {
+  delete customKeyBindings[props.row.name]
+  editable.value = false
+}
+const updateCustomBinding = (text: string) => {
+  console.log('update', text)
+  customKeyBindings[props.row.name] = text
+}
 </script>
 <style lang="scss">
 @import 'common';
@@ -125,6 +96,7 @@ export default Vue.extend({
   .row-preset-binding {
     @include single-line();
     @include no-scrollbar();
+    overscroll-behavior: auto;
     &.not-set,
     &.overwritten {
       opacity: 0.25;

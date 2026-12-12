@@ -7,7 +7,7 @@
       :disabled="!controls"
       maxlength="30"
       autocomplete="off"
-      @keydown.enter="send()"
+      @keydown.enter="send"
       @input="updateValue"
       @focus="setLocked(true)"
       @blur="setLocked(false)"
@@ -51,12 +51,13 @@ watch(
 const updateValue = (event: Event) => {
   controls.value.textArea.value = (event.currentTarget as HTMLInputElement).value
 }
-const send = () => {
+const send = (event: KeyboardEvent) => {
   const { button } = controls.value
-  if (!(button instanceof HTMLButtonElement) || !button.disabled) {
-    value.value = ''
-    button.click()
+  if (event.repeat || (button instanceof HTMLButtonElement && button.disabled)) {
+    return
   }
+  value.value = ''
+  button.click()
 }
 onMounted(async () => {
   waitForControlBar({

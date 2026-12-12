@@ -1,6 +1,7 @@
 name: Pull Request Check
 on:
-  - pull_request
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
 jobs:
   check:
     name: Pull Request Check

@@ -5,7 +5,7 @@ import { cdnRoots } from '@/core/cdn-types'
 import { Executable } from '@/core/common-types'
 import type { RegistryFeatureType } from '@/core/feature-types'
 import { meta } from '@/core/meta'
-import { getComponentSettings, getGeneralSettings, settings } from '@/core/settings'
+import { getComponentSettings, settings } from '@/core/settings'
 import { Toast } from '@/core/toast'
 import { logError } from '@/core/utils/log'
 import { getHook } from '@/plugins/hook'
@@ -17,9 +17,8 @@ export const runMigrate = async (v1Settings: any) => {
   const toast = Toast.info('下载功能列表中', '导入 v1 设置')
   try {
     console.log('下载功能列表中')
-    const featuresDataUrl = `${cdnRoots[getGeneralSettings().cdnRoot](
-      meta.compilationInfo.branch,
-    )}doc/features/features.json`
+    const { branch } = meta.compilationInfo
+    const featuresDataUrl = `${cdnRoots.AltCdn(branch)}doc/features/features.json`
     const featuresDataText = await monkey({
       url: featuresDataUrl,
     })
@@ -48,10 +47,7 @@ export const runMigrate = async (v1Settings: any) => {
           console.log(`没有找到名为 ${newKey} 的功能`)
           return
         }
-        const url = `${cdnRoots[getGeneralSettings().cdnRoot](
-          meta.compilationInfo.branch,
-          featureItem.owner,
-        )}${path}`
+        const url = `${cdnRoots.AltCdn(branch, featureItem.owner)}${path}`
         const code = await monkey({ url })
         const { before, after } = getHook(`user${lodash.startCase(type)}s.add`, code, url)
         await before()
@@ -257,7 +253,6 @@ export const runMigrate = async (v1Settings: any) => {
       // optionMap('feedsTranslateProvider', 'i18n.translator'),
       // featureMap('commentsTranslate', 'commentsTranslate', 'component'),
       optionMap('foregroundColorMode', 'settingsPanel.textColor'),
-      optionMap('updateCdn', 'settingsPanel.cdnRoot'),
       optionMap(
         'downloadPackageEmitMode',
         'settingsPanel.downloadPackageEmitMode',

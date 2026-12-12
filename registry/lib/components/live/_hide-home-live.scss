@@ -10,5 +10,15 @@
 
   > :nth-child(2) {
     margin-left: 0 !important;
+    > :nth-child(2) .flex.flex-wrap {
+      flex-wrap: nowrap !important;
+      > div {
+        margin-top: 0 !important;
+        margin-right: 16px !important;
+      }
+      > div:last-child {
+        margin-right: 0 !important;
+      }
+    }
   }
 }
