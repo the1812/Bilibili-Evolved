@@ -1,5 +1,5 @@
 @import 'common';
-@mixin markdown {
+@mixin markdown($link-color: var(--theme-color)) {
   line-height: normal;
   > * {
     font-size: inherit;
@@ -103,7 +103,7 @@
   a,
   a:focus-within,
   a:hover {
-    color: var(--theme-color);
+    color: $link-color;
   }
   > :last-child {
     margin-bottom: 0;
