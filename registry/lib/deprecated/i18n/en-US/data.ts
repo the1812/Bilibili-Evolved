@@ -884,7 +884,6 @@ export const map = new Map<string, Translation>([
   ['领取优惠券', 'Collect coupon'],
   ['已领取优惠券', 'Collected Bili coins'],
   ['我的课程', 'My courses'],
-  ['更新源', 'Hot update mirror'],
   ['强制固定顶栏与侧栏', 'Fix positions of sidebars and navbar'],
   ['画中画', 'Picture in picture'],
   ['全部播放', 'Play all'],

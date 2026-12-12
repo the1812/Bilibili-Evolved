@@ -1,7 +1,6 @@
 import { mountVueComponent } from '@/core/utils'
 import { LoadingMode } from '@/core/loading-mode'
 import { TextColor } from '@/core/text-color'
-import { CdnTypes } from '@/core/cdn-types'
 import { addComponentListener } from '@/core/settings'
 import { DownloadPackageEmitMode } from '@/core/download-mode'
 import { ComponentEntry, componentsTags } from '../types'
@@ -40,11 +39,6 @@ const options = defineOptionsMetadata({
     dropdownEnum: TextColor,
     description:
       '设为自动时, 背景色为主题色的元素, 会根据背景色的亮度自动决定使用黑色还是白色的文字',
-  },
-  cdnRoot: {
-    defaultValue: CdnTypes.AltCdn,
-    displayName: '更新源',
-    dropdownEnum: CdnTypes,
   },
   dockSide: {
     defaultValue: SettingsPanelDockSide.Left,

@@ -15,25 +15,15 @@ export const getReleaseContent = async (version: string) => {
   }
 }
 
-export const getUpdateUrl = async () => {
-  const { cdnRoots } = await import('@/core/cdn-types')
-  const { meta } = await import('@/core/meta')
-  const { getGeneralSettings } = await import('@/core/settings')
-
-  return `${cdnRoots[getGeneralSettings().cdnRoot](meta.compilationInfo.branch)}dist/${
-    meta.originalFilename
-  }`
-}
-
 export const showReleaseContent = async (content: string) => {
   const { showDialog } = await import('@/core/dialog')
-  const updateUrl = await getUpdateUrl()
+  const { meta } = await import('@/core/meta')
   showDialog({
     title: '更新说明',
     content: () => import('./ReleaseContent.vue'),
     contentProps: {
       content,
-      updateUrl,
+      updateUrl: meta.downloadURL,
     },
   })
 }

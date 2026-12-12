@@ -1,6 +1,6 @@
 import { defineComponentMetadata } from '@/components/define'
 import { componentsTags } from '../types'
-import { getReleaseContent, getUpdateUrl, showReleaseContent } from './release-content'
+import { getReleaseContent, showReleaseContent } from './release-content'
 
 export const component = defineComponentMetadata({
   name: 'notifyNewVersion',
@@ -38,9 +38,8 @@ export const component = defineComponentMetadata({
       if (!GM_info.scriptUpdateURL) {
         return
       }
-      const updateUrl = await getUpdateUrl()
       const scriptText: string = await monkey({
-        url: updateUrl,
+        url: meta.updateURL,
         responseType: 'text',
       })
       options.lastUpdateCheck = Number(new Date())

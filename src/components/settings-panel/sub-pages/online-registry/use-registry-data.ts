@@ -3,16 +3,10 @@ import { onUnmounted, ref } from 'vue'
 import { getFeatureAuthors } from '@/components/author'
 import { getDescriptionText } from '@/components/description'
 import { componentsTags } from '@/components/types'
-import { getCdnConfig } from '@/core/cdn-types'
-import { loadRegistryEntries } from '@/core/feature-registry'
+import { getRegistryFeatureSource, loadRegistryEntries } from '@/core/feature-registry'
 import { installFeature } from '@/core/install-feature'
 import { branches, meta } from '@/core/meta'
-import {
-  addSettingsChangeListener,
-  getGeneralSettings,
-  removeSettingsChangeListener,
-  settings,
-} from '@/core/settings'
+import { addSettingsChangeListener, removeSettingsChangeListener, settings } from '@/core/settings'
 import { logError } from '@/core/utils/log'
 import type { RegistryItemData } from './types'
 
@@ -22,7 +16,6 @@ const readInstalled = () => ({
 })
 
 export const useRegistryData = () => {
-  const general = getGeneralSettings()
   const branch = [branches.preview, 'preview-features'].includes(meta.compilationInfo.branch)
     ? branches.preview
     : branches.stable
@@ -51,8 +44,7 @@ export const useRegistryData = () => {
     loading.value = true
     loadFailed.value = false
     try {
-      const cdn = getCdnConfig(general.cdnRoot)
-      const entries = await loadRegistryEntries(branch, cdn)
+      const entries = await loadRegistryEntries(branch)
       list.value = await Promise.all(
         entries.map(async item => {
           const descriptionText = await getDescriptionText(item)
@@ -60,7 +52,6 @@ export const useRegistryData = () => {
           return {
             ...item,
             nameSortKey: convertToPinyin(item.displayName),
-            repo: item.repo ?? (item.owner ? `${item.owner}/Bilibili-Evolved` : cdn.repo),
             componentTags:
               item.type === 'component'
                 ? (item.tags ?? []).map(tag => componentsTags[tag]).filter(Boolean)
@@ -86,13 +77,7 @@ export const useRegistryData = () => {
     }
     installing.value.push(item)
     try {
-      await installFeature({
-        kind: 'github',
-        repo: item.repo,
-        ref: branch,
-        path: item.fullAbsolutePath,
-        cdn: general.cdnRoot,
-      })
+      await installFeature(getRegistryFeatureSource(item, branch))
     } catch (error) {
       logError(error)
     } finally {

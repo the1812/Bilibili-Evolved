@@ -10,7 +10,6 @@ export interface RegistryFilterSelection {
 
 export type RegistryItemData = DocSourceItem & {
   nameSortKey: string
-  repo: string
   componentTags: ComponentTag[]
   descriptionText: string
   searchText: string
