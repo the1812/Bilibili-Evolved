@@ -14,8 +14,8 @@ export const jsDelivr: CdnConfig = {
       sha256: 'a9705dfc47c0763380d851ab1801be6f76019f6b67e40e9b873f8b4a0603f7a9',
     },
     protobuf: {
-      url: `https://${host}/npm/protobufjs@6.10.1/dist/light/protobuf.min.js`,
-      sha256: '8978daf871b02d683ecaee371861702a6f31d0a4c52925b7db2bb1655a8bc7d1',
+      url: `https://${host}/npm/protobufjs@6.11.6/dist/light/protobuf.min.js`,
+      sha256: 'cc296422cda698bbf0c9fb265e174facafd72bffa007003725e5580ee541f523',
     },
     fflate: {
       url: `https://${host}/npm/fflate@0.8.3/umd/index.js`,
