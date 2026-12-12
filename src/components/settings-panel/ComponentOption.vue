@@ -22,7 +22,7 @@
       ></TextArea>
       <SwitchBox
         v-if="type === 'boolean'"
-        :checked="value"
+        :checked="booleanValue"
         @change="valueChange($event)"
       ></SwitchBox>
       <ColorPicker
@@ -106,6 +106,7 @@ const props = withDefaults(
 const settings = getComponentSettings(props.component)
 const value = ref(settings.options[props.name])
 const text = computed(() => String(value.value))
+const booleanValue = computed(() => value.value as boolean)
 const descriptionHtml = computed(() =>
   props.option.description
     ? marked.parseInline(props.option.description, { sanitize: true, silent: true })

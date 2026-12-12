@@ -6,8 +6,8 @@
     :tabindex="disabled ? -1 : 0"
     :class="{ [type]: true, disabled, round, icon, 'no-effects': noEffects }"
     v-on="disabled ? null : $listeners"
-    @keydown.enter.prevent="$emit('click', $event)"
-    @keydown.space.prevent="$emit('click', $event)"
+    @keydown.enter.prevent="handleKeydown"
+    @keydown.space.prevent="handleKeydown"
   >
     <div class="content-container">
       <slot>Button</slot>
@@ -15,33 +15,30 @@
   </div>
 </template>
 
-<script lang="ts">
-export default Vue.extend({
-  name: 'VButton',
-  props: {
-    type: {
-      type: String,
-      default: 'light',
-    },
-    round: {
-      type: Boolean,
-      default: false,
-    },
-    icon: {
-      type: Boolean,
-      default: false,
-    },
-    noEffects: {
-      type: Boolean,
-      default: false,
-    },
-  },
-  computed: {
-    disabled() {
-      return Boolean(this.$attrs.disabled)
-    },
-  },
+<script setup lang="ts">
+import { computed, getCurrentInstance } from 'vue'
+
+defineProps({
+  type: { type: String, default: 'light' },
+  round: { type: Boolean, default: false },
+  icon: { type: Boolean, default: false },
+  noEffects: { type: Boolean, default: false },
 })
+const instance = getCurrentInstance()
+const disabled = computed(() => Boolean(instance?.proxy.$attrs.disabled))
+
+const handleKeydown = (event: KeyboardEvent) => {
+  if (disabled.value || event.repeat) {
+    return
+  }
+  instance?.proxy.$emit('click', event)
+}
+</script>
+
+<script lang="ts">
+export default {
+  name: 'VButton',
+}
 </script>
 
 <style lang="scss" scoped>
