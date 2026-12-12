@@ -3,7 +3,7 @@
     <div class="header">
       <div class="header-row">
         <div class="search">
-          <TextBox v-model="search" placeholder="搜索" linear></TextBox>
+          <TextBox :text="search" placeholder="搜索" linear @change="searchChanged"></TextBox>
         </div>
         <div class="operations">
           <div class="operation">
@@ -33,7 +33,6 @@
             <RadioButton
               :class="{ checked: t.checked }"
               :checked="t.checked"
-              :disabled="loading"
               @change="toggleTypeFilter(t)"
             >
               {{ t.displayName }}
@@ -44,14 +43,14 @@
     </div>
     <div class="content">
       <VLoading v-if="loading"></VLoading>
-      <VEmpty v-else-if="!loading && groups.length === 0"></VEmpty>
+      <VEmpty v-else-if="!groups.length && !hasMorePage"></VEmpty>
       <transition-group v-else name="cards" tag="div" class="cards">
         <div v-for="g of groups" :key="g.name" class="time-group">
           <div class="time-group-name">
             {{ g.name }}
           </div>
           <transition-group name="time-group" tag="div" class="time-group-items">
-            <div v-for="h of g.items" :key="h.id" class="time-group-item">
+            <div v-for="h of g.items" :key="h.key" class="time-group-item">
               <a class="history-cover-container" target="_blank" :href="h.url">
                 <DpiImage
                   class="cover"
@@ -64,7 +63,7 @@
                   class="progress"
                   :style="{ width: h.progress * 100 + '%' }"
                 ></div>
-                <div v-if="h.pages !== undefined && h.pages > 1" class="floating pages">
+                <div v-if="h.page && h.pages > 1" class="floating pages">
                   {{ h.page }}P / {{ h.pages }}P
                 </div>
               </a>
@@ -74,7 +73,7 @@
               <a
                 class="up"
                 target="_blank"
-                :href="h.type === 'pgc' ? h.url : 'https://space.bilibili.com/' + h.upID"
+                :href="h.type === 'pgc' || !h.upID ? h.url : 'https://space.bilibili.com/' + h.upID"
                 :title="h.upName"
               >
                 <DpiImage
@@ -111,8 +110,17 @@
         <ScrollTrigger
           v-if="canNextPage"
           key="scroll-trigger"
-          @trigger="nextPage()"
+          @trigger="canNextPage && nextPage()"
         ></ScrollTrigger>
+        <VButton
+          v-else-if="nextAction"
+          key="next-action"
+          class="next-action"
+          :disabled="loadingMore"
+          @click="nextPage()"
+        >
+          {{ loadingMore ? '加载中' : nextAction === 'retry' ? '加载失败，点击重试' : '加载更多' }}
+        </VButton>
       </transition-group>
     </div>
   </div>
@@ -138,7 +146,7 @@ import {
   HistoryItem,
   getHistoryItems,
   group,
-  HistoryType,
+  HistoryCursor,
 } from './types'
 
 export default Vue.extend({
@@ -155,82 +163,108 @@ export default Vue.extend({
   mixins: [popperMixin],
   data() {
     return {
-      types: navbarFilterTypes,
+      types: navbarFilterTypes.map(type => ({ ...type })),
       search: '',
-      viewTime: 0,
-      cards: [],
-      groups: [],
+      pn: 1,
+      cursor: undefined as HistoryCursor | undefined,
+      seenCursors: new Set<string>(),
+      cards: [] as HistoryItem[],
       loading: true,
+      loadingMore: false,
       hasMorePage: true,
+      nextAction: '' as '' | 'more' | 'retry',
+      requestId: 0,
+      searchTimer: undefined as ReturnType<typeof setTimeout> | undefined,
       paused: false,
     }
   },
   computed: {
-    canNextPage() {
-      return this.search === '' && !this.loading && this.hasMorePage
+    groups() {
+      return group(this.cards)
     },
-  },
-  watch: {
-    search: lodash.debounce(function search() {
-      this.reloadHistoryItems()
-    }, 200),
+    canNextPage() {
+      return !this.loading && this.hasMorePage && !this.nextAction
+    },
   },
   async created() {
-    try {
-      await Promise.all([this.nextPage(), this.updateHistoryPauseState()])
-    } finally {
-      this.loading = false
-    }
+    this.reloadHistoryItems()
+    await this.updateHistoryPauseState()
+  },
+  beforeDestroy() {
+    clearTimeout(this.searchTimer)
+    this.requestId++
   },
   methods: {
+    searchChanged(value: string) {
+      this.search = value
+      this.reloadHistoryItems(true)
+    },
     toggleTypeFilter(typeFilter: TypeFilter) {
-      navbarFilterTypes.forEach(t => (t.checked = t.name === typeFilter.name))
+      this.types.forEach(t => (t.checked = t.name === typeFilter.name))
       this.reloadHistoryItems()
     },
-    async reloadHistoryItems() {
+    reloadHistoryItems(debounce = false) {
+      // 输入时立即废弃旧请求，仅延迟新请求的发送。
+      this.requestId++
+      clearTimeout(this.searchTimer)
       this.cards = []
-      this.viewTime = 0
+      this.pn = 1
+      this.cursor = undefined
+      this.seenCursors.clear()
       this.hasMorePage = true
       this.loading = true
+      this.loadingMore = false
+      this.nextAction = ''
+      if (debounce) {
+        this.searchTimer = setTimeout(() => this.nextPage(true), 200)
+      } else {
+        this.nextPage(true)
+      }
+    },
+    async nextPage(initial = false) {
+      if ((!initial && this.loading) || this.loadingMore || !this.hasMorePage) {
+        return
+      }
+      const { requestId } = this
+      const keyword = this.search.trim()
+      const type = this.types.find(t => t.checked)
+      this.loadingMore = !initial
       try {
-        await this.nextPage()
+        // 筛选后整页为空时最多连续取三页，避免自动扫描全部历史记录。
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const page = await getHistoryItems({ type, keyword, pn: this.pn, cursor: this.cursor })
+          if (requestId !== this.requestId) {
+            return
+          }
+          this.hasMorePage = page.hasMore
+          if (keyword) {
+            this.pn++
+          } else if (page.nextCursor) {
+            const key = JSON.stringify(page.nextCursor)
+            this.hasMorePage = !this.seenCursors.has(key)
+            this.seenCursors.add(key)
+            this.cursor = page.nextCursor
+          }
+          const cards = lodash.uniqBy<HistoryItem>(
+            this.cards.concat(page.items).sort(descendingSort((item: HistoryItem) => item.viewAt)),
+            item => item.key,
+          )
+          if (cards.length > this.cards.length || !this.hasMorePage) {
+            this.cards = cards
+            this.nextAction = ''
+            return
+          }
+        }
+        this.nextAction = 'more'
+      } catch {
+        if (requestId === this.requestId) {
+          this.nextAction = 'retry'
+        }
       } finally {
-        this.loading = false
-      }
-    },
-    filterFunc(item: HistoryItem) {
-      const isAllType = navbarFilterTypes.find(it => it.name === HistoryType.All).checked
-      if (!isAllType && navbarFilterTypes.some(t => t.name === item.type && !t.checked)) {
-        return false
-      }
-      if (
-        !item.title.toLowerCase().includes(this.search.toLowerCase()) &&
-        !item.upName.toLowerCase().includes(this.search.toLowerCase())
-      ) {
-        return false
-      }
-      return true
-    },
-    updateGroups() {
-      this.groups = group(this.cards.filter(this.filterFunc))
-    },
-    async nextPage() {
-      const items = await getHistoryItems(
-        this.viewTime,
-        navbarFilterTypes.find(t => t.checked),
-      )
-      const cards: HistoryItem[] = lodash.uniqBy(
-        this.cards.concat(items).sort(descendingSort((item: HistoryItem) => item.viewAt)),
-        item => item.id,
-      )
-      this.cards = cards
-      this.updateGroups()
-      if (cards.length > 0) {
-        this.viewTime = lodash.last(cards).viewAt
-      }
-      this.hasMorePage = items.length !== 0
-      if (this.hasMorePage && this.groups.length === 0) {
-        await this.nextPage()
+        if (requestId === this.requestId) {
+          this.loading = false
+          this.loadingMore = false
+        }
       }
     },
     async updateHistoryPauseState() {
@@ -347,6 +381,9 @@ export default Vue.extend({
       position: relative;
       @include no-scrollbar();
       padding-bottom: 12px;
+      .next-action {
+        margin: 12px;
+      }
       .empty-tip {
         text-align: center;
       }
