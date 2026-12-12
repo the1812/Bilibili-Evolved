@@ -1,92 +1,76 @@
+import { ref, type CreateElement } from 'vue'
 import { defineComponentMetadata } from '@/components/define'
+import { childList, childListSubtree } from '@/core/observer'
 import { select } from '@/core/spin-query'
+import { mountVueComponent } from '@/core/utils'
 import { liveUrls } from '@/core/utils/urls'
+
+const findHeaderAnchor = (header: Element) =>
+  dq(header, '.header-left .live-profile') ||
+  dq(header, '.header-left .closedown-profile') ||
+  dq(header, '.left-ctnr .live-title')
 
 export const component = defineComponentMetadata({
   name: 'showArea',
-  displayName: '直播显示分区信息',
-  author: {
-    name: 'WhiteTeal55',
-    link: 'https://github.com/WhiteTeal55',
-  },
+  displayName: '直播显示标题和分区',
+  author: { name: 'WhiteTeal55', link: 'https://github.com/WhiteTeal55' },
   tags: [componentsTags.live],
   urlInclude: liveUrls,
   entry: async () => {
-    // 获取当前直播间号
-    const getLiveRoomId = (): string => {
-      let matched = location.href.match(/live.bilibili.com\/(\d+)/)
-      if (matched) {
-        return matched[1]
-      }
-      matched = location.href.match(/live.bilibili.com\/blanc\/(\d+)/)
-      return matched ? matched[1] : ''
-    }
-
-    const fetchAreaInfo = async (roomId: string) => {
-      try {
-        const res = await fetch(
-          `https://api.live.bilibili.com/room/v1/Room/get_info?room_id=${roomId}`,
-        )
-        const json = await res.json()
-        if (json.code === 0 && json.data) {
-          return json.data
-        }
-        throw new Error(json.message || '请求失败')
-      } catch (error) {
-        console.error('[showArea] 获取分区信息失败', error)
-        return null
-      }
-    }
-
-    // ---------- 主逻辑 ----------
-    const roomId = getLiveRoomId()
+    const roomId = location.href.match(/live\.bilibili\.com\/(?:blanc\/)?(\d+)/)?.[1]
     if (!roomId) {
       console.warn('[showArea] 未检测到房间号')
       return
     }
 
-    const areaInfo = await fetchAreaInfo(roomId)
-    if (!areaInfo) {
-      return
-    }
-
-    // 同时等待两种可能存在的容器，谁先出现就用谁
-    console.debug('[showArea] 开始查找元素')
-    const anchor = (await Promise.race([
-      select('.head-info-section .header-left .live-profile'),
-      select('.head-info-section .left-anchor-section'),
-      select('.left-ctnr .live-title'),
-    ])) as Element | null
-    if (!anchor) {
-      console.debug('[showArea] 未找到可插入的锚点元素')
-      return
-    }
-
-    // 检查是否已经插入过（避免重复）
-    if (anchor.parentElement?.querySelector('.show-area-info')) {
-      console.debug('[showArea] 分区信息已存在，跳过')
-      return
-    }
-
-    // ---------- 构建分区显示 ----------
-    let parentEl = anchor.parentElement as Element | null
-    if (!parentEl) {
-      parentEl = (anchor.parentNode as Element) || null
-    }
-
-    const ShowArea = await import('./ShowArea.vue').then(m => m.default)
-    const instance = new ShowArea({
-      propsData: {
-        areaInfo,
-      },
+    const headerContainer = await select(() => {
+      const header = dq('.head-info-section')
+      return header && findHeaderAnchor(header) && header.parentElement
     })
-    instance.$mount()
-    if (parentEl) {
-      parentEl.insertBefore(instance.$el, anchor.nextSibling)
-    } else {
-      anchor.insertAdjacentElement('afterend', instance.$el)
+    if (!headerContainer) {
+      console.warn('[showArea] 未找到可插入的锚点元素')
+      return
     }
 
-    console.debug('[showArea] 分区信息已显示')
+    const { default: ShowArea } = await import('./ShowArea.vue')
+    const skinClass = ref('')
+    const instance = mountVueComponent({
+      render: (h: CreateElement) => h(ShowArea, { props: { roomId }, class: skinClass.value }),
+    })
+
+    let activeAnchor: Element | null = null
+    let header: Element | null = null
+    let headerObserver: MutationObserver | undefined
+    const updateAnchor = () => {
+      if (
+        !header ||
+        (activeAnchor && header.contains(activeAnchor) && activeAnchor.nextSibling === instance.$el)
+      ) {
+        return
+      }
+      const nextAnchor = findHeaderAnchor(header)
+      if (nextAnchor) {
+        activeAnchor = nextAnchor
+        if (activeAnchor.matches('.live-profile')) {
+          skinClass.value = 'live-skin-normal-text'
+        } else if (activeAnchor.matches('.closedown-profile')) {
+          skinClass.value = 'live-skin-main-text'
+        } else {
+          skinClass.value = ''
+        }
+        activeAnchor.after(instance.$el)
+      }
+    }
+    childList(headerContainer, () => {
+      const nextHeader = dq(headerContainer, ':scope > .head-info-section')
+      if (header === nextHeader) {
+        return
+      }
+      headerObserver?.disconnect()
+      header = nextHeader
+      if (header) {
+        ;[headerObserver] = childListSubtree(header, updateAnchor)
+      }
+    })
   },
 })
