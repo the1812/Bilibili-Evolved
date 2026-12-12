@@ -305,7 +305,7 @@
     "type": "component",
     "name": "liveDanmakuSendbar",
     "displayName": "直播弹幕发送栏",
-    "description": "在直播的网页全屏和全屏模式状态下, 在底部显示弹幕栏.",
+    "description": "在直播的网页全屏状态下, 在底部控制栏显示弹幕发送栏.",
     "tags": [
       "live"
     ],
@@ -843,8 +843,8 @@
   {
     "type": "component",
     "name": "playerOnTopNew",
-    "displayName": "播放器置顶（新）",
-    "description": "原来的播放器置顶插件，现在已经不可用了，这是一个新的版本，可以在视频页面中将播放器放在页面最上方.",
+    "displayName": "播放器置顶",
+    "description": "在视频页面中将播放器放在页面最上方.",
     "author": [
       {
         "name": "RieN7",
@@ -865,18 +865,6 @@
     ],
     "fullRelativePath": "../../registry/dist/components/style/player-on-top-new.js",
     "fullAbsolutePath": "registry/dist/components/style/player-on-top-new.js"
-  },
-  {
-    "type": "component",
-    "name": "playerOnTop",
-    "displayName": "播放器置顶",
-    "description": "在视频页面中将播放器放在页面最上方.",
-    "tags": [
-      "style",
-      "video"
-    ],
-    "fullRelativePath": "../../registry/dist/components/style/player-on-top.js",
-    "fullAbsolutePath": "registry/dist/components/style/player-on-top.js"
   },
   {
     "type": "component",
@@ -1683,7 +1671,7 @@
     "type": "component",
     "name": "videoDefaultLocation",
     "displayName": "视频页默认定位",
-    "description": "打开视频/番剧时自动定位到指定位置\n\n位置：距离页面顶部的像素距离\\\n默认位置：打开视频时自动定位到此处\\\n位置测试：查看、调整当前页面所在位置\n\n当前版本限制默认位置的最大值为 4000。\\\n若有其他希望支持的页面，请提交反馈。\\\n脚本不会等待评论完全加载，因此较大的默认位置将无法正确定位。",
+    "description": "打开视频/番剧时自动定位到指定位置\n\n位置：距离页面顶部的像素距离\\\n默认位置：打开视频时自动定位到此处\\\n位置测试：查看、调整当前页面所在位置\n\n当前版本限制默认位置的最大值为 4000。\\\n若有其他希望支持的页面，请提交反馈。\\\n页面高度不足时会等待内容加载，最多约 30 秒，超过后较大的默认位置将无法正确定位。",
     "tags": [
       "video"
     ],
