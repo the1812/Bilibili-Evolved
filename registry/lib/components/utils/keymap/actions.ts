@@ -1,6 +1,6 @@
 import { playerAgent } from '@/components/video/player-agent'
 import { getComponentSettings } from '@/core/settings'
-import { registerAndGetData } from '@/plugins/data'
+import { getData, registerAndGetData } from '@/plugins/data'
 import type { Options } from '.'
 import type { KeyBindingAction, KeyBindingActionContext, KeyEvent } from './bindings'
 import { getActiveElement, simulateClick } from '@/core/utils'
@@ -250,6 +250,7 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   },
   focusDanmakuInput: {
     displayName: '聚焦弹幕输入框',
+    ignoreFocus: false,
     run: () => {
       const input = playerAgent.query.bilibiliPlayer
         .sync()
@@ -316,6 +317,13 @@ export const builtInActions: Record<string, KeyBindingAction> = {
       }
       sendButton.click()
       return true
+    },
+  },
+  showLaunchBar: {
+    displayName: '显示搜索栏',
+    run: () => {
+      const [toggle] = getData('launchBar.toggle') as [toggle?: () => Promise<void>]
+      return toggle?.()
     },
   },
   seekBegin: {

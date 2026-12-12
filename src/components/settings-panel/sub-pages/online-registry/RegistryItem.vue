@@ -37,10 +37,7 @@
       <template #toast>
         <div v-if="descriptionOpened" class="online-registry-item-details">
           <FeatureAuthors :author="item.author" />
-          <ComponentDescription
-            :component-data="{ description: item.description }"
-            @hook:updated="updateDescriptionPosition"
-          />
+          <ComponentDescription :component-data="item" @hook:updated="updateDescriptionPosition" />
         </div>
       </template>
     </MiniToast>
