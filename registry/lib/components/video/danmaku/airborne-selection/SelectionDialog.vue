@@ -533,7 +533,7 @@ defineExpose({ selectNextAirborne })
       cursor: pointer;
 
       &:hover {
-        color: #00a1d6;
+        color: #36b92b;
       }
     }
   }
@@ -550,7 +550,7 @@ defineExpose({ selectNextAirborne })
     }
 
     &.is-selected .airborne-item-fill {
-      background: #5ccf8f;
+      background: #3c8e60;
     }
 
     .airborne-item-bg {
