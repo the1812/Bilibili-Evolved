@@ -3,14 +3,16 @@
     id="be-video-filter-presets"
     ref="panel"
     class="be-video-filter-menu-presets"
-    popover="manual"
     role="dialog"
     aria-labelledby="be-video-filter-title"
     @click.stop
+    @contextmenu.stop
+    @dblclick.stop
+    @keydown.stop
   >
     <div class="be-video-filter-header">
       <strong id="be-video-filter-title">视频滤镜</strong>
-      <button type="button" class="be-video-filter-dismiss" aria-label="关闭面板" @click="close">
+      <button type="button" class="be-video-filter-dismiss" aria-label="关闭面板" @click="dismiss">
         <VIcon icon="mdi-close" :size="18" />
       </button>
     </div>
@@ -32,7 +34,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 import { playerAgent } from '@/components/video/player-agent'
-import { sizeChange } from '@/core/observer'
+import { childListSubtree } from '@/core/observer'
 import { VIcon } from '@/ui'
 
 const props = defineProps<{
@@ -49,8 +51,15 @@ let openListeners: AbortController | undefined
 const close = () => {
   openListeners?.abort()
   openListeners = undefined
-  panel.value?.hidePopover()
+  panel.value?.remove()
   props.trigger.setAttribute('aria-expanded', 'false')
+}
+
+const dismiss = () => {
+  close()
+  if (props.trigger.isConnected) {
+    props.trigger.focus({ preventScroll: true })
+  }
 }
 
 const toggle = () => {
@@ -63,22 +72,17 @@ const toggle = () => {
   if (!element || !area || !props.state.available) {
     return
   }
-  const position = () => {
-    const { left, top, width, height } = area.getBoundingClientRect()
-    element.style.left = `${left + width / 2}px`
-    element.style.top = `${top + height / 2}px`
-    element.style.maxWidth = `${Math.max(0, width - 16)}px`
-  }
-  position()
-  element.showPopover()
+  area.appendChild(element)
   props.trigger.setAttribute('aria-expanded', 'true')
   element.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true })
   openListeners = new AbortController()
   const { signal } = openListeners
-  const [observer] = sizeChange(area, position)
+  const [observer] = childListSubtree(document.body, () => {
+    if (!element.isConnected) {
+      close()
+    }
+  })
   signal.addEventListener('abort', () => observer.disconnect(), { once: true })
-  window.addEventListener('resize', position, { signal })
-  window.addEventListener('scroll', position, { capture: true, signal })
   document.addEventListener(
     'click',
     event => {
@@ -93,11 +97,12 @@ const toggle = () => {
     'keydown',
     event => {
       if (event.key === 'Escape') {
-        close()
-        props.trigger.focus()
+        event.preventDefault()
+        event.stopPropagation()
+        dismiss()
       }
     },
-    { signal },
+    { capture: true, signal },
   )
 }
 

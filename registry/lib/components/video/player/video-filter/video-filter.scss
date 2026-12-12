@@ -1,17 +1,29 @@
-html[data-be-video-filter='smart-darken'] .bpx-player-video-wrap video {
-  filter: invert(1) hue-rotate(180deg);
+html[data-be-video-filter='hue-compensation'] .bpx-player-video-wrap {
+  video,
+  bwp-video {
+    filter: invert(1) hue-rotate(180deg);
+  }
 }
 
-html[data-be-video-filter='invert'] .bpx-player-video-wrap video {
-  filter: invert(1);
+html[data-be-video-filter='invert'] .bpx-player-video-wrap {
+  video,
+  bwp-video {
+    filter: invert(1);
+  }
 }
 
-html[data-be-video-filter='grayscale'] .bpx-player-video-wrap video {
-  filter: grayscale(1);
+html[data-be-video-filter='grayscale'] .bpx-player-video-wrap {
+  video,
+  bwp-video {
+    filter: grayscale(1);
+  }
 }
 
-html[data-be-video-filter='custom'] .bpx-player-video-wrap video {
-  filter: brightness(var(--be-video-filter-brightness)) contrast(var(--be-video-filter-contrast));
+html[data-be-video-filter='custom'] .bpx-player-video-wrap {
+  video,
+  bwp-video {
+    filter: brightness(var(--be-video-filter-brightness)) contrast(var(--be-video-filter-contrast));
+  }
 }
 
 html[data-be-video-filter] .be-video-control-bar-extend [data-name='videoFilter'] .be-icon {
@@ -19,24 +31,29 @@ html[data-be-video-filter] .be-video-control-bar-extend [data-name='videoFilter'
 }
 
 .be-video-filter-menu-presets {
-  position: fixed;
-  inset: auto;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 999;
   transform: translate(-50%, -50%);
   box-sizing: border-box;
   width: max-content;
-  margin: 0;
-  padding: 10px 12px 12px;
-  border: 1px solid var(--be-color-border, #fff3);
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  overflow: auto;
   border-radius: 8px;
-  background: var(--be-color-panel-bg, #252525);
-  color: var(--be-color-text, #fff);
+  background: rgba(33, 33, 33, 0.9);
+  color: #fff;
   font-size: 14px;
+  line-height: 1.5;
 
   .be-video-filter-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 8px;
+    gap: 12px;
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   }
 
   button {
@@ -48,7 +65,7 @@ html[data-be-video-filter] .be-video-control-bar-extend [data-name='videoFilter'
     cursor: pointer;
 
     &:hover {
-      background: #8884;
+      background: rgba(255, 255, 255, 0.16);
     }
 
     &:focus-visible {
@@ -58,30 +75,39 @@ html[data-be-video-filter] .be-video-control-bar-extend [data-name='videoFilter'
   }
 
   .be-video-filter-dismiss {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
     width: 28px;
     height: 28px;
-    font-size: 20px;
-    line-height: 1;
+    padding: 0;
   }
 
   .be-video-filter-choices {
     display: flex;
-    gap: 4px;
-    overflow-x: auto;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 12px 12px;
 
     button {
       flex: none;
-      padding: 7px 12px;
+      padding: 6px 12px;
       white-space: nowrap;
-      background-color: #8882;
+      background-color: rgba(255, 255, 255, 0.1);
 
-      &:hover {
-        background-color: #8884;
+      &:hover:not(:disabled) {
+        background-color: rgba(255, 255, 255, 0.16);
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
       }
 
       &[aria-pressed='true'] {
-        color: var(--foreground-color);
-        background-color: var(--theme-color);
+        color: var(--foreground-color, #fff);
+        background-color: var(--theme-color, #00a1d6);
         font-weight: 600;
       }
     }

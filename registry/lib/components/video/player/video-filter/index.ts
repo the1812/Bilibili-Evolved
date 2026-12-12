@@ -14,46 +14,100 @@ import { addBpxMenuItem } from './context-menu'
 import VideoFilterPanel from './VideoFilterPanel.vue'
 
 enum FilterMode {
-  SmartDarken = '智能暗化',
+  HueCompensation = '色相补偿',
   Invert = '纯反色',
   Grayscale = '灰度',
   Custom = '自定义',
 }
 
-type VideoFilterState = { mode: FilterMode; enabled: boolean }
+const legacyHueMode = '智能暗化'
+type StoredMode = FilterMode | typeof legacyHueMode
+type StoredFilter = StoredMode | true | { mode: StoredMode; enabled: boolean } | null | undefined
 
 type Options = {
   mode: FilterMode
   brightness: number
   contrast: number
-  enabledVideos: Record<string, true | VideoFilterState>
+  enabledVideos: Record<string, FilterMode>
 }
 
 const componentName = 'videoFilter'
 const displayName = '视频滤镜'
 const modeNames: Record<FilterMode, string> = {
-  [FilterMode.SmartDarken]: 'smart-darken',
+  [FilterMode.HueCompensation]: 'hue-compensation',
   [FilterMode.Invert]: 'invert',
   [FilterMode.Grayscale]: 'grayscale',
   [FilterMode.Custom]: 'custom',
 }
 const brightnessProperty = '--be-video-filter-brightness'
 const contrastProperty = '--be-video-filter-contrast'
-const optionNames = ['mode', 'brightness', 'contrast', 'enabledVideos']
+const optionNames = ['brightness', 'contrast', 'enabledVideos']
 const getOptions = () => getComponentSettings<Options>(componentName).options
 let videoKey: string | undefined
+let lastMode: FilterMode | undefined
 let videoListener: AbortController | undefined
 const panelState = reactive({ selection: false as FilterMode | false, available: false })
 
-const getVideoFilter = (): VideoFilterState => {
-  const { mode, enabledVideos } = getOptions()
-  const saved = videoKey ? enabledVideos[videoKey] : undefined
-  return saved && saved !== true ? saved : { mode, enabled: saved === true }
+const isValidMode = (mode: unknown): mode is FilterMode =>
+  typeof mode === 'string' && Object.prototype.hasOwnProperty.call(modeNames, mode)
+
+const normalizeMode = (mode: unknown): FilterMode => {
+  if (mode === legacyHueMode) {
+    return FilterMode.HueCompensation
+  }
+  return isValidMode(mode) ? mode : FilterMode.HueCompensation
 }
 
-const setVideoFilter = (state: VideoFilterState) => {
-  if (videoKey) {
-    getOptions().enabledVideos[videoKey] = state
+const migrateOptions = () => {
+  const options = getOptions()
+  const mode = normalizeMode(options.mode)
+  if (options.mode !== mode) {
+    options.mode = mode
+  }
+
+  if (
+    !options.enabledVideos ||
+    typeof options.enabledVideos !== 'object' ||
+    Array.isArray(options.enabledVideos)
+  ) {
+    options.enabledVideos = {}
+    return
+  }
+
+  const entries = Object.entries<StoredFilter>(options.enabledVideos)
+  if (entries.some(([, saved]) => !isValidMode(saved))) {
+    const enabledVideos: Options['enabledVideos'] = {}
+    for (const [key, saved] of entries) {
+      if (saved === true) {
+        enabledVideos[key] = mode
+      } else if (typeof saved === 'string') {
+        enabledVideos[key] = normalizeMode(saved)
+      } else if (saved && typeof saved === 'object' && saved.enabled) {
+        enabledVideos[key] = normalizeMode(saved.mode)
+      }
+    }
+    options.enabledVideos = enabledVideos
+  }
+}
+
+const setVideoFilter = (mode: FilterMode | false) => {
+  if (!videoKey) {
+    return
+  }
+  const options = getOptions()
+  if (
+    !options.enabledVideos ||
+    typeof options.enabledVideos !== 'object' ||
+    Array.isArray(options.enabledVideos)
+  ) {
+    options.enabledVideos = {}
+  }
+  const { enabledVideos } = options
+  if (mode) {
+    enabledVideos[videoKey] = mode
+  } else if (enabledVideos[videoKey]) {
+    lastMode = isValidMode(enabledVideos[videoKey]) ? enabledVideos[videoKey] : undefined
+    delete enabledVideos[videoKey]
   }
 }
 
@@ -66,8 +120,10 @@ const toggleButton = {
     if (!videoKey) {
       return
     }
-    const { mode, enabled } = getVideoFilter()
-    setVideoFilter({ mode, enabled: !enabled })
+    const { mode, enabledVideos } = getOptions()
+    const currentMode = enabledVideos?.[videoKey]
+    const enabled = isValidMode(currentMode)
+    setVideoFilter(enabled ? false : lastMode ?? normalizeMode(mode))
     Toast.info(enabled ? '已关闭当前视频的滤镜' : '已开启当前视频的滤镜', displayName, 2000)
   },
 }
@@ -80,20 +136,29 @@ const clearFilter = () => {
 }
 
 const applyFilter = () => {
-  const { brightness, contrast } = getOptions()
-  const { mode, enabled } = getVideoFilter()
-  toggleButton.displayName = enabled ? `关闭视频滤镜（${mode}）` : '开启视频滤镜'
-  panelState.selection = enabled && mode
+  const { brightness, contrast, enabledVideos } = getOptions()
+  const rawMode = videoKey ? enabledVideos?.[videoKey] : undefined
+  const mode = isValidMode(rawMode) ? rawMode : undefined
+  toggleButton.displayName = mode ? `关闭视频滤镜（${mode}）` : '开启视频滤镜'
+  panelState.selection = mode ?? false
   panelState.available = Boolean(videoKey)
-  if (!enabled) {
+  if (!mode) {
+    clearFilter()
+    return
+  }
+  const modeName = modeNames[mode]
+  if (!modeName) {
     clearFilter()
     return
   }
   const root = document.documentElement
-  root.dataset.beVideoFilter = modeNames[mode] ?? modeNames[FilterMode.SmartDarken]
+  root.dataset.beVideoFilter = modeName
   if (mode === FilterMode.Custom) {
     root.style.setProperty(brightnessProperty, `${brightness}%`)
     root.style.setProperty(contrastProperty, `${contrast}%`)
+  } else {
+    root.style.removeProperty(brightnessProperty)
+    root.style.removeProperty(contrastProperty)
   }
 }
 
@@ -110,33 +175,22 @@ const registerMenu = (signal: AbortSignal) => {
       render: create =>
         create(VideoFilterPanel, {
           props: { trigger, modes: Object.values(FilterMode), state: panelState },
-          on: {
-            select: (selection: FilterMode | false) => {
-              setVideoFilter({
-                mode: selection || getVideoFilter().mode,
-                enabled: Boolean(selection),
-              })
-            },
-          },
+          on: { select: setVideoFilter },
         }),
     }),
   )
   trigger.setAttribute('aria-controls', panel.$el.id)
-  trigger.addEventListener('keydown', event => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      trigger.click()
-    }
-  })
-  document.body.appendChild(panel.$el)
-  signal.addEventListener(
-    'abort',
-    () => {
-      panel.$destroy()
-      panel.$el.remove()
+  trigger.addEventListener(
+    'keydown',
+    event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        trigger.click()
+      }
     },
-    { once: true },
+    { signal },
   )
+  signal.addEventListener('abort', () => panel.$destroy(), { once: true })
 
   addBpxMenuItem(trigger, signal)
 }
@@ -145,6 +199,7 @@ const enable = () => {
   if (videoListener) {
     return
   }
+  migrateOptions()
   videoListener = new AbortController()
   const { signal } = videoListener
   optionNames.forEach(name => addComponentListener(`${componentName}.${name}`, applyFilter))
@@ -154,7 +209,11 @@ const enable = () => {
       if (signal.aborted) {
         return
       }
-      videoKey = cid && !Array.isArray(cid) ? `cid:${cid}` : undefined
+      const nextVideoKey = cid && !Array.isArray(cid) ? `cid:${cid}` : undefined
+      if (videoKey !== nextVideoKey) {
+        lastMode = undefined
+        videoKey = nextVideoKey
+      }
       applyFilter()
     },
     { signal },
@@ -175,7 +234,7 @@ export const component = defineComponentMetadata<Options>({
   options: {
     mode: {
       displayName: '默认滤镜模式',
-      defaultValue: FilterMode.SmartDarken,
+      defaultValue: FilterMode.HueCompensation,
       dropdownEnum: FilterMode,
     },
     brightness: {
@@ -199,6 +258,8 @@ export const component = defineComponentMetadata<Options>({
     videoListener?.abort()
     videoListener = undefined
     videoKey = undefined
+    lastMode = undefined
+    panelState.selection = false
     panelState.available = false
     optionNames.forEach(name => removeComponentListener(`${componentName}.${name}`, applyFilter))
     clearFilter()
