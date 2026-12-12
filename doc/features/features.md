@@ -269,7 +269,7 @@
 
 **GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/live/danmaku-sendbar.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/live/danmaku-sendbar.js)
 
-在直播的网页全屏和全屏模式状态下, 在底部显示弹幕栏.
+在直播的网页全屏状态下, 在底部控制栏显示弹幕发送栏.
 
 ### [直播前后台音量自动调节](../../registry/dist/components/live/front-back-volume.js)
 `frontBackVolume`
@@ -746,7 +746,7 @@
 - 背景颜色: 页面底色, 默认为纯黑 `#000000`.
 - 背景图片: 默认使用 B 站动态页背景. 可在额外选项中填写图片链接 (失焦生效), 或选择不超过 1024 KiB 的本地图片; 点击「清除」可仅保留背景颜色.
 
-### [播放器置顶（新）](../../registry/dist/components/style/player-on-top-new.js)
+### [播放器置顶](../../registry/dist/components/style/player-on-top-new.js)
 `playerOnTopNew`
 
 **jsDelivr:** [`Stable`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@master/registry/dist/components/style/player-on-top-new.js) / [`Preview`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@preview/registry/dist/components/style/player-on-top-new.js)
@@ -754,15 +754,6 @@
 **GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/style/player-on-top-new.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/style/player-on-top-new.js)
 
 作者: [@RieN7](https://github.com/rien7), [@ZiuChen](https://github.com/ZiuChen), [@LockRim](https://github.com/LockRim)
-
-原来的播放器置顶插件，现在已经不可用了，这是一个新的版本，可以在视频页面中将播放器放在页面最上方.
-
-### [播放器置顶](../../registry/dist/components/style/player-on-top.js)
-`playerOnTop`
-
-**jsDelivr:** [`Stable`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@master/registry/dist/components/style/player-on-top.js) / [`Preview`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@preview/registry/dist/components/style/player-on-top.js)
-
-**GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/style/player-on-top.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/style/player-on-top.js)
 
 在视频页面中将播放器放在页面最上方.
 
@@ -1535,7 +1526,7 @@ B 站的搜索结果由两部分混排: 按关键词搜到的视频, 以及不�
 
 当前版本限制默认位置的最大值为 4000。\
 若有其他希望支持的页面，请提交反馈。\
-脚本不会等待评论完全加载，因此较大的默认位置将无法正确定位。
+页面高度不足时会等待内容加载，最多约 30 秒，超过后较大的默认位置将无法正确定位。
 
 ### [下载视频](../../registry/dist/components/video/download.js)
 `downloadVideo`
