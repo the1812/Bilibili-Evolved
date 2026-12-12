@@ -26,6 +26,7 @@ export const presetBase: Record<string, string> = {
   ...lodash.fromPairs(lodash.range(1, 10).map(i => [`seekProgress${i}0`, `digit${i}`])),
   sendComment: 'ctrl enter',
   showLaunchBar: '/',
+  refreshLive: 'r',
 }
 export const builtInPresets: Record<string, Record<string, string>> = {
   Default: {},
