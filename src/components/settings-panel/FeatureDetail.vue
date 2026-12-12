@@ -127,7 +127,7 @@ onUnmounted(() => removeComponentListener('settingsPanel.devMode', updateDevMode
     }
   }
   &-description {
-    padding: 6px 12px;
+    padding: 0 12px 6px;
   }
   &-tags {
     @include h-center();
@@ -154,8 +154,13 @@ onUnmounted(() => removeComponentListener('settingsPanel.devMode', updateDevMode
     padding: 0 12px 0;
     color: var(--be-color-muted, #888);
     line-height: 20px;
-    .component-detail-commit {
-      @include h-center(4px);
+    .component-detail-metadata-row {
+      @include h-center(2px);
+      transform: translateX(-2px);
+    }
+    .component-detail-internal-name > .be-icon {
+      box-sizing: content-box;
+      padding: 1px;
     }
     .commit-warning {
       color: #ff9800;

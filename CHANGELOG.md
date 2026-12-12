@@ -1,5 +1,100 @@
 <!-- spell-checker: disable -->
 # 更新日志
+## v2.12.1-preview
+`2026-12-12`
+
+> 包含 [v2.12.1](https://github.com/the1812/Bilibili-Evolved/releases/tag/v2.12.1) 的所有更新内容.
+
+✨新增
+- 新增组件 `仪表盘首页`, 可自定义首页标签页的顺序、卡片布局和日期分组. (PR #5910 by [aoi](https://github.com/ajtn123))
+- 新增组件 `专栏漫画模式`, 从专栏右侧工具栏打开阅读器, 以单页或双页浏览正文图片.
+- 新增组件 `视频旋转`, 点击控制栏按钮逆时针旋转 90°, 也可在 `快捷键扩展` 中绑定快捷键. (#2010, #5924, PR #5926 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 新增组件 `up切换栏搜索框`, 在动态首页按名称搜索全部已关注的 UP 主. (PR #5870 by [QiuLiang-99](https://github.com/QiuLiang-99))
+- 新增组件 `搜索关注 UP 主高亮`, 高亮搜索结果中已关注 UP 主的视频和专栏. (#5909, PR #5916 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 新增组件 `评论区 UID 显示`, 在评论区显示用户的 UID. (#5849, PR #5895 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 新增组件 `自定义用户标签`, 在个人空间和黑名单管理页给用户添加彩色标签. (PR #5953 by [mjysci](https://github.com/mjysci))
+- 新增组件 `直播重复弹幕合并膨胀`, 合并相同的滚动弹幕, 显示重复次数并放大文字和表情. (PR #5899 by [ysl](https://github.com/ysl-ovo))
+- `动态过滤器` 支持过滤个人空间的动态. (#5670, PR #5962 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- `启用视频截图` 和 `启用直播截图` 支持选择 PNG、JPG 或 WebP 保存格式. (#4700, PR #5959 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- `下载视频 - aria2 输出支持` 的 RPC 预设路径支持文件命名变量, 可按 UP 主、合集和子合集等自动分目录. (#5891, PR #5894 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- `深色模式` 新增跟随系统和计划时段两种模式, 直播页仍跟随 b 站主题. 另调整了大会员、漫画和风纪委员会页面的主题适配. (#5902, PR #5904 by [司城 ユヅキ](https://github.com/WhiteTeal55), PR #5951 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 通用设置新增 `覆盖原生主题色`, 默认开启, 让更多页面元素使用脚本主题色.
+
+🐛修复
+- `直播弹幕助手 (+1 & 收藏)` 适配新版直播间的发送按钮. (#5925, #5967, PR #5936 by [oooolcepsed](https://github.com/cccccccccooool))
+
+☕开发者相关
+- 组件选项可通过 `description` 提供简短的行内 Markdown 说明.
+- 移除通用设置中的 `更新源` 选项, 功能库直接使用脚本的 CDN.
+
+## v2.12.1
+`2026-12-12`
+
+<details>
+<summary>正式版用户将获得 v2.11.5-preview ~ v2.12.0-preview 的所有改动, 点击展开查看</summary>
+
+✨新增
+- 新增组件 `禁止视频可见性检测`, 阻止视频自动切换到仅音频模式, 避免从后台切回来时卡顿. (#5556, PR #5818 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 新增组件 `搜索结果过滤`, 隐藏搜索结果中与关键词无关的视频, 并在结果上方显示过滤数量, 点击可临时显示被隐藏的视频. (PR #5820 by [Adams](https://github.com/Zichao-xu))
+- 新增组件 `屏蔽消息/动态红点`, 屏蔽顶部导航栏右上角「消息」「动态」入口的红点角标. (PR #5826 by [Tang Kuku](https://github.com/TangKuku9))
+- `自定义顶栏` 的动态弹窗新增 `订阅` 标签页, 汇总订阅的合集与收藏夹的最新更新. 稍后再看弹窗支持显示番剧名、剧集文字和当前集封面, 并改进弹窗悬停交互与按需加载. (#5072, PR #5798 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- `自定义动态页内容宽度` 支持像素与视口百分比两种单位, 新增选项面板与小组件, 可直接输入或切换宽度单位. (#5440, PR #5815 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- `下载视频` 支持选择普通 AAC、杜比或 FLAC 音频. FLAC 音频默认使用与实际封装一致的 `.m4a` 扩展名, 并修正 `WASM 混流输出` 生成 MP4 时 E-AC-3 环绕声音轨的声道数. (#5396, PR #5817 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- `BV 号转换` 支持复制带封面的 HTML 或 Markdown 链接, 并可同时附带视频标题. (#4327)
+- `评论区评论排序` 的悬浮面板随深色模式自动切换配色, 并调整按钮间距. (#5809, PR #5828 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 新增插件 `自定义顶栏 - 本地历史搜索`, 把顶栏"历史"弹窗的搜索替换为本地历史库检索. (PR #5811 by [心雨兰](https://github.com/xinyulan810))
+- 新增组件 `直播弹幕发送检测`, 支持检测直播弹幕发送结果，在系统过滤或直播间屏蔽时提示失败原因和弹幕内容. (PR #5823 by [郭嘉](https://github.com/mengguojia))
+- 新增组件 `AB 区段循环播放`, 可在播放器上标记 A / B 两点并循环播放, 在进度条上显示标记, 也可通过 `快捷键扩展` 设置标记和退出循环. (#5837, PR #5838 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 新增组件 `动态视频瀑布流`, 在动态页以瀑布流布局展示视频动态. (PR #5848 by [TianMiao](https://github.com/tianmiao8152))
+- 新增组件 `仅听视频`, 可通过播放器控制栏切换, 停止下载视频分片并保留音频、弹幕和字幕. (PR #5850 by [Weidows](https://github.com/Weidows))
+- 新增组件 `播放器弹出菜单改为点击展开`, 支持点击展开画质、倍速、字幕等菜单, 可分别恢复各控件的悬停行为. (PR #5853 by [tangentyh](https://github.com/tangentyh))
+- 新增组件 `多语言链接重定向`, 支持将带语言前缀的 b 站链接重定向到对应的主站页面. (#5824, PR #5858 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 恢复曾经废弃的 `动态翻译` 和 `评论翻译`, 基于 b 站提供的 Index-Translate 服务打造, 也可以通过内置的 `AI 模型配置` 设置其他模型. 同时调整了深色模式下楼中楼评论译文的颜色. (PR #5952 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- `自定义顶栏 - 深色模式开关` 支持无需刷新切换, 并同步 b 站原生主题状态. (PR #5832 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- `评论区评论排序` 的悬浮面板支持最小化和恢复, 并处理了 Enter 键与评论输入框的冲突. (PR #5851 by [grcOvO](https://github.com/koagaroon))
+- `下载视频` 支持区分 Akamaized 视频源, 并在使用非偏好源时提醒. 同时改进 StreamSaver 的请求失败提示, 修复 `WASM 混流输出` 获取 DASH 视频时的范围请求. (#5857, PR #5859 by [LainIO24](https://github.com/lainio24))
+
+🐛修复
+- 修复 `自定义首页换一换数量` 在新版首页失效的问题. (#5812, PR #5810 by [风间千雪](https://github.com/ChiyukiKazama))
+
+☕开发者相关
+- 直播播放器新增控制栏 API.
+- Player Agent 新增设置弹幕状态的 API.
+- 新增 AI 模型服务与翻译接口.
+- Toast 支持警告类型.
+
+</details>
+
+🐛修复
+- 修复设置面板中组件开关状态不更新及关联功能列表项高度异常的问题. (#5900)
+- 修复卸载组件时缺少确认提示的问题. (PR #5938 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 修复带有 `/zh-Hans/`、`/en/` 等语言前缀的链接无法匹配部分功能的问题. (#5892, PR #5893 by [Whalko](https://github.com/RtYkk))
+- `清爽首页` 不再请求已隐藏的原版推荐流, 修复隐藏分区栏后底部留白和分区视频加载失败的问题. (#4769, #5911, #5931, PR #5886 by [司城 ユヅキ](https://github.com/WhiteTeal55), PR #5913 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 修复 `自定义顶栏` 搜索联想和收藏夹搜索的关键词编码问题. (#2872, PR #5948 by [yousizaitianqiong](https://github.com/yousizaitianqiong))
+- 修复 `动态过滤器` 无法过滤番剧合集动态、设置面板加载超时的问题, 并完善关键词折叠提示. (#5905, PR #5908 by [司城 ユヅキ](https://github.com/WhiteTeal55), PR #5949 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- `快速收起评论` 适配新版直播间的动态和评论区. (PR #5906 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 修复 `评论内容替换` 因评论区渲染时机不同而失效的问题. (#5387, PR #5872 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 修复 `评论区IP属地显示` 在音频区失效的问题. (PR #5896 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 修复 `评论区评论排序` 在视频列表、合集和活动页不生效的问题. (#5917, PR #5920 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 修复 `快捷键扩展` 等功能长按按键时重复触发、没有播放器时仍拦截前进键及设置面板滚轮穿透的问题. (#5937, PR #5933 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 修复 `自定义弹幕切换行为` 状态不同步及长按 D 键时触发播放器原生弹幕开关的问题. (PR #5879 by [司城 ユヅキ](https://github.com/WhiteTeal55), PR #5945 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 旧版 `播放器置顶` 已废弃, `播放器置顶（新）` 更名为 `播放器置顶`, 适配合集类页面并调整标题和宽屏模式下的间距. (#4906, PR #5882 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 修复 `视频页默认定位` 在刷新、后台打开及番剧、课程、活动页失效的问题, 页面高度不足时最多等待约 30 秒. (#4994, PR #5883 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 修复鼠标中键打开视频时 `新视频永远从头开始` 不生效的问题. (#5942, PR #5946 by [Earchaut](https://github.com/Earchaut))
+- 修复视频和番剧播放器控制栏中脚本按钮的缩放、间距和对齐问题. (#5192, PR #5957 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- `删除视频弹窗` 适配新版弹窗. (#5939, PR #5940 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 修复 `下载视频` 无法获取部分视频的最高画质、批量下载没有正片的番剧时出错的问题. (#5437, #5954, PR #5874 by [司城 ユヅキ](https://github.com/WhiteTeal55), PR #5955 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- `直播弹幕发送栏` 适配新版直播间, 修复发送栏遮挡右侧按钮、控制栏偶尔不自动隐藏和长按回车重复发送的问题. (#5880, PR #5881 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 修复 `直播间网页全屏自适应` 的聊天面板布局、榜单文字溢出和拖拽条偏移问题. (PR #5915 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 修复 `直播显示分区信息` 在新版直播间失效的问题. (#5930, PR #5914 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+- 修复隐藏直播首页播放器时推荐卡片被拉伸的问题. (#5958, PR #5961 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+
+☕开发者相关
+- DevClient 调试时会保存组件设置.
+- `allMutations` 注册时将立即执行一次回调, 增加 `removeAllMutationsCallback` 支持移除回调.
+- 快捷键动作可以返回 `false` 表示未执行, 也可通过 `allowRepeat` 允许长按连续触发.
+- 更新贡献指南和 PR 检查流程. (PR #5929 by [司城 ユヅキ](https://github.com/WhiteTeal55))
+
 ## v2.12.0-preview
 `2026-11-16`
 

@@ -1,6 +1,6 @@
 import { playerAgent } from '@/components/video/player-agent'
 import { getComponentSettings } from '@/core/settings'
-import { registerAndGetData } from '@/plugins/data'
+import { getData, registerAndGetData } from '@/plugins/data'
 import type { Options } from '.'
 import type { KeyBindingAction, KeyBindingActionContext, KeyEvent } from './bindings'
 import { getActiveElement, simulateClick } from '@/core/utils'
@@ -58,6 +58,7 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   volumeUp: {
     displayName: '增加音量',
     ignoreFocus: false,
+    allowRepeat: true,
     run: () => {
       const speedHint = playerAgent.query.playerArea
         .sync()
@@ -77,6 +78,7 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   volumeDown: {
     displayName: '降低音量',
     ignoreFocus: false,
+    allowRepeat: true,
     run: () => {
       const speedHint = playerAgent.query.playerArea
         .sync()
@@ -188,12 +190,13 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   },
   jumpBackward: {
     displayName: '倒退',
+    allowRepeat: true,
     run: () => playerAgent.changeTime(-5),
   },
   jumpForward: {
     displayName: '前进',
+    allowRepeat: () => !getComponentSettings<Options>('keymap').options.enableLongPressSpeed,
     run: (() => {
-      let activeCode: string = null
       let timer: number = null
       let originalPlaybackRate: number = null
 
@@ -204,19 +207,20 @@ export const builtInActions: Record<string, KeyBindingAction> = {
         if (originalPlaybackRate !== null) {
           playerAgent.nativeApi?.setPlaybackRate(originalPlaybackRate)
         }
-        activeCode = null
         timer = null
         originalPlaybackRate = null
       }
 
       return ({ event }: KeyBindingActionContext) => {
-        if (activeCode !== null) {
-          return true
-        }
         if (!getComponentSettings<Options>('keymap').options.enableLongPressSpeed) {
           return playerAgent.changeTime(5)
         }
-        activeCode = event.code
+        if (timer !== null || originalPlaybackRate !== null) {
+          return true
+        }
+        if (!playerAgent.nativeApi || !playerAgent.query.video.element.sync()) {
+          return null
+        }
         event.onRelease(({ cancelled }) => {
           const isShortPress = timer !== null
           reset()
@@ -250,6 +254,7 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   },
   focusDanmakuInput: {
     displayName: '聚焦弹幕输入框',
+    ignoreFocus: false,
     run: () => {
       const input = playerAgent.query.bilibiliPlayer
         .sync()
@@ -316,6 +321,13 @@ export const builtInActions: Record<string, KeyBindingAction> = {
       }
       sendButton.click()
       return true
+    },
+  },
+  showLaunchBar: {
+    displayName: '显示搜索栏',
+    run: () => {
+      const [toggle] = getData('launchBar.toggle') as [toggle?: () => Promise<void>]
+      return toggle?.()
     },
   },
   seekBegin: {

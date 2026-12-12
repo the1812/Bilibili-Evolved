@@ -45,6 +45,8 @@ async function loadFFmpeg() {
   toast.close()
 }
 
+const httpInit = { headers: { range: 'bytes=0-' } }
+
 async function single(
   name: string,
   videoUrl: string,
@@ -60,8 +62,8 @@ async function single(
 
   const progress = toastProgress(toast)
   const [video, audio] = await Promise.all([
-    httpGet(videoUrl, progress(0, '正在下载视频流')),
-    httpGet(audioUrl, progress(1, '正在下载音频流')),
+    httpGet(videoUrl, progress(0, `正在下载视频流`), httpInit),
+    httpGet(audioUrl, progress(1, `正在下载音频流`), httpInit),
   ])
 
   let cover: Uint8Array
@@ -127,8 +129,12 @@ export async function run(
     action.extraOnlineAssets = extraOnlineAssetsForBrowser
   }
 
-  const { dashAudioExtension, dashFlacAudioExtension, dashVideoExtension } =
-    getComponentSettings<Options>('downloadVideo').options
+  const {
+    dashAudioExtension,
+    dashFlacAudioExtension,
+    dashDolbyAudioExtension,
+    dashVideoExtension,
+  } = getComponentSettings<Options>('downloadVideo').options
 
   for (let i = 0; i < pages.length; i++) {
     const page = pages[i]
@@ -137,7 +143,9 @@ export async function run(
       !(
         page.fragments.length === 2 &&
         video.extension === dashVideoExtension &&
-        (audio.extension === dashAudioExtension || audio.extension === dashFlacAudioExtension)
+        (audio.extension === dashAudioExtension ||
+          audio.extension === dashFlacAudioExtension ||
+          audio.extension === dashDolbyAudioExtension)
       )
     ) {
       throw new Error('仅支持 DASH 格式视频和音频')
@@ -160,7 +168,7 @@ export async function run(
       cover?.[i]?.url,
       <string>ffmetadata?.[i]?.data,
       outputType,
-      audio.extension === dashFlacAudioExtension,
+      audio.type === 'flacAudio',
       i + 1,
       pages.length,
     )

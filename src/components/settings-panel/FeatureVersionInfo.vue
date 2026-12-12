@@ -1,7 +1,12 @@
 <template>
-  <div v-if="feature.metadata.commitHash || showName" class="component-detail-internal-data">
-    <div v-if="feature.metadata.commitHash" class="component-detail-commit">
-      <span>Commit: {{ commitLabel }}</span>
+  <div
+    v-if="feature.metadata.author || feature.metadata.commitHash || showName"
+    class="component-detail-internal-data"
+  >
+    <FeatureAuthors :author="feature.metadata.author" class="component-detail-metadata-row" />
+    <div v-if="feature.metadata.commitHash" class="component-detail-metadata-row">
+      <VIcon icon="mdi-source-commit" :size="16" title="Commit" />
+      <span>{{ commitLabel }}</span>
       <VIcon
         v-if="commitWarning"
         icon="mdi-alert-circle-outline"
@@ -10,7 +15,10 @@
         :title="commitWarning"
       />
     </div>
-    <div v-if="showName" class="component-detail-internal-name">内部名称: {{ feature.name }}</div>
+    <div v-if="showName" class="component-detail-internal-name component-detail-metadata-row">
+      <VIcon icon="mdi-code-braces" :size="14" title="内部名称" />
+      <span>{{ feature.name }}</span>
+    </div>
   </div>
 </template>
 
@@ -19,6 +27,7 @@ import { computed } from 'vue'
 import { getFeatureUrl } from '@/core/feature-source'
 import { matchingUpdateBranches, meta } from '@/core/meta'
 import { VIcon } from '@/ui'
+import FeatureAuthors from './FeatureAuthors.vue'
 import { useComponentData } from './component-data'
 import type { SettingsFeature } from './settings-feature'
 

@@ -27,7 +27,7 @@ export interface CustomNavbarItemInit {
   active?: boolean
   /** `content`指定的内容mount之后要执行的代码 */
   contentMounted?: (item: CustomNavbarItem) => Promise<void> | void
-  /** 点击运行的代码段 */
+  /** 点击运行的代码段, 参数为点击事件 */
   clickAction?: ExecutableWithParameter<[MouseEvent]>
   /** 获取或设置提示数字, 将显示在顶部 */
   notifyCount?: number

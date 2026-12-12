@@ -4,6 +4,7 @@ export interface VideoCard {
   aid?: number
   bvid?: string
   epID?: number
+  url?: string
   title: string
   upID?: number
   upName: string
@@ -13,6 +14,8 @@ export interface VideoCard {
   duration?: number
   durationText: string
   playCount: string
+  pubTime?: string
+  pubTimeText?: string
   danmakuCount?: string
   dynamic?: string
   like?: string
