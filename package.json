@@ -54,7 +54,7 @@
     "fast-sass-loader": "^2.0.0",
     "glob": "^10.5.0",
     "memfs": "4.57.8",
-    "postcss": "^8.1.0",
+    "postcss": "^8.4.0",
     "postcss-loader": "^4.0.4",
     "postcss-preset-env": "^7.5.0",
     "prettier": "^2.8.3",
