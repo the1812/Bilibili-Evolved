@@ -38,22 +38,30 @@ html[data-be-video-filter] .be-video-control-bar-extend [data-name='videoFilter'
   transform: translate(-50%, -50%);
   box-sizing: border-box;
   width: max-content;
+  min-width: 320px;
   max-width: calc(100% - 16px);
   max-height: calc(100% - 16px);
   overflow: auto;
   border-radius: 8px;
-  background: rgba(33, 33, 33, 0.9);
-  color: #fff;
+  background: var(--be-color-panel-bg, #333);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  color: var(--be-color-text-title, #fff);
   font-size: 14px;
   line-height: 1.5;
 
   .be-video-filter-header {
+    position: relative;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 8px 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 48px;
+    border-bottom: 1px solid var(--be-color-card-border, rgb(255 255 255 / 12%));
+
+    strong {
+      font-size: 16px;
+      font-weight: 600;
+    }
   }
 
   button {
@@ -65,7 +73,7 @@ html[data-be-video-filter] .be-video-control-bar-extend [data-name='videoFilter'
     cursor: pointer;
 
     &:hover {
-      background: rgba(255, 255, 255, 0.16);
+      background: var(--be-color-button-bg-hover, rgb(255 255 255 / 16%));
     }
 
     &:focus-visible {
@@ -75,6 +83,9 @@ html[data-be-video-filter] .be-video-control-bar-extend [data-name='videoFilter'
   }
 
   .be-video-filter-dismiss {
+    position: absolute;
+    top: 50%;
+    right: 12px;
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -82,22 +93,25 @@ html[data-be-video-filter] .be-video-control-bar-extend [data-name='videoFilter'
     width: 28px;
     height: 28px;
     padding: 0;
+    transform: translateY(-50%);
   }
 
   .be-video-filter-choices {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    padding: 10px 12px 12px;
+    justify-content: center;
+    padding: 16px;
 
     button {
       flex: none;
+      min-height: 36px;
       padding: 6px 12px;
       white-space: nowrap;
-      background-color: rgba(255, 255, 255, 0.1);
+      background-color: var(--be-color-button-bg, rgb(255 255 255 / 10%));
 
       &:hover:not(:disabled) {
-        background-color: rgba(255, 255, 255, 0.16);
+        background-color: var(--be-color-button-bg-hover, rgb(255 255 255 / 16%));
       }
 
       &:disabled {
