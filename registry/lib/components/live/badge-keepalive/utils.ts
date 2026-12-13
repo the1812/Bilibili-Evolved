@@ -1,10 +1,6 @@
 import { postTextWithCredentials, getJsonWithCredentials } from '@/core/ajax'
 import { getCsrf, getUID } from '@/core/utils'
-import { getComponentSettings } from '@/core/settings'
 import { Options } from './index'
-
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const { options } = getComponentSettings<Options>('badgeKeepalive')
 
 // 获取当前直播间号
 export function getLiveRoomId(): string {
@@ -57,10 +53,7 @@ export async function getWornMedalRoomId(): Promise<string> {
   return String(roomid)
 }
 
-export async function keepAliveRequest(
-  room_id: string,
-  click_time: typeof options.defaultClickTimes,
-) {
+export async function keepAliveRequest(room_id: string, click_time: Options['defaultClickTimes']) {
   // 需要先获取直播间房主的 UID
   const data = await getLiveRoomUserInfo(room_id)
 
