@@ -49,7 +49,7 @@ export const installFeatureFromCode = async (
   metadata: FeatureMetadata
   message: string
 }> => {
-  const { loadFeatureCode } = await import('../core/external-input')
+  const { loadFeatureCode } = await import('./external-input')
   const item = loadFeatureCode(code) as FeatureMetadata
   const { type, installer } = (() => {
     if (isComponent(item)) {
