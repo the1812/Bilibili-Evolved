@@ -116,16 +116,16 @@ const cleanupAllStyles = () => {
 
 // ============ 状态 ============
 
+type SortPanelInstance = Vue & {
+  currentMode: CommentSortMode
+  autoSort: boolean
+  panelVisible: boolean
+}
+
 let currentMode = CommentSortMode.Default
 let autoSort = true
 let panelVisible = true
-let panelInstance:
-  | (Vue & {
-      currentMode: CommentSortMode
-      autoSort: boolean
-      panelVisible: boolean
-    })
-  | null = null
+let panelInstance: SortPanelInstance | null = null
 let panelContainer: HTMLElement | null = null
 let sortScheduled = false
 
