@@ -7,7 +7,7 @@ import {
 import { PluginMetadata } from '@/plugins/plugin'
 // import serialize from 'serialize-javascript'
 import type { Options as SettingsPanelOptions } from '@/components/settings-panel'
-import { ComponentSettings, settings } from '../settings'
+import { ComponentSettings, settings } from '.'
 import { matchUrlPattern } from '../utils'
 
 /**

@@ -3,6 +3,7 @@ import { getCsrf, getUID } from '@/core/utils'
 import { getComponentSettings } from '@/core/settings'
 import { Options } from './index'
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { options } = getComponentSettings<Options>('badgeKeepalive')
 
 // 获取当前直播间号

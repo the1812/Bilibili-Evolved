@@ -14,7 +14,7 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
         with:
           fetch-depth: '0'
       - name: Setup git
@@ -24,7 +24,7 @@ jobs:
           git config --global core.autocrlf true
           git config --global core.safecrlf false
       - name: Install dependencies
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           run_install: true
       - name: Type check
