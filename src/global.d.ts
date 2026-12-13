@@ -106,11 +106,7 @@ declare global {
     onload?: (response: MonkeyXhrResponse) => void
   }
   type RunAtOptions =
-    | 'document-start'
-    | 'document-end'
-    | 'document-idle'
-    | 'document-body'
-    | 'context-menu'
+    'document-start' | 'document-end' | 'document-idle' | 'document-body' | 'context-menu'
   interface MonkeyInfo {
     script: {
       author: string

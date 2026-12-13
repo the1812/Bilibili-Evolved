@@ -363,7 +363,8 @@ watch(selectedFeature, (feature, previous) => {
       height: calc(100% - 22px);
       z-index: -1;
       transform: translateZ(0) translateY(-50%) translateX(calc(-48% * var(--direction)));
-      transition: transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
+      transition:
+        transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
         opacity 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
       padding-left: 12px;
       body.settings-panel-dock-right & {

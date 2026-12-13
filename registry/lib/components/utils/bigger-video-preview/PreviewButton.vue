@@ -66,7 +66,9 @@ export default defineComponent({
 .bili-video-card__image--wrap:hover .bigger-video-preview-button-index,
 .bigger-video-preview-button-index.bigger-video-preview-button-show {
   opacity: 1;
-  transition: opacity 0.2s linear 0.2s, box-shadow 0.2s ease-out !important;
+  transition:
+    opacity 0.2s linear 0.2s,
+    box-shadow 0.2s ease-out !important;
 }
 
 // 视频页视频卡片预览放大按钮
@@ -80,7 +82,9 @@ export default defineComponent({
 .bigger-video-preview-button-video.bigger-video-preview-button-show {
   opacity: 1;
   background-color: rgba(0, 0, 0, 0.6) !important;
-  transition: opacity 0.3s 0.3s, box-shadow 0.2s ease-out !important;
+  transition:
+    opacity 0.3s 0.3s,
+    box-shadow 0.2s ease-out !important;
 }
 
 // 合集页视频卡片预览放大按钮
@@ -93,7 +97,9 @@ export default defineComponent({
 .pic-box:hover .bigger-video-preview-button-list,
 .bigger-video-preview-button-list.bigger-video-preview-button-show {
   opacity: 1;
-  transition: opacity 0.3s 0.3s, box-shadow 0.2s ease-out !important;
+  transition:
+    opacity 0.3s 0.3s,
+    box-shadow 0.2s ease-out !important;
 }
 
 // 搜索页视频卡片预览放大按钮
@@ -106,6 +112,8 @@ export default defineComponent({
 .bili-video-card__image:hover .bigger-video-preview-button-search,
 .bigger-video-preview-button-search.bigger-video-preview-button-show {
   opacity: 1;
-  transition: opacity 0.2s linear 0.2s, box-shadow 0.2s ease-out !important;
+  transition:
+    opacity 0.2s linear 0.2s,
+    box-shadow 0.2s ease-out !important;
 }
 </style>

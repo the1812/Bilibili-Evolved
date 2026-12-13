@@ -49,7 +49,7 @@ export const component = defineComponentMetadata({
           [IntersectionMode.Top]: 1,
           [IntersectionMode.Medium]: 0.5,
           [IntersectionMode.Bottom]: 0,
-        }[mode] ?? 0.5)
+        })[mode] ?? 0.5
 
       const addPlayerOutEvent = () => observer.observe(playerWrap)
       const removePlayerOutEvent = () => observer.unobserve(playerWrap)

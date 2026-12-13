@@ -827,7 +827,9 @@ export default Vue.extend({
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.2s ease-out, box-shadow 0.2s ease-out;
+  transition:
+    background-color 0.2s ease-out,
+    box-shadow 0.2s ease-out;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -955,7 +957,10 @@ export default Vue.extend({
   color: inherit;
   padding: 8px 10px;
   font: inherit;
-  transition: border-color 0.2s ease-out, box-shadow 0.2s ease-out, background-color 0.2s ease-out;
+  transition:
+    border-color 0.2s ease-out,
+    box-shadow 0.2s ease-out,
+    background-color 0.2s ease-out;
 
   @extend %rbvp-dark-input-bg;
 

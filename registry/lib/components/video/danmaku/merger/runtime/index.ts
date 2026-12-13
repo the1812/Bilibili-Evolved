@@ -599,8 +599,7 @@ export const initDanmakuMerger = (): MergerCleanup => {
       const allSources = engine.getSources()
       const activeMap = engine.getActiveSources()
       const stores = pageWin().__dmMergerStores as
-        | { dmListStore?: { allDm?: Array<{ dmid?: string }> } }
-        | undefined
+        { dmListStore?: { allDm?: Array<{ dmid?: string }> } } | undefined
       const allDm = stores?.dmListStore?.allDm
       const mergedListLen = Array.isArray(allDm)
         ? allDm.filter(item => String(item?.dmid || '').startsWith('dmmerger_')).length

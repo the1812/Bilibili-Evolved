@@ -296,9 +296,9 @@ export const resolveJumpTargets = ({
     ),
     canJumpNext: Boolean(
       lastPlayedInstruction &&
-        nextInstruction &&
-        !isSameInstruction(nextInstruction, lastPlayedInstruction) &&
-        !isSameAsCurrentMemory(currentMemory, nextInstruction),
+      nextInstruction &&
+      !isSameInstruction(nextInstruction, lastPlayedInstruction) &&
+      !isSameAsCurrentMemory(currentMemory, nextInstruction),
     ),
   }
 }

@@ -9,9 +9,8 @@ export const loadBilibiliPlayerShortcutsSettings = async (button?: HTMLElement) 
   if (settingsVM) {
     return
   }
-  const BilibiliPlayerShortcutsSettings = await import(
-    './BilibiliPlayerShortcutsSettings.vue'
-  ).then(m => m.default)
+  const BilibiliPlayerShortcutsSettings =
+    await import('./BilibiliPlayerShortcutsSettings.vue').then(m => m.default)
   settingsVM = mountVueComponent(BilibiliPlayerShortcutsSettings)
   if (button) {
     settingsVM.triggerElement = button

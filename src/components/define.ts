@@ -7,9 +7,8 @@ import {
 } from './types'
 
 /** 从 OptionsMetadata 中获取 Options（即 OptionsMetadata 的类型参数） */
-export type OptionsOfMetadata<M extends OptionsMetadata> = M extends OptionsMetadata<infer O>
-  ? O
-  : never
+export type OptionsOfMetadata<M extends OptionsMetadata> =
+  M extends OptionsMetadata<infer O> ? O : never
 
 /** 定义单个 OptionMetadata */
 export const defineOptionMetadata = <T>(m: OptionMetadata<T>): OptionMetadata<T> => m

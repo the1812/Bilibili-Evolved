@@ -27,7 +27,7 @@ const parseInfoFromJson = (data: any, extensions: string[]) => {
         url: it.url,
         allUrls: [it.url, ...(it.backup_url ?? [])],
         extension: getExtension(index),
-      } as DownloadVideoFragment),
+      }) as DownloadVideoFragment,
   )
   const qualities = (data.accept_quality as number[])
     .map(qn => allQualities.find(q => q.value === qn))

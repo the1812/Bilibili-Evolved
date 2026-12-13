@@ -97,7 +97,9 @@ export default Vue.extend({
         bottom: 8px;
         font-size: 18px;
         @include semi-bold();
-        transition: color 0.2s ease-out, text-shadow 0.2s ease-out;
+        transition:
+          color 0.2s ease-out,
+          text-shadow 0.2s ease-out;
 
         html[fresh-home--options--area-primary-title-color='dark'] & {
           color: black;
