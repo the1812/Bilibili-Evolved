@@ -1,10 +1,10 @@
 > 1%
 last 2 versions
 not dead
-chrome > 105
-edge > 105
-firefox > 127
-safari > 15.4
+chrome >= 110
+edge >= 110
+firefox >= 140
+safari >= 18.4
 not and_chr > 0
 not and_ff > 0
 not and_qq > 0
