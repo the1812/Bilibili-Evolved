@@ -1,4 +1,4 @@
-import { dq } from '../utils'
+import { dq } from '.'
 import { getGeneralSettings } from '../settings'
 import { formatFilename } from './formatters'
 import { descendingSort } from './sort'

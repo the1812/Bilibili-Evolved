@@ -138,7 +138,6 @@ async function searchAllList() {
     const lessThanPageSize = allItems.length < MaxPageSize
     if (noNewItems || lessThanPageSize) {
       this.hasMoreSearchPage = false
-      return
     }
   } catch (error) {
     console.error(error)
