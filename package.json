@@ -35,7 +35,7 @@
     "@types/glob": "^7.2.0",
     "@types/lodash": "^4.14.172",
     "@types/marked": "^1.2.0",
-    "@types/node": "^17.0.31",
+    "@types/node": "^24.19.5",
     "@types/serve-handler": "^6.1.1",
     "@types/sortablejs": "^1.10.7",
     "@types/streamsaver": "^2.0.1",
