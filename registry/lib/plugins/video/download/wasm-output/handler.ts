@@ -139,15 +139,13 @@ export async function run(
   for (let i = 0; i < pages.length; i++) {
     const page = pages[i]
     const [video, audio] = page.titledFragments
-    if (
-      !(
-        page.fragments.length === 2 &&
-        video.extension === dashVideoExtension &&
-        (audio.extension === dashAudioExtension ||
-          audio.extension === dashFlacAudioExtension ||
-          audio.extension === dashDolbyAudioExtension)
-      )
-    ) {
+    if (!(
+      page.fragments.length === 2 &&
+      video.extension === dashVideoExtension &&
+      (audio.extension === dashAudioExtension ||
+        audio.extension === dashFlacAudioExtension ||
+        audio.extension === dashDolbyAudioExtension)
+    )) {
       throw new Error('仅支持 DASH 格式视频和音频')
     }
 

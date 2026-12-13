@@ -139,7 +139,7 @@ export const getHistoryVisitKey = (
     scope.type,
     scope.bvid ?? currentMemory?.bvid ?? '',
     scope.sectionRootId ?? currentMemory?.sectionRootId ?? '',
-    sectionMode === SectionMode.Split ? currentMemory?.sectionId ?? scope.sectionId ?? '' : '',
+    sectionMode === SectionMode.Split ? (currentMemory?.sectionId ?? scope.sectionId ?? '') : '',
   ].join(':')
 }
 

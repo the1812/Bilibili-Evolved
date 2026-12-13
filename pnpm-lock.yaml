@@ -138,8 +138,8 @@ importers:
         specifier: ^10.17.0
         version: 10.17.0
       eslint-config-prettier:
-        specifier: ^8.6.0
-        version: 8.10.0(eslint@10.17.0)
+        specifier: ^10.2.0
+        version: 10.2.0(eslint@10.17.0)
       eslint-import-resolver-typescript:
         specifier: ^4.4.6
         version: 4.4.6(@typescript-eslint/utils@8.75.0(eslint@10.17.0)(typescript@6.0.3))(eslint-plugin-import@2.32.0)(eslint@10.17.0)
@@ -147,8 +147,8 @@ importers:
         specifier: ^2.20.1
         version: 2.32.0(@typescript-eslint/parser@8.75.0(eslint@10.17.0)(typescript@6.0.3))(eslint-import-resolver-typescript@4.4.6)(eslint@10.17.0)
       eslint-plugin-prettier:
-        specifier: ^4.2.1
-        version: 4.2.1(eslint-config-prettier@8.10.0(eslint@10.17.0))(eslint@10.17.0)(prettier@2.8.8)
+        specifier: ^5.5.7
+        version: 5.5.7(@types/eslint@9.6.1)(eslint-config-prettier@10.2.0(eslint@10.17.0))(eslint@10.17.0)(prettier@3.10.2)
       eslint-plugin-vue:
         specifier: ^10.13.0
         version: 10.13.0(@typescript-eslint/parser@8.75.0(eslint@10.17.0)(typescript@6.0.3))(eslint@10.17.0)(vue-eslint-parser@10.5.1(eslint@10.17.0))
@@ -174,8 +174,8 @@ importers:
         specifier: ^7.5.0
         version: 7.8.3(postcss@8.5.2)
       prettier:
-        specifier: ^2.8.3
-        version: 2.8.8
+        specifier: ^3.10.2
+        version: 3.10.2
       sass:
         specifier: 1.25.0
         version: 1.25.0
@@ -217,7 +217,7 @@ importers:
         version: 10.5.1(eslint@10.17.0)
       vue-loader:
         specifier: ^15.10.1
-        version: 15.11.1(@babel/core@7.22.10)(css-loader@5.2.7(webpack@5.97.1))(lodash@4.17.21)(prettier@2.8.8)(webpack@5.97.1)
+        version: 15.11.1(@babel/core@7.22.10)(css-loader@5.2.7(webpack@5.97.1))(lodash@4.17.21)(prettier@3.10.2)(webpack@5.97.1)
       vue-tsc:
         specifier: 3.3.14
         version: 3.3.14(typescript@6.0.3)
@@ -865,6 +865,9 @@ packages:
     resolution: {integrity: sha512-dBVuXR082gk3jsFp7Rd/JI4kytwGHecnCoTtXFb7DB6CNHp4rg5k1bhg0nWdLGLnOV71lmDzGQaLMy8iPLY0pw==}
     engines: {node: '>=10.0.0'}
 
+  '@dual-bundle/import-meta-resolve@4.2.1':
+    resolution: {integrity: sha512-id+7YRUgoUX6CgV0DtuhirQWodeeA7Lf4i2x71JS/vtA5pRb/hIGWlw+G6MeXvsM+MXrz0VAydTGElX1rAfgPg==}
+
   '@esbuild/aix-ppc64@0.28.1':
     resolution: {integrity: sha512-Svl7tq8k/08+p6CXPpRjQ1fKX+1odH/BQbb48fV6fj3CWHhsoIOoY87w1oHXm0qEpkIK3ZfVgp0hed3XBXzXMQ==}
     engines: {node: '>=18'}
@@ -1252,6 +1255,10 @@ packages:
   '@pkgjs/parseargs@0.11.0':
     resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
     engines: {node: '>=14'}
+
+  '@pkgr/core@0.3.6':
+    resolution: {integrity: sha512-SEeaJLb3qBNF/OaXnaR1NmmBbFYk1zC0ZH/52fATcRPLFg/p791YrcyFFy44Bo9sLaGuSuLp5Q6axbb/O+v/RA==}
+    engines: {node: ^14.18.0 || >=16.0.0}
 
   '@polka/url@1.0.0-next.28':
     resolution: {integrity: sha512-8LduaNlMZGwdZ6qWrKlfa+2M4gahzFkprZiAt2TF8uS0qQgBizKXpXURqvTJ4WtmupWxaLqjRb2UCTe72mu+Aw==}
@@ -2373,8 +2380,8 @@ packages:
     resolution: {integrity: sha512-TtpcNJ3XAzx3Gq8sWRzJaVajRs0uVxA2YAkdb1jm2YkPz4G6egUFAyA3n5vtEIZefPk5Wa4UXbKuS5fKkJWdgA==}
     engines: {node: '>=10'}
 
-  eslint-config-prettier@8.10.0:
-    resolution: {integrity: sha512-SM8AMJdeQqRYT9O9zguiruQZaN7+z+E4eAP9oiLNGKMtomwaB1E9dcgUD6ZAn/eQAb52USbvezbiljfZUhbJcg==}
+  eslint-config-prettier@10.2.0:
+    resolution: {integrity: sha512-cHIX3FC55lfB6ZTW6Gim/z4/y5kXu+GMGvlU8TJ6QzZFMs3M4SPiUvTx1jp8F7lE/hPv0pXAB3J7AcBo/DINvA==}
     hasBin: true
     peerDependencies:
       eslint: '>=7.0.0'
@@ -2438,14 +2445,17 @@ packages:
       '@typescript-eslint/parser':
         optional: true
 
-  eslint-plugin-prettier@4.2.1:
-    resolution: {integrity: sha512-f/0rXLXUt0oFYs8ra4w49wYZBG5GKZpAYsJSm6rnYL5uVDjd+zowwMwVZHnAjf4edNrKpCDYfXDgmRE/Ak7QyQ==}
-    engines: {node: '>=12.0.0'}
+  eslint-plugin-prettier@5.5.7:
+    resolution: {integrity: sha512-WjHyn3GrFd+ZR0rzsLiM4zJZ35PZMOE0SUIxzGmnWNG0126yNfJKJzObmmkYDwHJfGlkz3PSlzyG9ez/LJntwg==}
+    engines: {node: ^14.18.0 || >=16.0.0}
     peerDependencies:
-      eslint: '>=7.28.0'
-      eslint-config-prettier: '*'
-      prettier: '>=2.0.0'
+      '@types/eslint': '>=8.0.0'
+      eslint: '>=8.0.0'
+      eslint-config-prettier: '>= 7.0.0 <10.0.0 || >=10.1.0'
+      prettier: '>=3.0.0'
     peerDependenciesMeta:
+      '@types/eslint':
+        optional: true
       eslint-config-prettier:
         optional: true
 
@@ -3540,13 +3550,18 @@ packages:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
     engines: {node: '>= 0.8.0'}
 
-  prettier-linter-helpers@1.0.0:
-    resolution: {integrity: sha512-GbK2cP9nraSSUF9N2XwUwqfzlAFlMNYYl+ShE/V+H8a9uNl/oUqB1w2EL54Jh0OlyRSd8RfWYJ3coVS4TROP2w==}
+  prettier-linter-helpers@1.0.1:
+    resolution: {integrity: sha512-SxToR7P8Y2lWmv/kTzVLC1t/GDI2WGjMwNhLLE9qtH8Q13C+aEmuRlzDst4Up4s0Wc8sF2M+J57iB3cMLqftfg==}
     engines: {node: '>=6.0.0'}
 
   prettier@2.8.8:
     resolution: {integrity: sha512-tdN8qQGvNjw4CHbY+XXk0JgCXn9QiF21a55rBe5LJAU+kDyC4WQn4+awm2Xfk2lQMk5fKup9XgzTZtGkjBdP9Q==}
     engines: {node: '>=10.13.0'}
+    hasBin: true
+
+  prettier@3.10.2:
+    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
+    engines: {node: '>=14'}
     hasBin: true
 
   protobufjs@6.11.6:
@@ -3871,6 +3886,10 @@ packages:
   supports-preserve-symlinks-flag@1.0.0:
     resolution: {integrity: sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w==}
     engines: {node: '>= 0.4'}
+
+  synckit@0.12.3:
+    resolution: {integrity: sha512-U+/AXT6LWsxnj2vz9HeUuPWBNgdWxjyIEjEPdbJARC9txmgPzo2VEdqnFo4hHaNyMPtycyVJrSaQYeQv/PoyyA==}
+    engines: {node: ^14.18.0 || >=16.0.0}
 
   tapable@2.2.1:
     resolution: {integrity: sha512-GNzQvQTOIP6RyTfE2Qxb8ZVlNmw0n88vp1szwWRimP02mnTsx3Wtn5qRdqY9w2XduFNUgvOwhNnQsjwCp+kqaQ==}
@@ -5035,6 +5054,8 @@ snapshots:
 
   '@discoveryjs/json-ext@0.5.7': {}
 
+  '@dual-bundle/import-meta-resolve@4.2.1': {}
+
   '@esbuild/aix-ppc64@0.28.1':
     optional: true
 
@@ -5344,6 +5365,8 @@ snapshots:
 
   '@pkgjs/parseargs@0.11.0':
     optional: true
+
+  '@pkgr/core@0.3.6': {}
 
   '@polka/url@1.0.0-next.28': {}
 
@@ -6503,7 +6526,7 @@ snapshots:
 
   escape-string-regexp@4.0.0: {}
 
-  eslint-config-prettier@8.10.0(eslint@10.17.0):
+  eslint-config-prettier@10.2.0(eslint@10.17.0):
     dependencies:
       eslint: 10.17.0
 
@@ -6579,13 +6602,15 @@ snapshots:
       - eslint-import-resolver-webpack
       - supports-color
 
-  eslint-plugin-prettier@4.2.1(eslint-config-prettier@8.10.0(eslint@10.17.0))(eslint@10.17.0)(prettier@2.8.8):
+  eslint-plugin-prettier@5.5.7(@types/eslint@9.6.1)(eslint-config-prettier@10.2.0(eslint@10.17.0))(eslint@10.17.0)(prettier@3.10.2):
     dependencies:
       eslint: 10.17.0
-      prettier: 2.8.8
-      prettier-linter-helpers: 1.0.0
+      prettier: 3.10.2
+      prettier-linter-helpers: 1.0.1
+      synckit: 0.12.3
     optionalDependencies:
-      eslint-config-prettier: 8.10.0(eslint@10.17.0)
+      '@types/eslint': 9.6.1
+      eslint-config-prettier: 10.2.0(eslint@10.17.0)
 
   eslint-plugin-vue@10.13.0(@typescript-eslint/parser@8.75.0(eslint@10.17.0)(typescript@6.0.3))(eslint@10.17.0)(vue-eslint-parser@10.5.1(eslint@10.17.0)):
     dependencies:
@@ -7657,11 +7682,14 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier-linter-helpers@1.0.0:
+  prettier-linter-helpers@1.0.1:
     dependencies:
       fast-diff: 1.3.0
 
-  prettier@2.8.8: {}
+  prettier@2.8.8:
+    optional: true
+
+  prettier@3.10.2: {}
 
   protobufjs@6.11.6:
     dependencies:
@@ -8051,6 +8079,11 @@ snapshots:
 
   supports-preserve-symlinks-flag@1.0.0: {}
 
+  synckit@0.12.3:
+    dependencies:
+      '@dual-bundle/import-meta-resolve': 4.2.1
+      '@pkgr/core': 0.3.6
+
   tapable@2.2.1: {}
 
   terser-webpack-plugin@5.3.11(webpack@5.97.1):
@@ -8282,7 +8315,7 @@ snapshots:
 
   vue-hot-reload-api@2.3.4: {}
 
-  vue-loader@15.11.1(@babel/core@7.22.10)(css-loader@5.2.7(webpack@5.97.1))(lodash@4.17.21)(prettier@2.8.8)(webpack@5.97.1):
+  vue-loader@15.11.1(@babel/core@7.22.10)(css-loader@5.2.7(webpack@5.97.1))(lodash@4.17.21)(prettier@3.10.2)(webpack@5.97.1):
     dependencies:
       '@vue/component-compiler-utils': 3.3.0(@babel/core@7.22.10)(lodash@4.17.21)
       css-loader: 5.2.7(webpack@5.97.1)
@@ -8292,7 +8325,7 @@ snapshots:
       vue-style-loader: 4.1.3
       webpack: 5.97.1(webpack-cli@4.10.0)
     optionalDependencies:
-      prettier: 2.8.8
+      prettier: 3.10.2
     transitivePeerDependencies:
       - '@babel/core'
       - arc-templates

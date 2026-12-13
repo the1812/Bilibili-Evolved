@@ -60,12 +60,10 @@ const entry: ComponentEntry<Options> = async ({ settings }) => {
       }
       const button = qualityButtons[availableQualities.indexOf(quality)]
       console.log(button)
-      while (
-        !(
-          button.classList.contains('active') ||
-          dq('.bilibili-live-player-video-controller-switch-quality-info')
-        )
-      ) {
+      while (!(
+        button.classList.contains('active') ||
+        dq('.bilibili-live-player-video-controller-switch-quality-info')
+      )) {
         await delay(3000)
         button.click()
         console.log('click')

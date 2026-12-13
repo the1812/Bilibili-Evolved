@@ -176,7 +176,9 @@ defineExpose({
           padding: 4px 0;
           &-title {
             @include single-line();
-            transition: color 0.2s ease-out, opacity 0.2s ease-out;
+            transition:
+              color 0.2s ease-out,
+              opacity 0.2s ease-out;
             opacity: 0.6;
             min-width: 0;
             max-width: 100%;

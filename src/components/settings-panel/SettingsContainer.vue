@@ -116,7 +116,9 @@ onBeforeUnmount(() => window.removeEventListener('blur', handleWindowBlur))
       z-index: 1;
     }
     & > * {
-      transition: transform 0.3s ease-out, opacity 0.3s ease-out;
+      transition:
+        transform 0.3s ease-out,
+        opacity 0.3s ease-out;
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
       $size: 26px;
@@ -170,7 +172,8 @@ onBeforeUnmount(() => window.removeEventListener('blur', handleWindowBlur))
     }
   }
   .settings-panel-popup {
-    transition: transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
+    transition:
+      transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
       opacity 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
     top: 50%;
     z-index: 100001;
@@ -184,7 +187,8 @@ onBeforeUnmount(() => window.removeEventListener('blur', handleWindowBlur))
   .widgets-panel-popup {
     top: 50%;
     z-index: 100001;
-    transition: transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
+    transition:
+      transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
       opacity 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
     &.close {
       transform: translateZ(0) translateY(-50%) translateX(calc(-48% * var(--direction)));

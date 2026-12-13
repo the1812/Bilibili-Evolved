@@ -26,7 +26,10 @@ export class JsonDanmaku {
     pool: number
     attr: number
   }[] = []
-  constructor(public aid: number | string, public cid: number | string) {}
+  constructor(
+    public aid: number | string,
+    public cid: number | string,
+  ) {}
   // get segmentCount() {
   //   return Math.ceil(this.duration / JsonDanmaku.SegmentSize)
   // }

@@ -501,7 +501,9 @@ export default Vue.extend({
         &.today {
           border-radius: 12px;
           &.follow.published {
-            box-shadow: 0 0 0 2px var(--theme-color), 0 0 0 5px var(--theme-color-20);
+            box-shadow:
+              0 0 0 2px var(--theme-color),
+              0 0 0 5px var(--theme-color-20);
           }
         }
       }

@@ -75,7 +75,7 @@ class VideoLegacyAutoPlay extends LegacyAutoPlay {
     const lastPage = pageList?.lastElementChild
     return Boolean(
       lastPage?.classList.contains('active') ||
-        lastPage?.classList.contains('multip-list-item-active'),
+      lastPage?.classList.contains('multip-list-item-active'),
     )
   }
 

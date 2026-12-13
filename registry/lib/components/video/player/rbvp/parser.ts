@@ -27,7 +27,10 @@ const basicMatcherTypes: RBVPBasicMatcherType[] = [
 ]
 
 export class RBVPParseError extends Error {
-  constructor(readonly line: number, message: string) {
+  constructor(
+    readonly line: number,
+    message: string,
+  ) {
     super(`第 ${line} 行: ${message}`)
   }
 }

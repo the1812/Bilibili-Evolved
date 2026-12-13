@@ -279,7 +279,9 @@ export default Vue.extend({
 
 .rbvp-context-clickable-tag {
   cursor: pointer;
-  transition: background-color 0.2s ease-out, color 0.2s ease-out;
+  transition:
+    background-color 0.2s ease-out,
+    color 0.2s ease-out;
 
   &:hover {
     background-color: var(--theme-color-10);

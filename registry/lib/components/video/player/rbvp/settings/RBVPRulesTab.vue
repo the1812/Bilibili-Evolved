@@ -335,7 +335,7 @@ export default Vue.extend({
       this.$nextTick(() => {
         const inputs = this.$refs.titleInputs as HTMLInputElement[] | HTMLInputElement | undefined
         const input = Array.isArray(inputs)
-          ? inputs.find(it => it?.value === rule.title) ?? inputs[0]
+          ? (inputs.find(it => it?.value === rule.title) ?? inputs[0])
           : inputs
         input?.focus()
         input?.select()
@@ -458,7 +458,10 @@ export default Vue.extend({
   border: 1px solid #8884;
   border-radius: 10px;
   background-color: #8881;
-  transition: border-color 0.2s ease-out, box-shadow 0.2s ease-out, background-color 0.2s ease-out;
+  transition:
+    border-color 0.2s ease-out,
+    box-shadow 0.2s ease-out,
+    background-color 0.2s ease-out;
 }
 
 .rbvp-rule-card-header {

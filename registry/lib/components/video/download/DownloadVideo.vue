@@ -195,7 +195,7 @@ const getFallbackTestVideoInfo = () =>
     aid: unsafeWindow.aid,
     cid: unsafeWindow.cid,
     title: getFriendlyTitle(true),
-  } as DownloadVideoInputItem)
+  }) as DownloadVideoInputItem
 
 const DEFAULT_AUDIO_TRACK = { name: '', displayName: '原声' }
 
@@ -323,7 +323,7 @@ export default Vue.extend({
         const lastPreferredUrlType = basicConfig.preferredUrlType
         console.log(`[downloadVideo]`, { lastPreferredUrlType, urlTypeOptions })
         this.preferredUrlType = lastPreferredUrlType
-          ? urlTypeOptions.find(it => it.name === lastPreferredUrlType) ?? defaultPreferredUrlType
+          ? (urlTypeOptions.find(it => it.name === lastPreferredUrlType) ?? defaultPreferredUrlType)
           : defaultPreferredUrlType
       },
       true,

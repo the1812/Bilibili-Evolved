@@ -137,7 +137,7 @@ export const extractPluginFromComponent = (component: ComponentMetadata) => {
         name: `${component.name}.plugin`,
         displayName: `${component.displayName} - 附带插件`,
         ...plugin,
-      } as PluginMetadata),
+      }) as PluginMetadata,
   )
 }
 /**

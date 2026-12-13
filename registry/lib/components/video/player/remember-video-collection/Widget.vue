@@ -265,7 +265,9 @@ export default Vue.extend({
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.2s ease-out, box-shadow 0.2s ease-out;
+  transition:
+    background-color 0.2s ease-out,
+    box-shadow 0.2s ease-out;
 
   &:hover {
     background-color: #8882;
