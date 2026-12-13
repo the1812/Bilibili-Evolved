@@ -1,4 +1,3 @@
-import { defineComponentMetadata } from '@/components/define'
 import { wrapSwitchOptions } from '@/components/switch-options'
 import { addComponentListener, removeComponentListener } from '@/core/settings'
 import { select } from '@/core/spin-query'
@@ -62,32 +61,30 @@ export const component = wrapSwitchOptions({
     notCheckedIcon: 'mdi-checkbox-blank-circle-outline',
   },
   switches: BLOCK_CATEGORIES,
-})(
-  defineComponentMetadata({
-    name: COMPONENT_NAME,
-    displayName: '按标签屏蔽视频',
-    tags: [componentsTags.utils],
-    author: {
-      name: 'caxwell',
-      link: 'https://github.com/caxwell',
+})({
+  name: COMPONENT_NAME,
+  displayName: '按标签屏蔽视频',
+  tags: [componentsTags.utils],
+  author: {
+    name: 'caxwell',
+    link: 'https://github.com/caxwell',
+  },
+  options,
+  instantStyles: [
+    {
+      name: COMPONENT_NAME,
+      style: () => import('./filter-by-tag.scss'),
     },
-    options,
-    instantStyles: [
-      {
-        name: COMPONENT_NAME,
-        style: () => import('./filter-by-tag.scss'),
-      },
-    ],
-    extraOptions: () => import('./Settings.vue').then(m => m.default),
-    entry: () => startFilter(),
-    reload: () => startFilter(),
-    unload: () => {
-      stopFilter()
-    },
-    urlInclude: [
-      /^https:\/\/www\.bilibili\.com\/(index\.html)?(#.*)?$/,
-      /^https:\/\/search\.bilibili\.com\//,
-      ...videoUrls,
-    ],
-  }),
-)
+  ],
+  extraOptions: () => import('./Settings.vue').then(m => m.default),
+  entry: () => startFilter(),
+  reload: () => startFilter(),
+  unload: () => {
+    stopFilter()
+  },
+  urlInclude: [
+    /^https:\/\/www\.bilibili\.com\/(index\.html)?(#.*)?$/,
+    /^https:\/\/search\.bilibili\.com\//,
+    ...videoUrls,
+  ],
+})

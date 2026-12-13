@@ -3,7 +3,7 @@
     <div class="be-filter-by-tag-section">屏蔽标签</div>
     <div class="be-filter-by-tag-add">
       <div class="be-filter-by-tag-input">
-        <TextBox v-model="newTag" placeholder="输入要屏蔽的标签" @keyup.enter.native="addTag" />
+        <TextBox v-model="newTag" placeholder="输入要屏蔽的标签" @keydown.enter="addTag" />
       </div>
       <VButton class="be-filter-by-tag-button" @click="addTag">添加</VButton>
     </div>
@@ -36,7 +36,7 @@
     <div class="be-filter-by-tag-section">UP 主白名单 (只对直播生效)</div>
     <div class="be-filter-by-tag-add">
       <div class="be-filter-by-tag-input">
-        <TextBox v-model="newUp" placeholder="输入 UP 主名称" @keyup.enter.native="addUp" />
+        <TextBox v-model="newUp" placeholder="输入 UP 主名称" @keydown.enter="addUp" />
       </div>
       <VButton class="be-filter-by-tag-button" @click="addUp">添加</VButton>
     </div>
@@ -55,7 +55,8 @@
   </div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { onBeforeUnmount, ref } from 'vue'
 import { addComponentListener, removeComponentListener } from '@/core/settings'
 import { Toast } from '@/core/toast'
 import { TextArea, TextBox, VButton, VIcon } from '@/ui'
@@ -67,124 +68,119 @@ const options = () => getFilterOptions()
 const toArray = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((it): it is string => typeof it === 'string') : []
 
-export default Vue.extend({
-  components: {
-    TextArea,
-    TextBox,
-    VButton,
-    VIcon,
-  },
-  data() {
-    return {
-      tags: [] as string[],
-      whitelist: [] as string[],
-      newTag: '',
-      newUp: '',
-      bulkText: '',
-      listeners: [] as { name: string; fn: (value: unknown) => void }[],
-    }
-  },
-  created() {
-    this.listeners = [
-      {
-        name: 'blockedTags',
-        fn: value => {
-          this.tags = toArray(value)
-        },
-      },
-      {
-        name: 'whitelist',
-        fn: value => {
-          this.whitelist = toArray(value)
-        },
-      },
-    ]
-    this.listeners.forEach(({ name, fn }) => {
-      addComponentListener(`${COMPONENT_NAME}.${name}`, fn, true)
-    })
-  },
-  beforeDestroy() {
-    this.listeners.forEach(({ name, fn }) => {
-      removeComponentListener(`${COMPONENT_NAME}.${name}`, fn)
-    })
-  },
-  methods: {
-    saveTags(next: string[]) {
-      this.tags = next
-      options().blockedTags = [...next]
-    },
-    saveWhitelist(next: string[]) {
-      this.whitelist = next
-      options().whitelist = [...next]
-    },
-    addTag() {
-      const tag = this.newTag.trim()
-      if (tag.length === 0) {
-        return
-      }
-      this.newTag = ''
-      if (this.tags.includes(tag)) {
-        Toast.info(`「${tag}」已经在列表里了`, TITLE, 2000)
-        return
-      }
-      this.saveTags([...this.tags, tag])
-    },
-    removeTag(tag: string) {
-      this.saveTags(this.tags.filter(it => it !== tag))
-    },
-    addUp() {
-      const up = this.newUp.trim()
-      if (up.length === 0) {
-        return
-      }
-      this.newUp = ''
-      if (this.whitelist.includes(up)) {
-        Toast.info(`「${up}」已经在白名单里了`, TITLE, 2000)
-        return
-      }
-      this.saveWhitelist([...this.whitelist, up])
-    },
-    removeUp(up: string) {
-      this.saveWhitelist(this.whitelist.filter(it => it !== up))
-    },
-    importBulk() {
-      const incoming = this.bulkText
-        .split('\n')
-        .map(it => it.trim())
-        .filter(it => it.length > 0)
-      if (incoming.length === 0) {
-        Toast.info('没有可导入的内容', TITLE, 2000)
-        return
-      }
-      const merged = lodash.uniq([...this.tags, ...incoming])
-      const added = merged.length - this.tags.length
-      this.saveTags(merged)
-      this.bulkText = ''
-      Toast.success(`导入完成, 新增 ${added} 项, 当前共 ${merged.length} 项`, TITLE, 2000)
-    },
-    async exportAll() {
-      const text = this.tags.join('\n')
-      if (text.length === 0) {
-        Toast.info('列表为空, 没有可复制的内容', TITLE, 2000)
-        return
-      }
-      try {
-        await navigator.clipboard.writeText(text)
-        Toast.success(`已复制 ${this.tags.length} 项到剪贴板`, TITLE, 2000)
-      } catch {
-        this.bulkText = text
-        Toast.info('复制到剪贴板失败, 已填入下方文本框, 请手动复制', TITLE, 3000)
-      }
-    },
-    clearTags() {
-      if (this.tags.length === 0) {
-        return
-      }
-      this.saveTags([])
-      Toast.info('已清空屏蔽列表', TITLE, 2000)
+const tags = ref<string[]>([])
+const whitelist = ref<string[]>([])
+const newTag = ref('')
+const newUp = ref('')
+const bulkText = ref('')
+
+const listeners: { name: string; fn: (value: unknown) => void }[] = [
+  {
+    name: 'blockedTags',
+    fn: value => {
+      tags.value = toArray(value)
     },
   },
+  {
+    name: 'whitelist',
+    fn: value => {
+      whitelist.value = toArray(value)
+    },
+  },
+]
+
+listeners.forEach(({ name, fn }) => {
+  addComponentListener(`${COMPONENT_NAME}.${name}`, fn, true)
 })
+
+onBeforeUnmount(() => {
+  listeners.forEach(({ name, fn }) => {
+    removeComponentListener(`${COMPONENT_NAME}.${name}`, fn)
+  })
+})
+
+const saveTags = (next: string[]) => {
+  tags.value = next
+  options().blockedTags = [...next]
+}
+
+const saveWhitelist = (next: string[]) => {
+  whitelist.value = next
+  options().whitelist = [...next]
+}
+
+const addTag = () => {
+  const tag = newTag.value.trim()
+  if (tag.length === 0) {
+    return
+  }
+  newTag.value = ''
+  if (tags.value.includes(tag)) {
+    Toast.info(`「${tag}」已经在列表里了`, TITLE, 2000)
+    return
+  }
+  saveTags([...tags.value, tag])
+}
+
+const removeTag = (tag: string) => {
+  saveTags(tags.value.filter(it => it !== tag))
+}
+
+const addUp = () => {
+  const up = newUp.value.trim()
+  if (up.length === 0) {
+    return
+  }
+  newUp.value = ''
+  if (whitelist.value.includes(up)) {
+    Toast.info(`「${up}」已经在白名单里了`, TITLE, 2000)
+    return
+  }
+  saveWhitelist([...whitelist.value, up])
+}
+
+const removeUp = (up: string) => {
+  saveWhitelist(whitelist.value.filter(it => it !== up))
+}
+
+const importBulk = () => {
+  const incoming = bulkText.value
+    .split('\n')
+    .map(it => it.trim())
+    .filter(it => it.length > 0)
+  if (incoming.length === 0) {
+    Toast.info('没有可导入的内容', TITLE, 2000)
+    return
+  }
+  const merged = lodash.uniq([...tags.value, ...incoming])
+  const added = merged.length - tags.value.length
+  saveTags(merged)
+  bulkText.value = ''
+  Toast.success(`导入完成, 新增 ${added} 项, 当前共 ${merged.length} 项`, TITLE, 2000)
+}
+
+const exportAll = async () => {
+  const text = tags.value.join('\n')
+  if (text.length === 0) {
+    Toast.info('列表为空, 没有可复制的内容', TITLE, 2000)
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(text)
+    Toast.success(`已复制 ${tags.value.length} 项到剪贴板`, TITLE, 2000)
+  } catch {
+    bulkText.value = text
+    Toast.info('复制到剪贴板失败, 已填入下方文本框, 请手动复制', TITLE, 3000)
+  }
+}
+
+const clearTags = () => {
+  if (tags.value.length === 0) {
+    return
+  }
+  saveTags([])
+  Toast.info('已清空屏蔽列表', TITLE, 2000)
+}
 </script>
 
 <style lang="scss">
