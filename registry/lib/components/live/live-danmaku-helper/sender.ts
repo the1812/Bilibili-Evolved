@@ -33,9 +33,9 @@ const fullscreenSendButtonSelector = '#fullscreen-danmaku-vm .fullscreen-danmaku
 const isBrowserFullscreen = () =>
   Boolean(
     document.fullscreenElement ||
-      (document as any).webkitFullscreenElement ||
-      (document as any).mozFullScreenElement ||
-      (document as any).msFullscreenElement,
+    (document as any).webkitFullscreenElement ||
+    (document as any).mozFullScreenElement ||
+    (document as any).msFullscreenElement,
   )
 
 const getRoomId = () => window.location.pathname.match(/\/(\d+)/)?.[1] ?? ''

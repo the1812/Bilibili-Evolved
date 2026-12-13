@@ -41,7 +41,7 @@ module.exports = [
     },
     plugins: {
       import: fixupPluginRules(importPlugin),
-      prettier: fixupPluginRules(prettierPlugin),
+      prettier: prettierPlugin,
     },
     settings: {
       'import/internal-regex': '^@/',

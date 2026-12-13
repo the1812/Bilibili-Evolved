@@ -39,20 +39,18 @@ export const PGCSeasonTypeMap = {
 }
 export const getDefaultRankListCards = (json: any): RankListCard[] => {
   const items = (lodash.get(json, 'data.list', []) || []) as any[]
-  const cards = items.map(
-    (item): RankListCard => ({
-      id: item.aid,
-      title: item.title,
-      playCount: item.stat.view,
-      danmakuCount: item.stat.danmaku,
-      points: item.score,
-      upHref: `https://space.bilibili.com/${item.owner.mid}`,
-      upName: item.owner.name,
-      dynamic: item.dynamic || item.desc,
-      coverUrl: item.pic,
-      videoHref: `https://www.bilibili.com/video/${item.bvid}/`,
-    }),
-  )
+  const cards = items.map((item): RankListCard => ({
+    id: item.aid,
+    title: item.title,
+    playCount: item.stat.view,
+    danmakuCount: item.stat.danmaku,
+    points: item.score,
+    upHref: `https://space.bilibili.com/${item.owner.mid}`,
+    upName: item.owner.name,
+    dynamic: item.dynamic || item.desc,
+    coverUrl: item.pic,
+    videoHref: `https://www.bilibili.com/video/${item.bvid}/`,
+  }))
   return cards
 }
 export const getBangumiRankListCards = (json: any): RankListCard[] => {

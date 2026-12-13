@@ -85,8 +85,7 @@
                 class="dm-source-title"
                 :title="item.bvid ? `${item.bvid} · ${item.title}` : item.title"
               >
-                <span v-if="item.bvid" class="dm-source-bvid">{{ item.bvid }}</span
-                >{{ item.title }}
+                <span v-if="item.bvid" class="dm-source-bvid">{{ item.bvid }}</span>{{ item.title }}
               </div>
               <div class="dm-source-meta">
                 <span
