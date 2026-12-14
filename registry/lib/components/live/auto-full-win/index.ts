@@ -32,7 +32,7 @@ export const component = defineComponentMetadata({
 
     const stylePlayerArea = dq('.live-player-bg .player')
     if (stylePlayerArea && settings.options.autoScrollOnStyle) {
-      stylePlayerArea.scrollIntoView({ block: 'center' })
+      stylePlayerArea.scrollIntoView({ block: 'center', behavior: 'instant' })
       console.debug('[直播自动网页全屏] 已滚动到播放器区域')
     }
 
