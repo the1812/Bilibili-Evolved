@@ -14,10 +14,9 @@
     <i class="quick-favorite-icon icon" title="快速收藏"></i>
     <span class="text" title="快速收藏">快速收藏</span>
     <VPopup
+      ref="panel"
       v-model="listShowing"
       class="quick-favorite-panel"
-      :class="{ above: panelAbove }"
-      :style="panelStyle"
       :trigger-element="root"
       @click.stop
     >
@@ -65,14 +64,18 @@
         </div>
       </template>
     </VPopup>
-    <div class="quick-favorite-tip" :class="{ show: tipText }">{{ tipText }}</div>
+    <transition name="quick-favorite-tip" @after-leave="tipText = ''">
+      <div v-show="tipShowing" ref="tip" class="quick-favorite-tip">{{ tipText }}</div>
+    </transition>
   </span>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { createPopper } from '@popperjs/core'
 import { BilibiliApiResponse, getJsonWithCredentials } from '@/core/ajax'
 import { componentsMap } from '@/components/component'
+import { sizeChange } from '@/core/observer'
 import {
   addComponentListener,
   getComponentSettings,
@@ -91,6 +94,8 @@ interface FavoriteFolder {
 
 const { options } = getComponentSettings<Options>('quickFavorite')
 const root = ref<HTMLElement>(null)
+const panel = ref<InstanceType<typeof VPopup>>(null)
+const tip = ref<HTMLElement>(null)
 const show = ref(false)
 const displayMode = ref(options.displayMode)
 const favoriteFolderId = ref(options.favoriteFolderID)
@@ -102,8 +107,7 @@ const loading = ref(false)
 const loadError = ref(false)
 const listShowing = ref(false)
 const tipText = ref('')
-const panelAbove = ref(true)
-const panelStyle = ref<Record<string, string>>({})
+const tipShowing = ref(false)
 let aid: string | undefined
 let saving = false
 let requestId = 0
@@ -115,22 +119,34 @@ const filteredFolders = computed(() => {
   const keyword = search.value.trim().toLocaleLowerCase()
   return folders.value.filter(folder => folder.title.toLocaleLowerCase().includes(keyword))
 })
-const scheduleTipClear = lodash.debounce(() => (tipText.value = ''), 2000)
+const scheduleTipHide = lodash.debounce(() => (tipShowing.value = false), 2000)
 
-const updatePanelPosition = () => {
-  const rect = root.value.getBoundingClientRect()
-  const above = rect.top
-  const below = window.innerHeight - rect.bottom
-  panelAbove.value = above >= below
-  const width = Math.min(300, window.innerWidth - 16)
-  const left = Math.max(
-    8,
-    Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 8),
-  )
-  panelStyle.value = {
-    width: `${width}px`,
-    left: `${left - rect.left}px`,
-    maxHeight: `${Math.max(0, (panelAbove.value ? above : below) - 12)}px`,
+const positionPopup = (element: HTMLElement) => {
+  const popper = createPopper(root.value, element, {
+    modifiers: [
+      { name: 'offset', options: { offset: [0, 8] } },
+      { name: 'flip', options: { padding: 8 } },
+      { name: 'preventOverflow', options: { padding: 8 } },
+      {
+        name: 'availableHeight',
+        enabled: true,
+        phase: 'beforeRead',
+        fn: () => {
+          const rect = root.value.getBoundingClientRect()
+          element.style.maxHeight = `${Math.max(
+            0,
+            rect.top - 16,
+            window.innerHeight - rect.bottom - 16,
+          )}px`
+        },
+      },
+    ],
+  })
+  const [observer] = sizeChange([root.value, element], () => popper.update())
+  return () => {
+    observer.disconnect()
+    popper.destroy()
+    element.style.maxHeight = ''
   }
 }
 
@@ -174,22 +190,29 @@ const syncFavoriteState = async () => {
   }
 }
 
-watch(listShowing, (value, _, onCleanup) => {
-  if (!value) {
-    search.value = ''
-    return
-  }
-  updatePanelPosition()
-  document.addEventListener('scroll', updatePanelPosition, true)
-  window.addEventListener('resize', updatePanelPosition)
-  onCleanup(() => {
-    document.removeEventListener('scroll', updatePanelPosition, true)
-    window.removeEventListener('resize', updatePanelPosition)
-  })
-  if (!loading.value && (loadError.value || (!useRbvp.value && folders.value.length === 0))) {
-    syncFavoriteState()
-  }
-})
+watch(
+  [listShowing, () => Boolean(tipText.value)],
+  ([listOpen, tipActive], [wasOpen], onCleanup) => {
+    if (wasOpen && !listOpen) {
+      search.value = ''
+    }
+    if (
+      listOpen &&
+      !wasOpen &&
+      !loading.value &&
+      (loadError.value || (!useRbvp.value && folders.value.length === 0))
+    ) {
+      syncFavoriteState()
+    }
+    const stopPanel = listOpen ? positionPopup(panel.value.$el as HTMLElement) : undefined
+    const stopTip = tipActive ? positionPopup(tip.value) : undefined
+    onCleanup(() => {
+      stopPanel?.()
+      stopTip?.()
+    })
+  },
+  { flush: 'post' },
+)
 
 const selectFolder = (folder: FavoriteFolder) => {
   if (favoriteFolderId.value !== folder.id) {
@@ -238,7 +261,8 @@ const toggle = async () => {
     if (aid === currentAid && favoriteFolderId.value === folderId) {
       isFavorite.value = !wasFavorite
       tipText.value = `${isFavorite.value ? '已添加至' : '已移出'}收藏夹: ${folderName}`
-      scheduleTipClear()
+      tipShowing.value = true
+      scheduleTipHide()
     }
   } catch (error) {
     logError(error)
