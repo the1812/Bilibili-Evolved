@@ -14,7 +14,7 @@ importers:
   .:
     dependencies:
       '@popperjs/core':
-        specifier: ^2.11.8
+        specifier: ^2.6.0
         version: 2.11.8
       color:
         specifier: ^3.1.2
@@ -32,7 +32,7 @@ importers:
         specifier: ^1.2.5
         version: 1.2.9
       protobufjs:
-        specifier: ^6.11.6
+        specifier: ^6.11.2
         version: 6.11.6
       streamsaver:
         specifier: ^2.0.6
@@ -41,10 +41,10 @@ importers:
         specifier: ^1.3.2
         version: 1.3.2
       tippy.js:
-        specifier: ^6.3.7
+        specifier: ^6.3.1
         version: 6.3.7
       vue:
-        specifier: ^2.7.16
+        specifier: ^2.7.14
         version: 2.7.16
     devDependencies:
       '@babel/core':
@@ -53,9 +53,9 @@ importers:
       '@babel/parser':
         specifier: ^7.22.10
         version: 7.26.8
-      '@babel/plugin-transform-class-properties':
-        specifier: ^7.25.9
-        version: 7.25.9(@babel/core@7.22.10)
+      '@babel/plugin-proposal-class-properties':
+        specifier: ^7.18.6
+        version: 7.18.6(@babel/core@7.22.10)
       '@babel/preset-env':
         specifier: ^7.22.10
         version: 7.26.8(@babel/core@7.22.10)
@@ -144,7 +144,7 @@ importers:
         specifier: ^4.4.6
         version: 4.4.6(@typescript-eslint/utils@8.75.0(eslint@10.17.0)(typescript@6.0.3))(eslint-plugin-import@2.32.0)(eslint@10.17.0)
       eslint-plugin-import:
-        specifier: ^2.20.1
+        specifier: ^2.32.0
         version: 2.32.0(@typescript-eslint/parser@8.75.0(eslint@10.17.0)(typescript@6.0.3))(eslint-import-resolver-typescript@4.4.6)(eslint@10.17.0)
       eslint-plugin-prettier:
         specifier: ^5.5.7
@@ -156,7 +156,7 @@ importers:
         specifier: ^2.0.0
         version: 2.0.1(sass@1.25.0)(webpack@5.97.1)
       glob:
-        specifier: ^10.5.0
+        specifier: ^10.2.6
         version: 10.5.0
       globals:
         specifier: ^17.15.0
@@ -200,9 +200,6 @@ importers:
       ts-node:
         specifier: ^10.7.0
         version: 10.9.2(@types/node@17.0.45)(typescript@6.0.3)
-      tslib:
-        specifier: ^2.9.1
-        version: 2.9.1
       tsx:
         specifier: 4.22.4
         version: 4.22.4
@@ -385,6 +382,13 @@ packages:
     engines: {node: '>=6.9.0'}
     peerDependencies:
       '@babel/core': ^7.0.0
+
+  '@babel/plugin-proposal-class-properties@7.18.6':
+    resolution: {integrity: sha512-cumfXOF0+nzZrrN8Rf0t7M+tF6sZc7vhQwYQck9q1/5w2OExlD+b4v4RpMJFaV1Z7WcDRgO6FqvxqxGlwo+RHQ==}
+    engines: {node: '>=6.9.0'}
+    deprecated: This proposal has been merged to the ECMAScript standard and thus this plugin is no longer maintained. Please use @babel/plugin-transform-class-properties instead.
+    peerDependencies:
+      '@babel/core': ^7.0.0-0
 
   '@babel/plugin-proposal-private-property-in-object@7.21.0-placeholder-for-preset-env.2':
     resolution: {integrity: sha512-SOSkfJDddaM7mak6cPEpswyTRnuRltl429hMraQEglW+OkovnCzsiszTmsrlY//qLFjCpQDFRvjdm2wA5pPm9w==}
@@ -4478,6 +4482,14 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@babel/plugin-proposal-class-properties@7.18.6(@babel/core@7.22.10)':
+    dependencies:
+      '@babel/core': 7.22.10
+      '@babel/helper-create-class-features-plugin': 7.25.9(@babel/core@7.22.10)
+      '@babel/helper-plugin-utils': 7.26.5
+    transitivePeerDependencies:
+      - supports-color
+
   '@babel/plugin-proposal-private-property-in-object@7.21.0-placeholder-for-preset-env.2(@babel/core@7.22.10)':
     dependencies:
       '@babel/core': 7.22.10
@@ -5688,7 +5700,7 @@ snapshots:
 
   '@vue/compiler-sfc@2.7.16':
     dependencies:
-      '@babel/parser': 7.26.8
+      '@babel/parser': 7.29.13
       postcss: 8.5.2
       source-map: 0.6.1
     optionalDependencies:
