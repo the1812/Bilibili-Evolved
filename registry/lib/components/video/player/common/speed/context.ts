@@ -1,9 +1,9 @@
 import { playerAgent } from '@/components/video/player-agent'
 import { LifeCycleEventTypes } from '@/core/life-cycle'
-import { videoChange } from '@/core/observer'
+import { childListSubtree, videoChange } from '@/core/observer'
 import { des } from '@/core/utils'
 import { ascendingSort } from '@/core/utils/sort'
-import { bindCallback, concat, firstValueFrom, fromEvent, of, subject, Subject } from '../mini-rxjs'
+import { bindCallback, firstValueFrom, fromEvent, subject, Subject } from '../mini-rxjs'
 import { bufferSet } from '../mini-rxjs/operators/bufferSet'
 import { combineLatest } from '../mini-rxjs/operators/combineLatest'
 import { debounceTime } from '../mini-rxjs/operators/debounceTime'
@@ -145,15 +145,11 @@ const useMutationObserver = (
   return observer
 }
 
-const buildElementPart = ([containerElement, videoElement]: [
-  HTMLElement | null,
-  HTMLVideoElement | null,
-]) => {
-  if (!containerElement) {
-    throw new Error('speed container element not found!')
-  }
-  if (!videoElement) {
-    throw new Error('video element not found!')
+const buildElementPart = () => {
+  const containerElement = PLAYER_AGENT.custom.speedContainer.sync()
+  const videoElement = PLAYER_AGENT.query.video.element.sync() as HTMLVideoElement | null
+  if (!containerElement || !videoElement) {
+    return null
   }
 
   const nameBtnElement = containerElement.querySelector(
@@ -162,6 +158,12 @@ const buildElementPart = ([containerElement, videoElement]: [
   const menuListElement = containerElement.querySelector(
     PLAYER_AGENT.custom.speedMenuList.selector,
   ) as HTMLElement
+  if (
+    !nameBtnElement?.textContent.trim() ||
+    !menuListElement?.querySelector(PLAYER_AGENT.custom.speedMenuItem.selector)?.textContent.trim()
+  ) {
+    return null
+  }
 
   const query = (speed: number) =>
     des<HTMLElement | null>(
@@ -493,53 +495,54 @@ export const getSpeedContext = async (
     return speedContext
   }
 
-  let resolveBuildPromise
-  let rejectBuildPromise
+  let pendingObserver: MutationObserver
+  let buildId = 0
 
   const [lifeCycleComponentLoaded$] = useShare('lifeCycleComponentLoaded$', () =>
     fromEvent(unsafeWindow, LifeCycleEventTypes.ComponentsLoaded),
   )
   const [shareBuildArgument$] = useShareBuildArgument$()
+  // 合并同一轮注册的倍速组件。仅使用快捷键插件时，才需要等全部组件加载后以空列表初始化。
+  const buildArgs$ = subject(({ next }) => {
+    const cancelFallback = lifeCycleComponentLoaded$.subscribe(() => next([]))
+    return shareBuildArgument$.subscribe(components => {
+      cancelFallback()
+      next(components)
+    })
+  }).pipe(debounceTime(0))
   const [videoChange$] = useShare('speed.videoChange$', () =>
     bindCallback<VideoIdObject>(videoChange).pipe(filter(({ aid, cid }) => aid || cid)),
   )
   const [speedContext$] = useShare('speed.speedContext$', () =>
     subject<DisposableSpeedContext>(({ next }) =>
-      combineLatest(
-        videoChange$,
-        concat(of([]), shareBuildArgument$),
-        lifeCycleComponentLoaded$,
-      ).subscribe(([videoIdObject, shareBuildArgument]) => {
+      combineLatest(videoChange$, buildArgs$).subscribe(async ([videoIdObject, components]) => {
+        const id = ++buildId
+        pendingObserver?.disconnect()
         const [oldSpeedContext] = useShareSpeedContext()
         oldSpeedContext?.dispose()
-        rejectBuildPromise?.('context update')
+        setSpeedContext(undefined)
+        // 扩展倍速在销毁时异步点击原生菜单，等这次点击结束再绑定新的监听。
+        await Promise.resolve()
+        if (id !== buildId) {
+          return
+        }
 
-        const buildPromise = new Promise((resolve, reject) => {
-          resolveBuildPromise = resolve
-          rejectBuildPromise = reject
+        // 播放器可能分批挂载。只在视频和倍速菜单同时就绪时初始化，换视频时停止上一次等待。
+        const [observer] = childListSubtree(document.body, (_, current) => {
+          try {
+            const elements = buildElementPart()
+            if (!elements) {
+              return
+            }
+            current.disconnect()
+            const context = buildMethodPart(buildSubjectPart(elements))
+            next(build(components)({ ...context, videoIdObject, speedContext$, videoChange$ }))
+          } catch (err) {
+            current.disconnect()
+            console.error(err)
+          }
         })
-
-        Promise.all([
-          Promise.all([
-            PLAYER_AGENT.custom.speedContainer() as Promise<HTMLElement | null>,
-            PLAYER_AGENT.query.video.element() as Promise<HTMLVideoElement | null>,
-          ]).then(resolveBuildPromise),
-          buildPromise,
-        ])
-          .then(([, elements]) => elements)
-          .then(buildElementPart)
-          .then(buildSubjectPart)
-          .then(buildMethodPart)
-          .then(context =>
-            Object.assign(context, {
-              videoIdObject,
-              speedContext$,
-              videoChange$,
-            }),
-          )
-          .then(build(shareBuildArgument))
-          .then(next)
-          .catch(err => console.error(err))
+        pendingObserver = observer
       }),
     ),
   )

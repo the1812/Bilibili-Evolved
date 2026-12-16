@@ -416,28 +416,42 @@ export class ExtendSpeedComponent extends EntrySpeedComponent<Options> {
         nativeSpeedValue = value
       })
 
+    const { speedContext } = this
     menuListElementClickSpeedChange$.subscribe({
       next: value => {
         this.forceVideoSpeedWithUpdateStyle(value)
         this.currentSpeedValue = value
       },
       complete: () => {
-        // 并不能指望 setVideoSpeed 正常工作，但是模拟点击仍然可能引发一些副作用，所以还是需要调用它...
-        this.setVideoSpeed(nativeSpeedValue)
-        this.forceVideoSpeedWithUpdateStyle(nativeSpeedValue)
+        // 已经在原生倍速时无需重复点击，避免清理操作干扰下一轮倍速还原。
+        if (speedContext.videoElement.playbackRate !== nativeSpeedValue) {
+          window.queueMicrotask(() => speedContext.query(nativeSpeedValue)?.click())
+          this.forceVideoSpeedWithUpdateStyle(nativeSpeedValue)
+        }
       },
     })
 
     this.currentSpeedValue &&
       requestIdleCallback(() => {
-        this.setVideoSpeed(this.currentSpeedValue, 1000)
+        if (
+          this.settings.enabled &&
+          this.speedContext === speedContext &&
+          speedContext.videoElement.playbackRate !== this.currentSpeedValue
+        ) {
+          this.setVideoSpeed(this.currentSpeedValue, 1000)
+        }
       })
   }
 
   protected async forceVideoSpeedWithUpdateStyle(value: number) {
+    const { speedContext } = this
     await this.forceVideoSpeed(value)
     // 番剧类的视频的激活 class 居然是按子元素顺序修改的，只能步其后尘再强制改一次了
-    setTimeout(() => this.forceUpdateStyle(value))
+    setTimeout(() => {
+      if (this.speedContext === speedContext && speedContext.videoElement.playbackRate === value) {
+        this.forceUpdateStyle(value)
+      }
+    })
   }
 
   protected readonly filterNativeSpeed =
