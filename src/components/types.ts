@@ -203,8 +203,7 @@ export interface FunctionalMetadata<O extends UnknownOptions = UnknownOptions> {
 
 /** 组件基本信息 */
 export interface ComponentMetadata<O extends UnknownOptions = UnknownOptions>
-  extends FeatureBase,
-    FunctionalMetadata<O> {
+  extends FeatureBase, FunctionalMetadata<O> {
   /** 组件名称 */
   name: string
   /** 显示名称 */

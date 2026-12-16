@@ -70,8 +70,7 @@ export const getPageList = async (bvid: string): Promise<PageItem[]> => {
 
 /** 视频是否仍可访问（未删除 / 未失效） */
 export type VideoAvailability =
-  | { ok: true; view: ViewResult }
-  | { ok: false; reason: 'not_found' | 'error'; message: string }
+  { ok: true; view: ViewResult } | { ok: false; reason: 'not_found' | 'error'; message: string }
 
 export const checkVideoAvailable = async (id: string): Promise<VideoAvailability> => {
   try {

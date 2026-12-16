@@ -30,9 +30,9 @@ export type EntryContext = Parameters<ComponentEntry>[0]
 
 export type OptionSubjects<O> = O & { [K in keyof O as `${Exclude<K, symbol>}$`]: Subject<O[K]> }
 
-export class EntrySpeedComponent<O extends UnknownOptions = UnknownOptions>
-  implements EntryContext
-{
+export class EntrySpeedComponent<
+  O extends UnknownOptions = UnknownOptions,
+> implements EntryContext {
   static create: <OO extends Record<string, any> = unknown>(
     metadata: Omit<ComponentMetadata, 'entry' | 'reload' | 'unload' | 'options'> & {
       options?: { [K in keyof OO]: OptionMetadata }

@@ -22,6 +22,6 @@ export const getBlackboards = async (): Promise<Blackboard[]> => {
         // isAd: it.is_ad_loc,
         isAd: it.res_id !== locId,
         imageUrl: it.pic,
-      } as Blackboard),
+      }) as Blackboard,
   )
 }
