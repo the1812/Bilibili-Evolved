@@ -61,6 +61,7 @@ export interface SpeedContext {
   readonly menuListElementMutations$: Subject<{
     attributes: MutationRecord[]
     childList: MutationRecord[]
+    characterData: MutationRecord[]
   }>
 
   getAvailableSpeedValues(): number[]
@@ -160,7 +161,7 @@ const buildElementPart = () => {
   ) as HTMLElement
   if (
     !nameBtnElement?.textContent.trim() ||
-    !menuListElement?.querySelector(PLAYER_AGENT.custom.speedMenuItem.selector)?.textContent.trim()
+    !menuListElement?.querySelector(PLAYER_AGENT.custom.speedMenuItem.selector)
   ) {
     return null
   }
@@ -223,13 +224,18 @@ const buildElementPart = () => {
 
   const menuListElementObserver = useMutationObserver(
     menuListElement,
-    { childList: true, attributes: true },
+    // 菜单项可能先挂载，再替换内部文本节点或写入已有文本节点。
+    { childList: true, attributes: true, subtree: true, characterData: true },
     mutations => {
-      const { attributes = [], childList = [] } = lodash.groupBy(mutations, 'type')
-      if (childList.length) {
+      const {
+        attributes = [],
+        childList = [],
+        characterData = [],
+      } = lodash.groupBy(mutations, 'type')
+      if (childList.length || characterData.length) {
         updateAvailableSpeedValues()
       }
-      menuListElementMutations$.next({ attributes, childList })
+      menuListElementMutations$.next({ attributes, childList, characterData })
     },
   )
 

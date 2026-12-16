@@ -417,12 +417,29 @@ export class ExtendSpeedComponent extends EntrySpeedComponent<Options> {
       })
 
     const { speedContext } = this
+    // 等菜单项有文字后再排序，避免空项中断扩展倍速的初始化和清理。
+    speedContext.menuListElementMutations$.subscribe(({ childList, characterData }) => {
+      if (!childList.length && !characterData?.length) {
+        return
+      }
+      speedContext.menuListElement
+        .querySelectorAll(PLAYER_AGENT.custom.speedMenuItem.selector)
+        .forEach((item: HTMLLIElement) => {
+          const speed = lodash.attempt(() => parseSpeedText(item.textContent))
+          if (!lodash.isError(speed)) {
+            item.style.order = calcOrder(speed)
+          }
+        })
+    })
+    let cancelRestore: TeardownLogic
     menuListElementClickSpeedChange$.subscribe({
       next: value => {
+        cancelRestore?.()
         this.forceVideoSpeedWithUpdateStyle(value)
         this.currentSpeedValue = value
       },
       complete: () => {
+        cancelRestore?.()
         // 已经在原生倍速时无需重复点击，避免清理操作干扰下一轮倍速还原。
         if (speedContext.videoElement.playbackRate !== nativeSpeedValue) {
           window.queueMicrotask(() => speedContext.query(nativeSpeedValue)?.click())
@@ -431,16 +448,29 @@ export class ExtendSpeedComponent extends EntrySpeedComponent<Options> {
       },
     })
 
-    this.currentSpeedValue &&
-      requestIdleCallback(() => {
+    // 记忆倍速可能仍在等新视频的目标项，不能用上一段视频的选择覆盖它。
+    const speed = this.currentSpeedValue
+    if (speed && !getComponentSettings('rememberVideoSpeed').enabled) {
+      const restore = () => {
+        const item = speedContext.query(speed)
+        if (!item) {
+          return
+        }
+        cancelRestore()
         if (
           this.settings.enabled &&
-          this.speedContext === speedContext &&
-          speedContext.videoElement.playbackRate !== this.currentSpeedValue
+          speedContext.videoIdObject.cid === unsafeWindow.cid &&
+          speedContext.videoElement.playbackRate !== speed
         ) {
-          this.setVideoSpeed(this.currentSpeedValue, 1000)
+          item.click()
         }
+      }
+      const id = requestIdleCallback(() => {
+        cancelRestore = speedContext.menuListElementMutations$.subscribe(restore)
+        restore()
       })
+      cancelRestore = () => cancelIdleCallback(id)
+    }
   }
 
   protected async forceVideoSpeedWithUpdateStyle(value: number) {
@@ -487,15 +517,6 @@ export class ExtendSpeedComponent extends EntrySpeedComponent<Options> {
       ...addedElements.map(el => el.node).reverse(),
     )
 
-    // 为所有倍速菜单项刷新 Order
-    menuListElement
-      .querySelectorAll(
-        `:is(${PLAYER_AGENT.custom.speedMenuItem.selector}):not(#${this.inputElement.node.id})`,
-      )
-      .forEach((it: HTMLLIElement) => {
-        it.style.order = calcOrder(parseSpeedText(it.innerHTML))
-      })
-
     this.unpatch = () => {
       this.inputElement.destroy()
       this.inputElement = undefined
@@ -526,10 +547,11 @@ export class ExtendSpeedComponent extends EntrySpeedComponent<Options> {
     ) as Iterable<HTMLElement>) {
       element.classList.remove(...ExtendSpeedComponent.activeClassName.split(','))
     }
-    // 对于被强制更新的菜单项，添加激活态的类名
-    querySpeedMenuItemElement(value).classList.add(
-      ...ExtendSpeedComponent.activeClassName.split(','),
-    )
+    // 关闭扩展时，原生项可能已有 data-value 但文字还未填入。只用它同步选中样式。
+    const item =
+      querySpeedMenuItemElement(value) ??
+      menuListElement.querySelector(`:scope > [data-value="${value}"]`)
+    item?.classList.add(...ExtendSpeedComponent.activeClassName.split(','))
     // 关闭菜单
     containerElement.classList.remove(...ExtendSpeedComponent.showClassName.split(','))
     // 更新倍速菜单按钮文本

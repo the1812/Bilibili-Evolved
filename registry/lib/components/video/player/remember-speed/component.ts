@@ -225,20 +225,23 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
           unsubscribe()
         }
       }
-      // 播放器可能分批添加原生菜单项。扩展项则由同轮的扩展倍速组件提供。
-      if (
-        NATIVE_SUPPORTED_VALUES.includes(restoredVideoSpeed) &&
-        !context.query(restoredVideoSpeed)
-      ) {
+      // 等同轮的扩展倍速初始化后，再判断是否还需等待原生菜单项的文字。
+      window.queueMicrotask(() => {
+        if (
+          cancelled ||
+          !NATIVE_SUPPORTED_VALUES.includes(restoredVideoSpeed) ||
+          context.query(restoredVideoSpeed)
+        ) {
+          restore()
+          return
+        }
         const stopWaiting = context.menuListElementMutations$.subscribe(() => {
           if (cancelled || context.query(restoredVideoSpeed)) {
             stopWaiting()
             restore()
           }
         })
-      } else {
-        window.queueMicrotask(restore)
-      }
+      })
     }
 
     const remember = (value: number) => {
