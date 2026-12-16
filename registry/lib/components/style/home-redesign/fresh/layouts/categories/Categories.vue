@@ -4,7 +4,7 @@
       <div class="fresh-home-header-title">分区</div>
       <div class="fresh-home-header-center-area">
         <div class="fresh-home-header-tabs">
-          <div ref="tabs" class="default-tabs">
+          <div ref="tabsElement" class="default-tabs">
             <div
               v-for="t of tabs"
               :key="t.name"
@@ -21,11 +21,13 @@
         </div>
       </div>
       <div class="fresh-home-header-pagination">
-        <VButton v-if="isReordering" icon title="完成排序" @click="toggleReorder">
-          <VIcon icon="mdi-check" :size="18" />
-        </VButton>
-        <VButton v-else icon title="排序" @click="toggleReorder">
-          <VIcon icon="mdi-swap-horizontal" :size="18" />
+        <VButton
+          icon
+          :title="isReordering ? '完成排序' : '排序'"
+          :disabled="loadingSortable"
+          @click="toggleReorder"
+        >
+          <VIcon :icon="isReordering ? 'mdi-check' : 'mdi-swap-horizontal'" :size="18" />
         </VButton>
       </div>
     </div>
@@ -34,16 +36,19 @@
     </div>
   </div>
 </template>
-<script lang="ts">
-import { ArrayContent } from '@/core/common-types'
-import { Reorder, ReorderOrientations } from '@/core/reorder'
+<script setup lang="ts">
+import { onBeforeUnmount, ref, shallowRef } from 'vue'
+import type Sortable from 'sortablejs'
+import type { SortableEvent } from 'sortablejs'
+import type { ArrayContent } from '@/core/common-types'
+import { SortableJSLibrary } from '@/core/runtime-library'
 import { ascendingSort } from '@/core/utils/sort'
 import { VButton, VIcon } from '@/ui'
 import { freshHomeOptions } from '../../options'
 import { linkOnlyNames, supportedCategories } from './filter'
 import { getContent } from './content/content'
 
-const tabs = Object.entries(supportedCategories).map(([name, category]) => ({
+const categoryTabs = Object.entries(supportedCategories).map(([name, category]) => ({
   id: category.code as number,
   name,
   displayName: name,
@@ -51,59 +56,66 @@ const tabs = Object.entries(supportedCategories).map(([name, category]) => ({
   href: category.link,
   linkOnly: linkOnlyNames.includes(name),
 }))
-type TabType = ArrayContent<typeof tabs>
-export default Vue.extend({
-  components: {
-    VButton,
-    VIcon,
-  },
-  data() {
-    const orderMap = (freshHomeOptions.categoriesOrder ?? {}) as Record<string, number>
-    const orderedTabs = [...tabs].sort(ascendingSort(t => orderMap[t.name]))
-    const firstSelectable = orderedTabs.find(t => !t.linkOnly) ?? orderedTabs[0]
-    return {
-      tabs: orderedTabs,
-      isReordering: false,
-      reorder: null,
-      selectedTab: firstSelectable,
-      content: getContent(firstSelectable.name),
+type TabType = ArrayContent<typeof categoryTabs>
+const orderMap = (freshHomeOptions.categoriesOrder ?? {}) as Record<string, number>
+const tabs = ref([...categoryTabs].sort(ascendingSort(t => orderMap[t.name])))
+const isReordering = ref(false)
+const loadingSortable = ref(false)
+const sortable = ref<Sortable | null>(null)
+const tabsElement = ref<HTMLElement | null>(null)
+const selectedTab = ref(tabs.value.find(t => !t.linkOnly) ?? tabs.value[0])
+const content = shallowRef(getContent(selectedTab.value.name))
+
+const toggleReorder = async () => {
+  if (loadingSortable.value) {
+    return
+  }
+  if (!sortable.value) {
+    loadingSortable.value = true
+    try {
+      const Sortable = await SortableJSLibrary
+      const element = tabsElement.value
+      if (!element) {
+        return
+      }
+      sortable.value = Sortable.create(element, {
+        disabled: true,
+        forceFallback: true,
+        animation: 200,
+        easing: 'ease',
+        onEnd: (event: SortableEvent) => {
+          const newOrder = Object.fromEntries(
+            [...event.to.children].map((child, index) => [
+              (child as HTMLElement).getAttribute('data-name') as string,
+              index + 1,
+            ]),
+          )
+          tabs.value.sort(ascendingSort(tab => newOrder[tab.name]))
+          freshHomeOptions.categoriesOrder = newOrder
+        },
+      })
+    } finally {
+      loadingSortable.value = false
     }
-  },
-  mounted() {
-    const tabsContainer = this.$refs.tabs as HTMLElement
-    const reorder = new Reorder(tabsContainer)
-    reorder.orientation = ReorderOrientations.grid
-    reorder.addEventListener('reorder', ({ detail: items }) => {
-      const newOrder = Object.fromEntries(
-        items.map(it => {
-          const name = it.element.getAttribute('data-name') as string
-          return [name, it.order]
-        }),
-      )
-      console.log(items, newOrder)
-      freshHomeOptions.categoriesOrder = newOrder
-    })
-    this.reorder = reorder
-  },
-  methods: {
-    toggleReorder() {
-      this.reorder.toggle()
-      this.isReordering = this.reorder.enabled
-    },
-    selectTab(tab: TabType) {
-      if (this.isReordering) {
-        return
-      }
-      // 无内容流的页面入口直接打开链接
-      if (tab.linkOnly || this.selectedTab === tab) {
-        window.open(tab.href, '_blank')
-        return
-      }
-      this.selectedTab = tab
-      this.content = getContent(tab.name)
-    },
-  },
-})
+  }
+  isReordering.value = !isReordering.value
+  sortable.value.option('disabled', !isReordering.value)
+}
+
+const selectTab = (tab: TabType) => {
+  if (isReordering.value) {
+    return
+  }
+  // 无内容流的页面入口直接打开链接
+  if (tab.linkOnly || selectedTab.value === tab) {
+    window.open(tab.href, '_blank')
+    return
+  }
+  selectedTab.value = tab
+  content.value = getContent(tab.name)
+}
+
+onBeforeUnmount(() => sortable.value?.destroy())
 </script>
 <style lang="scss">
 @import 'common';
@@ -112,6 +124,9 @@ export default Vue.extend({
   @include v-stretch();
   --fresh-home-categories-column-gap: 28px;
   --fresh-home-categories-header-gap: 12px;
+  .default-tabs > .default-tab.sortable-ghost {
+    opacity: 0;
+  }
   &-content {
     font-size: 14px;
   }
