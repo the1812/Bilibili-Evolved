@@ -20,13 +20,11 @@ const entry: ComponentEntry<Options> = async ({ settings }) => {
   }
   const QuickFavorite = await import('./QuickFavorite.vue')
   const vm: Vue & {
-    aid: string
-    syncFavoriteState: () => Promise<void>
+    setVideo: (aid: string | undefined) => void
   } = mountVueComponent(QuickFavorite)
   await addVideoActionButton(() => vm.$el)
   videoChange(() => {
-    vm.aid = unsafeWindow.aid
-    vm.syncFavoriteState()
+    vm.setVideo(unsafeWindow.aid)
   })
 }
 export const component = defineComponentMetadata({
