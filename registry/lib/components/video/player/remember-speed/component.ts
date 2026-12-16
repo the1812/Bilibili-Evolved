@@ -258,7 +258,15 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
         this.rememberSpeed(value, null)
       }
     }
-    videoSpeedChange$.subscribe(remember)
+    videoSpeedChange$.subscribe({
+      next: remember,
+      complete: () => {
+        // 换片后新按钮也可能尚未就绪，等待期间仍要保留用户的手选。
+        if (this.settings.enabled) {
+          document.addEventListener('click', this.onInitialClick, true)
+        }
+      },
+    })
     const { playbackRate } = context.videoElement
     if (selectedBeforeReady && context.query(playbackRate) === initialSelection.item) {
       remember(playbackRate)

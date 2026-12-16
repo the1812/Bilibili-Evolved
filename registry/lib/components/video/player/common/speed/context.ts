@@ -1,8 +1,10 @@
 import { playerAgent } from '@/components/video/player-agent'
 import { LifeCycleEventTypes } from '@/core/life-cycle'
 import { childListSubtree, videoChange } from '@/core/observer'
+import { isComponentEnabled } from '@/core/settings'
 import { des } from '@/core/utils'
 import { ascendingSort } from '@/core/utils/sort'
+import { plugins } from '@/plugins/plugin'
 import { bindCallback, firstValueFrom, fromEvent, subject, Subject } from '../mini-rxjs'
 import { bufferSet } from '../mini-rxjs/operators/bufferSet'
 import { combineLatest } from '../mini-rxjs/operators/combineLatest'
@@ -146,7 +148,7 @@ const useMutationObserver = (
   return observer
 }
 
-const buildElementPart = () => {
+const buildElementPart = (observer: MutationObserver) => {
   const containerElement = PLAYER_AGENT.custom.speedContainer.sync()
   const videoElement = PLAYER_AGENT.query.video.element.sync() as HTMLVideoElement | null
   if (!containerElement || !videoElement) {
@@ -160,9 +162,14 @@ const buildElementPart = () => {
     PLAYER_AGENT.custom.speedMenuList.selector,
   ) as HTMLElement
   if (
-    !nameBtnElement?.textContent.trim() ||
+    !nameBtnElement ||
     !menuListElement?.querySelector(PLAYER_AGENT.custom.speedMenuItem.selector)
   ) {
+    return null
+  }
+  if (!nameBtnElement.textContent.trim()) {
+    // 按钮可能只更新已有文本节点。复用本轮观察器，仅在按钮内监听文字变化。
+    observer.observe(nameBtnElement, { characterData: true, subtree: true })
     return null
   }
 
@@ -270,10 +277,13 @@ const buildElementPart = () => {
   }
 }
 
-const buildSubjectPart = (elementContext: ReturnType<typeof buildElementPart>) => {
-  const { videoElement, menuListElement } = elementContext
+const buildSubjectPart = (
+  elementContext: ReturnType<typeof buildElementPart>,
+  menuClicks: Subject<Event>,
+) => {
+  const { videoElement } = elementContext
 
-  const menuListElementClickSpeed$ = fromEvent(menuListElement, 'click').pipe<number>(
+  const menuListElementClickSpeed$ = menuClicks.pipe<number>(
     map(ev => {
       const { innerText, innerHTML } = ev.target as HTMLLIElement
       const speedText = innerText.trim() || innerHTML.trim()
@@ -501,7 +511,7 @@ export const getSpeedContext = async (
     return speedContext
   }
 
-  let pendingObserver: MutationObserver
+  let cancelWaiting: () => void
   let buildId = 0
 
   const [lifeCycleComponentLoaded$] = useShare('lifeCycleComponentLoaded$', () =>
@@ -513,6 +523,9 @@ export const getSpeedContext = async (
     const cancelFallback = lifeCycleComponentLoaded$.subscribe(() => next([]))
     return shareBuildArgument$.subscribe(components => {
       cancelFallback()
+      // 组件注册会合并到下一轮。先取消旧等待，防止此时补字触发已停用的组件。
+      cancelWaiting?.()
+      buildId++
       next(components)
     })
   }).pipe(debounceTime(0))
@@ -523,32 +536,72 @@ export const getSpeedContext = async (
     subject<DisposableSpeedContext>(({ next }) =>
       combineLatest(videoChange$, buildArgs$).subscribe(async ([videoIdObject, components]) => {
         const id = ++buildId
-        pendingObserver?.disconnect()
+        cancelWaiting?.()
         const [oldSpeedContext] = useShareSpeedContext()
         oldSpeedContext?.dispose()
         setSpeedContext(undefined)
         // 扩展倍速在销毁时异步点击原生菜单，等这次点击结束再绑定新的监听。
         await Promise.resolve()
-        if (id !== buildId) {
+        if (id !== buildId || components.some(component => !component.settings.enabled)) {
+          return
+        }
+
+        // 最后一个倍速组件停用后，只有快捷键和 RBVP 仍可能需要上下文。
+        if (
+          !components.length &&
+          !plugins.some(plugin => plugin.name === 'speed.keymap') &&
+          !isComponentEnabled('rbvp')
+        ) {
           return
         }
 
         // 播放器可能分批挂载。只在视频和倍速菜单同时就绪时初始化，换视频时停止上一次等待。
+        let selection: MouseEvent
+        const onClick = (event: MouseEvent) => {
+          if (
+            event.isTrusted &&
+            videoIdObject.cid === unsafeWindow.cid &&
+            event.target instanceof Element &&
+            event.target.closest(PLAYER_AGENT.custom.speedMenuItem.selector)
+          ) {
+            selection = event
+          }
+        }
+        const stop = (observer: MutationObserver) => {
+          observer.disconnect()
+          document.removeEventListener('click', onClick, true)
+        }
         const [observer] = childListSubtree(document.body, (_, current) => {
           try {
-            const elements = buildElementPart()
+            current.disconnect()
+            const elements = buildElementPart(current)
             if (!elements) {
+              document.addEventListener('click', onClick, true)
+              // 播放器出现后缩小监听范围。祖先只看直接子节点，避免错过播放器整体替换。
+              const player = PLAYER_AGENT.query.bilibiliPlayer.sync() ?? document.body
+              current.observe(player, { childList: true, subtree: true })
+              for (let parent = player.parentElement; parent; parent = parent.parentElement) {
+                current.observe(parent, { childList: true })
+              }
               return
             }
-            current.disconnect()
-            const context = buildMethodPart(buildSubjectPart(elements))
+            stop(current)
+            const menuClicks = fromEvent(elements.menuListElement, 'click')
+            const context = buildMethodPart(buildSubjectPart(elements, menuClicks))
             next(build(components)({ ...context, videoIdObject, speedContext$, videoChange$ }))
+            // 让扩展倍速收到等待期间已生效的手选，不再次点击菜单。
+            if (
+              selection?.target instanceof Element &&
+              elements.query(elements.videoElement.playbackRate)?.contains(selection.target)
+            ) {
+              menuClicks.next(selection)
+            }
           } catch (err) {
-            current.disconnect()
+            stop(current)
             console.error(err)
           }
         })
-        pendingObserver = observer
+        cancelWaiting = () => stop(observer)
       }),
     ),
   )
