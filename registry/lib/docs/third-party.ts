@@ -20,6 +20,16 @@ export const thirdPartyComponents: DocSourceItem[] = [
     description: '在视频播放器右上角显示系统时间.',
     owner: 'FoundTheWOUT',
   },
+  {
+    type: 'component',
+    name: 'favInvalidRestore',
+    displayName: '收藏夹失效视频修复',
+    fullRelativePath: '../../registry/dist/components/utils/fav-invalid-restore.js',
+    fullAbsolutePath: 'registry/dist/components/utils/fav-invalid-restore.js',
+    description:
+      '在个人空间收藏夹中多渠道恢复已失效视频的封面、标题、UP主、简介、标签、分P、残留评论与站内/跨平台补档线索，严格保持收藏夹原有排版不变。',
+    owner: 'lyfiiu',
+  },
 ]
 export const thirdPartyPlugins: DocSourceItem[] = [
   {
