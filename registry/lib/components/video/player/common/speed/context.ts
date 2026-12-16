@@ -50,6 +50,8 @@ export interface SpeedContext {
   readonly videoChange$: Subject<VideoIdObject>
   readonly speedContext$: Subject<SpeedContext>
   readonly videoIdObject: VideoIdObject
+  /** 等待播放器就绪期间手选的档位。实际生效后才通知 videoSpeedChange$。 */
+  readonly initialSelection?: number
   readonly containerElement: HTMLElement
   readonly videoElement: HTMLVideoElement
   readonly nameBtnElement: HTMLElement
@@ -279,9 +281,11 @@ const buildElementPart = (observer: MutationObserver) => {
 
 const buildSubjectPart = (
   elementContext: ReturnType<typeof buildElementPart>,
-  menuClicks: Subject<Event>,
+  videoIdObject: VideoIdObject,
+  initialSelection?: number,
 ) => {
-  const { videoElement } = elementContext
+  const { videoElement, menuListElement } = elementContext
+  const menuClicks = fromEvent(menuListElement, 'click')
 
   const menuListElementClickSpeed$ = menuClicks.pipe<number>(
     map(ev => {
@@ -335,6 +339,26 @@ const buildSubjectPart = (
     return () => temp$.complete()
   }).pipe(distinctUntilChanged())
 
+  // 就绪时播放器可能还没写入手选倍速。只确认当前视频的最后一次选择，不重放点击。
+  if (initialSelection !== undefined) {
+    const rates = fromEvent(videoElement, 'ratechange')
+    const cancel = () => rates.complete()
+    menuListElementClickSpeed$.subscribe({ next: cancel, complete: cancel })
+    rates.subscribe(() => {
+      if (
+        videoIdObject.cid === unsafeWindow.cid &&
+        videoElement.playbackRate === initialSelection &&
+        videoElement === PLAYER_AGENT.query.video.element.sync()
+      ) {
+        cancel()
+        selectedVideoSpeed = initialSelection
+        videoSpeedChange$.next(initialSelection)
+      }
+    })
+    // 速率也可能早于按钮文字更新，等两个组件都订阅后先检查一次。
+    window.queueMicrotask(() => rates.next())
+  }
+
   let oldPlaybackRate: number
 
   playbackRateChange$
@@ -355,12 +379,15 @@ const buildSubjectPart = (
     lodash.values(subjects).forEach(subject$ => {
       subject$.complete()
     })
+    menuClicks.complete()
     elementContext.dispose()
   }
 
   return {
     ...elementContext,
     ...subjects,
+    videoIdObject,
+    initialSelection,
     dispose,
     getOldActiveVideoSpeed: () => oldSelectedVideoSpeed ?? elementContext.getOldActiveVideoSpeed(),
     getOldPlaybackRate: () => oldPlaybackRate,
@@ -511,6 +538,25 @@ export const getSpeedContext = async (
     return speedContext
   }
 
+  // 首次 videoChange 之前菜单也可能可用。先取出档位，避免播放器重绘后丢失点击目标。
+  let selection: { cid: string; speed: number }
+  const onClick = (event: MouseEvent) => {
+    if (!event.isTrusted || !(event.target instanceof Element)) {
+      return
+    }
+    const item = event.target.closest(PLAYER_AGENT.custom.speedMenuItem.selector)
+    const container = PLAYER_AGENT.custom.speedContainer.sync()
+    if (
+      !item ||
+      item.parentElement !== container?.querySelector(PLAYER_AGENT.custom.speedMenuList.selector)
+    ) {
+      return
+    }
+    const speed = lodash.attempt(() => parseSpeedText(item.textContent.trim()))
+    if (!lodash.isError(speed)) {
+      selection = { cid: unsafeWindow.cid, speed }
+    }
+  }
   let cancelWaiting: () => void
   let buildId = 0
 
@@ -521,11 +567,17 @@ export const getSpeedContext = async (
   // 合并同一轮注册的倍速组件。仅使用快捷键插件时，才需要等全部组件加载后以空列表初始化。
   const buildArgs$ = subject(({ next }) => {
     const cancelFallback = lifeCycleComponentLoaded$.subscribe(() => next([]))
-    return shareBuildArgument$.subscribe(components => {
+    return shareBuildArgument$.subscribe((components: EntrySpeedComponent[]) => {
       cancelFallback()
       // 组件注册会合并到下一轮。先取消旧等待，防止此时补字触发已停用的组件。
       cancelWaiting?.()
       buildId++
+      if (components.length) {
+        document.addEventListener('click', onClick, true)
+      } else {
+        document.removeEventListener('click', onClick, true)
+        selection = undefined
+      }
       next(components)
     })
   }).pipe(debounceTime(0))
@@ -556,16 +608,8 @@ export const getSpeedContext = async (
         }
 
         // 播放器可能分批挂载。只在视频和倍速菜单同时就绪时初始化，换视频时停止上一次等待。
-        let selection: MouseEvent
-        const onClick = (event: MouseEvent) => {
-          if (
-            event.isTrusted &&
-            videoIdObject.cid === unsafeWindow.cid &&
-            event.target instanceof Element &&
-            event.target.closest(PLAYER_AGENT.custom.speedMenuItem.selector)
-          ) {
-            selection = event
-          }
+        if (selection?.cid !== videoIdObject.cid) {
+          selection = undefined
         }
         const stop = (observer: MutationObserver) => {
           observer.disconnect()
@@ -586,16 +630,21 @@ export const getSpeedContext = async (
               return
             }
             stop(current)
-            const menuClicks = fromEvent(elements.menuListElement, 'click')
-            const context = buildMethodPart(buildSubjectPart(elements, menuClicks))
-            next(build(components)({ ...context, videoIdObject, speedContext$, videoChange$ }))
-            // 让扩展倍速收到等待期间已生效的手选，不再次点击菜单。
-            if (
-              selection?.target instanceof Element &&
-              elements.query(elements.videoElement.playbackRate)?.contains(selection.target)
-            ) {
-              menuClicks.next(selection)
+            const pending = selection?.cid === videoIdObject.cid ? selection : undefined
+            const context = buildMethodPart(
+              buildSubjectPart(elements, videoIdObject, pending?.speed),
+            )
+            // 组件开关可能重建同一视频的上下文。手选生效或被下一次选择取代前，仍需取消旧还原。
+            if (pending) {
+              const clear = () => {
+                if (selection === pending) {
+                  selection = undefined
+                }
+              }
+              context.menuListElementClickSpeed$.subscribe(clear)
+              context.videoSpeedChange$.subscribe(clear)
             }
+            next(build(components)({ ...context, speedContext$, videoChange$ }))
           } catch (err) {
             stop(current)
             console.error(err)

@@ -1,16 +1,6 @@
 import { Toast } from '@/core/toast'
-import type { Subject } from '../common/mini-rxjs'
-import {
-  EntryContext,
-  EntrySpeedComponent,
-  NATIVE_SUPPORTED_VALUES,
-  VideoIdObject,
-} from '../common/speed'
-import {
-  NoSuchSpeedMenuItemElementError,
-  PLAYER_AGENT,
-  SpeedContext,
-} from '../common/speed/context'
+import { EntrySpeedComponent, NATIVE_SUPPORTED_VALUES, VideoIdObject } from '../common/speed'
+import { NoSuchSpeedMenuItemElementError, SpeedContext } from '../common/speed/context'
 import { formatSpeedText } from '../common/speed/utils'
 import {
   forgetLocalSpeed,
@@ -46,29 +36,6 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
 
   protected static readonly aidComparator = (a: string | number, b: string | number) =>
     a.toString() === b.toString()
-
-  // 播放器可能在首次 videoChange 回调前就允许用户选择倍速。
-  private initialSelection?: { item: Element; cid: string }
-  private readonly onInitialClick = (event: MouseEvent) => {
-    if (event.isTrusted && event.target instanceof Element) {
-      const item = event.target.closest(PLAYER_AGENT.custom.speedMenuItem.selector)
-      if (item) {
-        this.initialSelection = { item, cid: unsafeWindow.cid }
-      }
-    }
-  }
-
-  constructor(entryContext: EntryContext, enabled$: Subject<boolean>) {
-    super(entryContext, enabled$)
-    enabled$.subscribe(enabled => {
-      this.initialSelection = undefined
-      if (enabled) {
-        document.addEventListener('click', this.onInitialClick, true)
-      } else {
-        document.removeEventListener('click', this.onInitialClick, true)
-      }
-    })
-  }
 
   usesRbvp() {
     return isRememberSpeedUsingRbvp()
@@ -148,9 +115,6 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
   }
 
   onSpeedContext(context: SpeedContext) {
-    document.removeEventListener('click', this.onInitialClick, true)
-    const { initialSelection } = this
-    this.initialSelection = undefined
     const { videoSpeedChange$, videoIdObject, menuListElementClickSpeed$, set } = context
     if (this.usesRbvp()) {
       videoSpeedChange$.subscribe(value => {
@@ -173,18 +137,15 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
         this.options.individualRemember = false
       }
     })
-    const selectedBeforeReady =
-      initialSelection &&
-      initialSelection.cid === videoIdObject.cid &&
-      context.menuListElement.contains(initialSelection.item)
     const restoredVideoSpeed = this.getRestoredVideoSpeed(videoIdObject)
     // 在用户第一次使用倍速记忆功能时，restoredVideoSpeed 可能为空
-    if (restoredVideoSpeed && !selectedBeforeReady) {
+    if (restoredVideoSpeed && context.initialSelection === undefined) {
       // 还原本身也会点击菜单。用户另选倍速或切换视频后，取消还原和过期的结果提示。
       let cancelled = false
+      let restoring = false
       const unsubscribe = menuListElementClickSpeed$.subscribe({
         next: value => {
-          if (value !== restoredVideoSpeed) {
+          if (!restoring || value !== restoredVideoSpeed) {
             cancelled = true
           }
         },
@@ -202,6 +163,7 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
           ) {
             return
           }
+          restoring = true
           await set(restoredVideoSpeed, 1000)
           if (!cancelled && this.options.showRestoreTip) {
             let msg = `已还原到 ${formatSpeedText(restoredVideoSpeed)} 倍速`
@@ -244,8 +206,8 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
       })
     }
 
-    const remember = (value: number) => {
-      if (!this.settings.enabled) {
+    videoSpeedChange$.subscribe(value => {
+      if (!this.settings.enabled || videoIdObject.cid !== unsafeWindow.cid) {
         return
       }
       // 记忆倍速值
@@ -257,20 +219,7 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
       } else if (!this.options.fixGlobalSpeed) {
         this.rememberSpeed(value, null)
       }
-    }
-    videoSpeedChange$.subscribe({
-      next: remember,
-      complete: () => {
-        // 换片后新按钮也可能尚未就绪，等待期间仍要保留用户的手选。
-        if (this.settings.enabled) {
-          document.addEventListener('click', this.onInitialClick, true)
-        }
-      },
     })
-    const { playbackRate } = context.videoElement
-    if (selectedBeforeReady && context.query(playbackRate) === initialSelection.item) {
-      remember(playbackRate)
-    }
   }
 
   protected getRestoredVideoSpeed(videoIdObject: VideoIdObject) {

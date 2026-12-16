@@ -436,7 +436,6 @@ export class ExtendSpeedComponent extends EntrySpeedComponent<Options> {
       next: value => {
         cancelRestore?.()
         this.forceVideoSpeedWithUpdateStyle(value)
-        this.currentSpeedValue = value
       },
       complete: () => {
         cancelRestore?.()
@@ -447,6 +446,19 @@ export class ExtendSpeedComponent extends EntrySpeedComponent<Options> {
         }
       },
     })
+
+    speedContext.videoSpeedChange$.subscribe(value => {
+      if (this.settings.enabled && speedContext.videoIdObject.cid === unsafeWindow.cid) {
+        this.currentSpeedValue = value
+      }
+    })
+    // 等待时已手选，由播放器完成这次切换，不再安排上一片的还原。
+    if (speedContext.initialSelection !== undefined) {
+      if (NATIVE_SUPPORTED_VALUES.includes(speedContext.videoElement.playbackRate)) {
+        nativeSpeedValue = speedContext.videoElement.playbackRate
+      }
+      return
+    }
 
     // 记忆倍速可能仍在等新视频的目标项，不能用上一段视频的选择覆盖它。
     const speed = this.currentSpeedValue
