@@ -40,7 +40,6 @@ export const component = defineComponentMetadata({
   urlInclude: videoUrls,
   // urlExclude: favoriteListUrls,
   tags: [componentsTags.video],
-  instantStyles: [{ name: componentName, style: () => import('./quick-favorite.scss') }],
   options,
   plugin: [
     {
