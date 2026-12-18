@@ -143,15 +143,17 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
       // 还原本身也会点击菜单。用户另选倍速或切换视频后，取消还原和过期的结果提示。
       let cancelled = false
       let restoring = false
+      const cancel = () => {
+        cancelled = true
+      }
+      const stopCapture = context.manualSelection$?.subscribe(cancel)
       const unsubscribe = menuListElementClickSpeed$.subscribe({
         next: value => {
           if (!restoring || value !== restoredVideoSpeed) {
             cancelled = true
           }
         },
-        complete: () => {
-          cancelled = true
-        },
+        complete: cancel,
       })
       const restore = async () => {
         try {
@@ -184,6 +186,7 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
           Toast.error(toastContent, toastTitle, 5000)
           console.error(err)
         } finally {
+          stopCapture?.()
           unsubscribe()
         }
       }

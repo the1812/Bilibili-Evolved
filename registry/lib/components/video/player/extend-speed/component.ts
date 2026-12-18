@@ -482,6 +482,7 @@ export class ExtendSpeedComponent extends EntrySpeedComponent<Options> {
         restore()
       })
       cancelRestore = () => cancelIdleCallback(id)
+      speedContext.manualSelection$?.subscribe(() => cancelRestore())
     }
   }
 

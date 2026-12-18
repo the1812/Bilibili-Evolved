@@ -52,6 +52,8 @@ export interface SpeedContext {
   readonly videoIdObject: VideoIdObject
   /** 等待播放器就绪期间手选的档位。实际生效后才通知 videoSpeedChange$。 */
   readonly initialSelection?: number
+  /** 捕获阶段的手选只取消旧还原，不能据此强制设速或写入记忆。 */
+  readonly manualSelection$?: Subject<number>
   readonly containerElement: HTMLElement
   readonly videoElement: HTMLVideoElement
   readonly nameBtnElement: HTMLElement
@@ -282,6 +284,8 @@ const buildElementPart = (observer: MutationObserver) => {
 const buildSubjectPart = (
   elementContext: ReturnType<typeof buildElementPart>,
   videoIdObject: VideoIdObject,
+  manualSelection$: Subject<number>,
+  clearSelection: () => void,
   initialSelection?: number,
 ) => {
   const { videoElement, menuListElement } = elementContext
@@ -322,41 +326,43 @@ const buildSubjectPart = (
 
   // 播放器的临时加速可能只修改播放按钮文字，不会触发倍速菜单点击。
   // 只用按钮文字的变化记录历史，会把临时倍速误认为用户上次选择的倍速。
-  menuListElementClickSpeedChange$.subscribe(speed => {
-    oldSelectedVideoSpeed = selectedVideoSpeed
-    selectedVideoSpeed = speed
-  })
+  const recordSelection = (speed: number) => {
+    if (speed !== selectedVideoSpeed) {
+      oldSelectedVideoSpeed = selectedVideoSpeed
+      selectedVideoSpeed = speed
+    }
+  }
+  menuListElementClickSpeedChange$.subscribe(recordSelection)
 
   const playbackRateChange$ = playbackRate$.pipe(distinctUntilChanged())
 
-  const videoSpeedChange$ = subject(({ next }) => {
-    const temp$ = combineLatest(menuListElementClickSpeedChange$, playbackRateChange$)
-    temp$.subscribe(([userSpeed, currentSpeed]) => {
-      if (userSpeed === currentSpeed) {
-        next(currentSpeed)
-      }
-    })
-    return () => temp$.complete()
-  }).pipe(distinctUntilChanged())
-
-  // 就绪时播放器可能还没写入手选倍速。只确认当前视频的最后一次选择，不重放点击。
+  // 选择和设速的先后顺序不固定。只确认当前播放器的最后一次选择，忽略临时加速。
+  const videoSpeedChange$ = subject<number>().pipe(distinctUntilChanged())
+  let pendingSpeed = initialSelection
+  const confirm = () => {
+    if (
+      pendingSpeed !== undefined &&
+      videoIdObject.cid === unsafeWindow.cid &&
+      videoElement.playbackRate === pendingSpeed &&
+      videoElement === PLAYER_AGENT.query.video.element.sync()
+    ) {
+      const speed = pendingSpeed
+      pendingSpeed = undefined
+      // 重复选择同一档时通知会被去重，仍须清掉重建时使用的待确认选择。
+      clearSelection()
+      recordSelection(speed)
+      videoSpeedChange$.next(speed)
+    }
+  }
+  const select = (speed: number) => {
+    pendingSpeed = speed
+    window.queueMicrotask(confirm)
+  }
+  manualSelection$.subscribe(select)
+  menuListElementClickSpeed$.subscribe(select)
+  videoElement.addEventListener('ratechange', confirm)
   if (initialSelection !== undefined) {
-    const rates = fromEvent(videoElement, 'ratechange')
-    const cancel = () => rates.complete()
-    menuListElementClickSpeed$.subscribe({ next: cancel, complete: cancel })
-    rates.subscribe(() => {
-      if (
-        videoIdObject.cid === unsafeWindow.cid &&
-        videoElement.playbackRate === initialSelection &&
-        videoElement === PLAYER_AGENT.query.video.element.sync()
-      ) {
-        cancel()
-        selectedVideoSpeed = initialSelection
-        videoSpeedChange$.next(initialSelection)
-      }
-    })
-    // 速率也可能早于按钮文字更新，等两个组件都订阅后先检查一次。
-    window.queueMicrotask(() => rates.next())
+    window.queueMicrotask(confirm)
   }
 
   let oldPlaybackRate: number
@@ -368,6 +374,7 @@ const buildSubjectPart = (
     })
 
   const subjects = {
+    manualSelection$,
     menuListElementClickSpeed$,
     menuListElementClickSpeedChange$,
     playbackRate$,
@@ -376,6 +383,8 @@ const buildSubjectPart = (
   }
 
   const dispose = () => {
+    pendingSpeed = undefined
+    videoElement.removeEventListener('ratechange', confirm)
     lodash.values(subjects).forEach(subject$ => {
       subject$.complete()
     })
@@ -540,14 +549,19 @@ export const getSpeedContext = async (
 
   // 首次 videoChange 之前菜单也可能可用。先取出档位，避免播放器重绘后丢失点击目标。
   let selection: { cid: string; speed: number }
-  const onClick = (event: MouseEvent) => {
-    if (!event.isTrusted || !(event.target instanceof Element)) {
+  const onClick = (event: MouseEvent, menu?: HTMLElement, select?: (speed: number) => void) => {
+    if (
+      !event.isTrusted ||
+      !(event.target instanceof Element) ||
+      event.target.closest('[data-ref="close-btn"]')
+    ) {
       return
     }
     const item = event.target.closest(PLAYER_AGENT.custom.speedMenuItem.selector)
     const container = PLAYER_AGENT.custom.speedContainer.sync()
     if (
       !item ||
+      (menu && menu !== item.parentElement) ||
       item.parentElement !== container?.querySelector(PLAYER_AGENT.custom.speedMenuList.selector)
     ) {
       return
@@ -555,6 +569,7 @@ export const getSpeedContext = async (
     const speed = lodash.attempt(() => parseSpeedText(item.textContent.trim()))
     if (!lodash.isError(speed)) {
       selection = { cid: unsafeWindow.cid, speed }
+      select?.(speed)
     }
   }
   let cancelWaiting: () => void
@@ -631,19 +646,30 @@ export const getSpeedContext = async (
             }
             stop(current)
             const pending = selection?.cid === videoIdObject.cid ? selection : undefined
-            const context = buildMethodPart(
-              buildSubjectPart(elements, videoIdObject, pending?.speed),
-            )
-            // 组件开关可能重建同一视频的上下文。手选生效或被下一次选择取代前，仍需取消旧还原。
-            if (pending) {
-              const clear = () => {
-                if (selection === pending) {
-                  selection = undefined
+            // 站点处理点击时可能补齐其他档位的文字，观察器会在菜单冒泡之前触发还原。
+            const manualSelection$ = subject<number>(({ next: select }) => {
+              const capture = (event: MouseEvent) => {
+                if (videoIdObject.cid === unsafeWindow.cid) {
+                  onClick(event, elements.menuListElement, select)
                 }
               }
-              context.menuListElementClickSpeed$.subscribe(clear)
-              context.videoSpeedChange$.subscribe(clear)
+              elements.containerElement.addEventListener('click', capture, true)
+              return () => elements.containerElement.removeEventListener('click', capture, true)
+            })
+            const clearSelection = () => {
+              if (selection?.cid === videoIdObject.cid) {
+                selection = undefined
+              }
             }
+            const context = buildMethodPart(
+              buildSubjectPart(
+                elements,
+                videoIdObject,
+                manualSelection$,
+                clearSelection,
+                pending?.speed,
+              ),
+            )
             next(build(components)({ ...context, speedContext$, videoChange$ }))
           } catch (err) {
             stop(current)
