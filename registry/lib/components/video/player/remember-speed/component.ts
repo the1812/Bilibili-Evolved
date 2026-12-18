@@ -1,5 +1,5 @@
 import { Toast } from '@/core/toast'
-import { EntrySpeedComponent, VideoIdObject } from '../common/speed'
+import { EntrySpeedComponent, NATIVE_SUPPORTED_VALUES, VideoIdObject } from '../common/speed'
 import { NoSuchSpeedMenuItemElementError, SpeedContext } from '../common/speed/context'
 import { formatSpeedText } from '../common/speed/utils'
 import {
@@ -114,7 +114,8 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
     }
   }
 
-  onSpeedContext({ videoSpeedChange$, videoIdObject }: SpeedContext) {
+  onSpeedContext(context: SpeedContext) {
+    const { videoSpeedChange$, videoIdObject, menuListElementClickSpeed$, set } = context
     if (this.usesRbvp()) {
       videoSpeedChange$.subscribe(value => {
         if (!this.settings.enabled) {
@@ -138,12 +139,35 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
     })
     const restoredVideoSpeed = this.getRestoredVideoSpeed(videoIdObject)
     // 在用户第一次使用倍速记忆功能时，restoredVideoSpeed 可能为空
-    if (restoredVideoSpeed) {
-      // 还原记忆的倍速值
-      requestIdleCallback(async () => {
+    if (restoredVideoSpeed && context.initialSelection === undefined) {
+      // 还原本身也会点击菜单。用户另选倍速或切换视频后，取消还原和过期的结果提示。
+      let cancelled = false
+      let restoring = false
+      const cancel = () => {
+        cancelled = true
+      }
+      const stopCapture = context.manualSelection$?.subscribe(cancel)
+      const unsubscribe = menuListElementClickSpeed$.subscribe({
+        next: value => {
+          if (!restoring || value !== restoredVideoSpeed) {
+            cancelled = true
+          }
+        },
+        complete: cancel,
+      })
+      const restore = async () => {
         try {
-          await this.setVideoSpeed(restoredVideoSpeed, 1000)
-          if (this.options.showRestoreTip) {
+          if (
+            cancelled ||
+            !this.settings.enabled ||
+            this.usesRbvp() ||
+            videoIdObject.cid !== unsafeWindow.cid
+          ) {
+            return
+          }
+          restoring = true
+          await set(restoredVideoSpeed, 1000)
+          if (!cancelled && this.options.showRestoreTip) {
             let msg = `已还原到 ${formatSpeedText(restoredVideoSpeed)} 倍速`
             if (this.options.individualRemember && this.matchRememberSpeed() != null) {
               msg = `【独立倍速视频】${msg}`
@@ -151,6 +175,9 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
             Toast.info(msg, this.metadata.displayName, 3000)
           }
         } catch (err) {
+          if (cancelled) {
+            return
+          }
           const toastTitle = `${this.metadata.displayName} - 倍速还原操作失败`
           const toastContent =
             err instanceof NoSuchSpeedMenuItemElementError
@@ -158,12 +185,32 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
               : String(err)
           Toast.error(toastContent, toastTitle, 5000)
           console.error(err)
+        } finally {
+          stopCapture?.()
+          unsubscribe()
         }
+      }
+      // 等同轮的扩展倍速初始化后，再判断是否还需等待原生菜单项的文字。
+      window.queueMicrotask(() => {
+        if (
+          cancelled ||
+          !NATIVE_SUPPORTED_VALUES.includes(restoredVideoSpeed) ||
+          context.query(restoredVideoSpeed)
+        ) {
+          restore()
+          return
+        }
+        const stopWaiting = context.menuListElementMutations$.subscribe(() => {
+          if (cancelled || context.query(restoredVideoSpeed)) {
+            stopWaiting()
+            restore()
+          }
+        })
       })
     }
 
     videoSpeedChange$.subscribe(value => {
-      if (!this.settings.enabled) {
+      if (!this.settings.enabled || videoIdObject.cid !== unsafeWindow.cid) {
         return
       }
       // 记忆倍速值
