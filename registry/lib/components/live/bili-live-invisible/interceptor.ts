@@ -1,9 +1,9 @@
 /**
- * B站直播「隐身观看」拦截核心 —— 自独立 userscript 版 (v2.1.0) 移植。
+ * B站直播「隐身观看」拦截核心 —— 自独立 userscript 版 (v2.3.0) 同步。
  * 仓库: https://github.com/xly2333/bili-live-invisible
  *
  * 两层能力：
- *  1. 上报拦截：屏蔽统计/埋点/追踪请求（规则经两版真实抓包实测，遥测 26/26、误伤 0）
+ *  1. 上报拦截：屏蔽统计/埋点/追踪请求（支持协议相对 // 与相对路径归一化）
  *  2. 身份字段改写（语义对齐 lzghzr/BiliLiveInvisible Xposed 模块）：
  *     R1 集合含 is_anchor | hb | heart_beat → 删 access_key
  *     R2 集合含 not_mock_enter_effect → room_id → "273022"（replace 语义，仅当键已存在）
@@ -21,6 +21,19 @@ const TARGET_ROOM_ID = '273022'
 const BILI_HOST_RE = /(^|\.)bilibili\.com$|(^|\.)bilivideo\.com$/i
 const REWRITE_KEY_RE =
   /"(?:access_key|room_id|uid|group|is_anchor|hb|heart_beat|not_mock_enter_effect)"/
+const FORM_KEY_RE =
+  /(?:^|[?&])(?:access_key|room_id|uid|group|is_anchor|hb|heart_beat|not_mock_enter_effect)=/
+
+const resolveUrl = (rawUrl: string): string => {
+  if (!rawUrl) {
+    return ''
+  }
+  try {
+    return new URL(rawUrl, location.href).href
+  } catch (_) {
+    return rawUrl
+  }
+}
 
 /** 只对 B 站自有域名做身份字段改写，第三方请求原样放行 */
 const isRewriteTarget = (rawUrl: string): boolean => {
@@ -48,20 +61,17 @@ interface RewriteOps {
 function applyRewrites({ has, del, set, tag }: RewriteOps): string[] {
   const hits: string[] = []
 
-  // R1: 含 is_anchor / hb / heart_beat → 删 access_key
   const trigger = R1_TRIGGERS.find(k => has(k))
   if (trigger && has('access_key')) {
     del('access_key')
     hits.push(`R1(${trigger})`)
   }
 
-  // R2: 含 not_mock_enter_effect → room_id = 273022（仅当 room_id 已存在，replace 语义）
   if (has(R2_TRIGGER) && has('room_id')) {
     set('room_id', TARGET_ROOM_ID)
     hits.push('R2')
   }
 
-  // R3: 含 uid 且含 group → uid = 0
   if (has(R3_KEY) && has(R3_GATE)) {
     set(R3_KEY, 0)
     hits.push('R3')
@@ -80,13 +90,10 @@ function rewriteUrl(rawUrl: string): string {
   } catch (_) {
     return rawUrl
   }
-  if (!BILI_HOST_RE.test(u.hostname)) {
+  if (!BILI_HOST_RE.test(u.hostname) || !u.search || !FORM_KEY_RE.test(u.search)) {
     return rawUrl
   }
   const sp = u.searchParams
-  if ([...sp.keys()].length === 0) {
-    return rawUrl
-  }
   const hits = applyRewrites({
     has: k => sp.has(k),
     del: k => sp.delete(k),
@@ -124,16 +131,13 @@ function rewriteJsonText(text: string): string | null {
 }
 
 function rewriteFormText(text: string): string | null {
-  if (!/^[^=&\s]+=/.test(text)) {
+  if (!/^[^=&\s]+=/.test(text) || !FORM_KEY_RE.test(`?${text}`)) {
     return null
   }
   let sp: URLSearchParams
   try {
     sp = new unsafeWindow.URLSearchParams(text)
   } catch (_) {
-    return null
-  }
-  if ([...sp.keys()].length === 0) {
     return null
   }
   const hits = applyRewrites({
@@ -146,7 +150,7 @@ function rewriteFormText(text: string): string | null {
 }
 
 /** 返回改写后的 body；无需改写则返回 null */
-function rewriteBody(body: unknown, url: string): BodyInit | null {
+function rewriteBody(body: unknown, url: string): XMLHttpRequestBodyInit | null {
   if (body == null || !isRewriteTarget(url)) {
     return null
   }
@@ -174,9 +178,25 @@ function rewriteBody(body: unknown, url: string): BodyInit | null {
   return null
 }
 
-// ══════════════════════════════════════════════════════════
-// 上报拦截规则（实测口径：367 条真实 HAR，遥测 26/26，误伤 0）
-// ══════════════════════════════════════════════════════════
+const getHeaderValue = (headers: HeadersInit | undefined, name: string): string => {
+  if (!headers) {
+    return ''
+  }
+  const low = name.toLowerCase()
+  if (typeof (headers as Headers).get === 'function') {
+    return String((headers as Headers).get(name) || '')
+  }
+  if (Array.isArray(headers)) {
+    const hit = headers.find(p => Array.isArray(p) && String(p[0]).toLowerCase() === low)
+    return hit ? String(hit[1] || '') : ''
+  }
+  if (typeof headers === 'object') {
+    const rec = headers as Record<string, string>
+    const key = Object.keys(rec).find(k => k.toLowerCase() === low)
+    return key ? String(rec[key] || '') : ''
+  }
+  return ''
+}
 
 const STATIC_ASSET =
   /\.(js|css|png|jpe?g|gif|webp|svg|ico|ttf|woff2?|eot|svga|mp4|m4s|m3u8|wasm|map)(\?|#|$)/i
@@ -192,7 +212,9 @@ const RULES: BlockRule[] = [
   { name: 'live-trace', test: u => /^https?:\/\/live-trace\.bilibili\.com\//.test(u) },
   {
     name: 'tracker-conf',
-    test: u => /^https?:\/\/api\.live\.bilibili\.com\/xlive\/open-interface\/v2\/tracker\//.test(u),
+    test: u =>
+      /^https?:\/\/api\.live\.bilibili\.com\/xlive\/open-interface\/v2\/tracker\//.test(u) ||
+      /^https?:\/\/live\.bilibili\.com\/xlive\/open-interface\/v2\/tracker\//.test(u),
   },
   { name: 'rum-collect', test: u => /^https?:\/\/rumt-zh\.com\/collect\//.test(u) },
   { name: 'third-party-log', test: u => /^https?:\/\/nlog\.daxuesoutijiang\.com\//.test(u) },
@@ -206,7 +228,10 @@ const RULES: BlockRule[] = [
 ]
 
 const blockedRule = (url: string): BlockRule | undefined => {
-  const u = String(url)
+  const u = resolveUrl(String(url))
+  if (!u) {
+    return undefined
+  }
   const r = RULES.find(x => x.test(u))
   if (r) {
     log('blocked', r.name, u)
@@ -228,16 +253,21 @@ export function installBiliLiveInvisible(): void {
   if (restore) {
     return
   }
+  let active = true
   const restorers: (() => void)[] = []
 
   // ── fetch ──
   const { fetch: rawFetch } = unsafeWindow
   const callFetch = rawFetch.bind(unsafeWindow)
   unsafeWindow.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    if (!active) {
+      return callFetch(input, init)
+    }
     try {
       let url = ''
       let body: unknown = null
       let isRequest = false
+      const hasInitBody = Boolean(init && init.body !== undefined)
 
       if (typeof input === 'string') {
         url = input
@@ -251,26 +281,25 @@ export function installBiliLiveInvisible(): void {
         body = init && init.body
       }
 
-      // 1) 拦截上报（优先于改写：被拦的请求整条丢弃）
       if (blockedRule(url)) {
         return emptyOk()
       }
+      if (!isRewriteTarget(url)) {
+        return callFetch(input, init)
+      }
 
-      // 2) 改写
       const newUrl = rewriteUrl(url)
       const newBody = rewriteBody(body, url)
       const urlChanged = newUrl !== url
       const bodyChanged = newBody !== null
 
-      // Request 对象的 body 在对象自身上，必须进入异步分支才检查得到
       if (!urlChanged && !bodyChanged && !isRequest) {
         return callFetch(input, init)
       }
 
-      // 3) Request 对象：异步读 body，只对 JSON 形态改写（防二进制被毁），其余原样放行
-      if (isRequest) {
+      if (isRequest && !hasInitBody) {
         const req = input as Request
-        const method = String(req.method || 'GET').toUpperCase()
+        const method = String((init && init.method) || req.method || 'GET').toUpperCase()
         if (method === 'GET' || method === 'HEAD') {
           if (!urlChanged) {
             return callFetch(req, init)
@@ -297,12 +326,22 @@ export function installBiliLiveInvisible(): void {
         if (readFailed) {
           return callFetch(req, init)
         }
-        const rewritten = bodyText ? rewriteJsonText(bodyText) : null
-        const isJsonText = !!bodyText && /^\s*[[{]/.test(bodyText)
+        const ct = getHeaderValue((init && init.headers) || req.headers, 'content-type').toLowerCase()
+        const isJsonText = Boolean(bodyText && /^\s*[[{]/.test(bodyText))
+        const isFormText = Boolean(
+          bodyText &&
+            (ct.includes('application/x-www-form-urlencoded') ||
+              (!ct && /^[^=&\s]+=/.test(bodyText) && FORM_KEY_RE.test(`?${bodyText}`))),
+        )
+        const rewritten = isJsonText
+          ? rewriteJsonText(bodyText!)
+          : isFormText
+            ? rewriteFormText(bodyText!)
+            : null
         if (!urlChanged && rewritten === null) {
           return callFetch(req, init)
         }
-        if (!isJsonText) {
+        if (!isJsonText && !isFormText) {
           return callFetch(req, init)
         }
         const cloned = new unsafeWindow.Request(newUrl, {
@@ -317,6 +356,28 @@ export function installBiliLiveInvisible(): void {
           integrity: req.integrity,
         })
         return callFetch(cloned, init)
+      }
+
+      if (isRequest && hasInitBody) {
+        if (!urlChanged && !bodyChanged) {
+          return callFetch(input, init)
+        }
+        const req = input as Request
+        const mergedInit: RequestInit = {
+          method: req.method,
+          headers: req.headers,
+          mode: req.mode,
+          credentials: req.credentials,
+          cache: req.cache,
+          redirect: req.redirect,
+          referrer: req.referrer,
+          integrity: req.integrity,
+          ...(init || {}),
+        }
+        if (bodyChanged) {
+          mergedInit.body = newBody as BodyInit
+        }
+        return callFetch(newUrl, mergedInit)
       }
 
       const nextInit: RequestInit = { ...(init || {}) }
@@ -345,6 +406,9 @@ export function installBiliLiveInvisible(): void {
       url: string | URL,
       ...rest: unknown[]
     ) {
+      if (!active) {
+        return rawOpen.apply(this, [method, url, ...rest] as Parameters<typeof rawOpen>)
+      }
       try {
         xhrRawUrls.set(this, String(url))
         const args = [method, rewriteUrl(String(url)), ...rest] as Parameters<typeof rawOpen>
@@ -359,35 +423,56 @@ export function installBiliLiveInvisible(): void {
       this: XMLHttpRequest,
       body?: Document | XMLHttpRequestBodyInit | null,
     ) {
+      if (!active) {
+        rawSend.call(this, body)
+        return
+      }
       try {
-        if (blockedRule(xhrRawUrls.get(this) || '')) {
+        const rawUrl = xhrRawUrls.get(this) || ''
+        if (blockedRule(rawUrl)) {
+          const resolvedUrl = resolveUrl(rawUrl)
           setTimeout(() => {
             const text = '{"code":0}'
             const { responseType } = this
             let response: unknown = text
             if (responseType === 'json') {
-              try {
-                response = JSON.parse(text)
-              } catch (_) {
-                response = text
-              }
+              response = { code: 0 }
+            } else if (responseType === 'arraybuffer') {
+              response = new ArrayBuffer(0)
+            } else if (responseType === 'blob' && typeof Blob !== 'undefined') {
+              response = new Blob([text], { type: 'application/json' })
             }
-            Object.defineProperties(this, {
+            const props: PropertyDescriptorMap = {
               readyState: { value: 4, configurable: true },
               status: { value: 200, configurable: true },
               statusText: { value: 'OK', configurable: true },
-              responseText: { value: text, configurable: true },
+              responseURL: { value: resolvedUrl, configurable: true },
               response: { value: response, configurable: true },
-            })
+              getResponseHeader: {
+                value: (name: string) =>
+                  String(name || '').toLowerCase() === 'content-type'
+                    ? 'application/json; charset=utf-8'
+                    : null,
+                configurable: true,
+              },
+              getAllResponseHeaders: {
+                value: () => 'content-type: application/json; charset=utf-8\r\n',
+                configurable: true,
+              },
+            }
+            if (responseType === '' || responseType === 'text') {
+              props.responseText = { value: text, configurable: true }
+            }
+            Object.defineProperties(this, props)
             this.dispatchEvent(new unsafeWindow.Event('readystatechange'))
             this.dispatchEvent(new unsafeWindow.Event('load'))
             this.dispatchEvent(new unsafeWindow.Event('loadend'))
           }, 0)
           return
         }
-        let newBody: BodyInit | null = null
+        let newBody: XMLHttpRequestBodyInit | null = null
         try {
-          newBody = rewriteBody(body, xhrRawUrls.get(this) || '')
+          newBody = rewriteBody(body, rawUrl)
         } catch (_) {
           newBody = null
         }
@@ -413,14 +498,18 @@ export function installBiliLiveInvisible(): void {
     const { sendBeacon: rawBeacon } = unsafeWindow.navigator
     const callBeacon = rawBeacon.bind(unsafeWindow.navigator)
     unsafeWindow.navigator.sendBeacon = (url: string | URL, data?: BodyInit | null): boolean => {
+      if (!active) {
+        return callBeacon(url, data)
+      }
       try {
-        if (blockedRule(String(url))) {
+        const rawUrl = String(url)
+        if (blockedRule(rawUrl)) {
           return true
         }
-        const newUrl = rewriteUrl(String(url))
-        let newBody: BodyInit | null = null
+        const newUrl = rewriteUrl(rawUrl)
+        let newBody: XMLHttpRequestBodyInit | null = null
         try {
-          newBody = rewriteBody(data, String(url))
+          newBody = rewriteBody(data, rawUrl)
         } catch (_) {
           newBody = null
         }
@@ -439,7 +528,6 @@ export function installBiliLiveInvisible(): void {
   // ── WebSocket：改写鉴权/心跳帧 ──
   const { WebSocket: RawWS } = unsafeWindow
   if (RawWS) {
-    // 二进制字符串 → 字节；含 >0xFF 码元则不是二进制字符串
     const strToBytes = (s: string): Uint8Array | null => {
       const out = new Uint8Array(s.length)
       for (let i = 0; i < s.length; i++) {
@@ -453,11 +541,10 @@ export function installBiliLiveInvisible(): void {
     }
 
     const rewriteFrame = (data: unknown, wsUrl: string): string | Uint8Array | null => {
-      if (!isRewriteTarget(wsUrl)) {
+      if (!active || !isRewriteTarget(wsUrl)) {
         return null
       }
       try {
-        // ① 纯 JSON 字符串帧
         if (typeof data === 'string') {
           const asJson = rewriteJsonText(data)
           if (asJson !== null) {
@@ -465,7 +552,6 @@ export function installBiliLiveInvisible(): void {
           }
         }
 
-        // ② 统一转字节视图
         let bytes: Uint8Array | null = null
         if (typeof data === 'string') {
           if (data.length > 16) {
@@ -488,7 +574,6 @@ export function installBiliLiveInvisible(): void {
         const td = new TextDecoder('utf-8')
         const enc = new TextEncoder()
 
-        // ③ 弹幕协议帧：偏移 16 起 JSON → 改写 + 重写包头总长（大端）
         const newBody = rewriteJsonText(td.decode(bytes.subarray(16)))
         if (newBody !== null) {
           const bodyBytes = enc.encode(newBody)
@@ -500,7 +585,6 @@ export function installBiliLiveInvisible(): void {
           return out
         }
 
-        // ④ 整帧是 JSON 的字节形态
         const wholeNew = rewriteJsonText(td.decode(bytes))
         if (wholeNew !== null) {
           return enc.encode(wholeNew)
@@ -519,10 +603,15 @@ export function installBiliLiveInvisible(): void {
     ) {
       const ws = protocols === undefined ? new RawWS(url) : new RawWS(url, protocols)
       const rawSend = ws.send.bind(ws)
+      const wsUrl = String(url)
       ws.send = (data: string | ArrayBufferLike | Blob | ArrayBufferView): void => {
+        if (!active) {
+          rawSend(data)
+          return
+        }
         let next: string | Uint8Array | null = null
         try {
-          next = rewriteFrame(data, String(url))
+          next = rewriteFrame(data, wsUrl)
         } catch (_) {
           next = null
         }
@@ -545,6 +634,7 @@ export function installBiliLiveInvisible(): void {
   }
 
   restore = () => {
+    active = false
     restorers.reverse().forEach(fn => fn())
     restore = undefined
   }
