@@ -104,20 +104,21 @@ const extractImagesFromMajor = (
   return []
 }
 
-const extractImagesFromDom = (): string[] => {
-  const contentArea = dq('.opus-module-content')
+const extractImagesFromDom = (element: HTMLElement): string[] => {
+  const contentArea = dq(element, '.opus-module-content')
   if (!contentArea) {
     return []
   }
   const images = dqa(contentArea, 'img')
   const urls = new Set<string>()
   images.forEach((img: HTMLImageElement) => {
-    const src = img.src || (img.dataset as any)?.src || ''
-    if (src.includes('/article/') && !src.includes('/face/')) {
-      const imageInfo = retrieveImageUrl(src)
-      if (imageInfo) {
-        urls.add(imageInfo.url)
-      }
+    const imageInfo = retrieveImageUrl(img.src || img.dataset.src || '')
+    if (!imageInfo) {
+      return
+    }
+    const { url } = imageInfo
+    if ((url.includes('/article/') || url.includes('/bfs/new_dyn/')) && !url.includes('/face/')) {
+      urls.add(url)
     }
   })
   return [...urls]
@@ -125,6 +126,7 @@ const extractImagesFromDom = (): string[] => {
 
 const extractImagesFromItem = async (
   item: DynamicDetailResponse['data']['item'],
+  element: HTMLElement,
 ): Promise<{ urls: string[]; authorModule: any; titleModule: any; origItem?: any }> => {
   const { modules } = item
   const authorModule = modules.module_author ?? {}
@@ -148,7 +150,7 @@ const extractImagesFromItem = async (
   }
 
   if (modules.module_dynamic?.major?.type === 'MAJOR_TYPE_ARTICLE') {
-    const domUrls = extractImagesFromDom()
+    const domUrls = extractImagesFromDom(element)
     if (domUrls.length > 0) {
       return { urls: domUrls, authorModule, titleModule }
     }
@@ -192,7 +194,7 @@ export const setupFeedImageExporter: ComponentEntry<Options> = async ({
           authorModule,
           titleModule,
           origItem,
-        } = await extractImagesFromItem(detail.data.item)
+        } = await extractImagesFromItem(detail.data.item, card.element)
 
         if (imageUrls.length === 0) {
           toast.close()
