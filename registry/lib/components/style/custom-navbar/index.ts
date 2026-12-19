@@ -79,7 +79,7 @@ const options = defineOptionsMetadata({
   height: {
     defaultValue: 50,
     validator: getNumberValidator(50, 64),
-    displayName: '顶栏高度 (px)',
+    displayName: '顶栏高度 (50～64px)',
   },
   openInNewTabOverrides: {
     defaultValue: { logo: false },
