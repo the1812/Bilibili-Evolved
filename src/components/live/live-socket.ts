@@ -1,5 +1,4 @@
-import { childList } from '@/core/observer'
-import { dq, getUID } from '@/core/utils'
+import { getUID } from '@/core/utils'
 import { getJsonWithCredentials } from '@/core/ajax'
 
 // https://github.com/lovelyyoshino/Bilibili-Live-API/blob/master/API.WebSocket.md
@@ -93,40 +92,6 @@ class SocketBufferHelper {
     })
   }
 }
-class LiveTimeExtractor {
-  private startTime = 0
-  getLiveTime() {
-    return new Promise<number>(resolve => {
-      if (this.startTime) {
-        resolve(this.startTime)
-        return
-      }
-      const timeElement = dq(
-        '.bilibili-live-player-video-controller-duration-btn span',
-      ) as HTMLElement
-      const [observer] = childList(timeElement, records => {
-        const isTimeChanged =
-          records.length > 0 &&
-          records.some(
-            r =>
-              r.addedNodes.length > 0 &&
-              [...r.addedNodes].every(it => it.nodeType === Node.TEXT_NODE),
-          )
-        if (isTimeChanged) {
-          observer.disconnect()
-          const time = records[0].addedNodes[0].textContent as string
-          const [seconds, minutes, hours = 0] = time
-            .split(':')
-            .reverse()
-            .map(lodash.unary(parseInt))
-          const now = Number(new Date())
-          this.startTime = now - hours * 1000 * 3600 - minutes * 60 * 1000 - seconds * 1000
-          resolve(this.startTime)
-        }
-      })
-    })
-  }
-}
 /** 表示一条直播弹幕 */
 export interface LiveDanmaku {
   /** 内容 */
@@ -169,7 +134,6 @@ export class LiveSocket extends EventTarget {
   autoRetry = true
   servers: string[] = ['broadcastlv.chat.bilibili.com']
   selectedServer = ''
-  private liveTime = new LiveTimeExtractor()
   private bufferHelper = new SocketBufferHelper()
   private stopRequested = false
   private retryTimer: number
@@ -179,7 +143,11 @@ export class LiveSocket extends EventTarget {
    */
   constructor(public roomID: number) {
     super()
-    window.addEventListener('unload', () => this.stop())
+    window.addEventListener('pagehide', event => {
+      if (!event.persisted) {
+        this.stop()
+      }
+    })
   }
   /** 发送心跳 */
   heartBeat() {
@@ -301,7 +269,6 @@ export class LiveSocket extends EventTarget {
           if (!data.messages?.some((body: any) => body.cmd === 'DANMU_MSG')) {
             break
           }
-          const startTime = await this.liveTime.getLiveTime()
           data.messages.forEach((body: any) => {
             if (body.cmd === 'DANMU_MSG') {
               // info 里的东西参考: https://github.com/simon300000/bilibili-live-ws
@@ -315,7 +282,7 @@ export class LiveSocket extends EventTarget {
                 userHash: info[0][7],
                 userID: info[2][0],
                 userName: info[2][1],
-                startTime,
+                startTime: 0,
                 get time() {
                   return this.sendTime - this.startTime
                 },
