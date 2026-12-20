@@ -133,7 +133,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 
   .room-title {
-    max-width: 16em;
+    max-width: 24em;
     overflow: hidden;
     font-weight: 500;
     text-overflow: ellipsis;
