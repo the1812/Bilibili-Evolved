@@ -79,12 +79,11 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  .bili-upsearch-bar {
-    background: #2b2b2b;
+body.dark .bili-upsearch-bar,
+body.integrated-dark .bili-upsearch-bar {
+  background: #2b2b2b;
 
-    &:focus-within {
-      background: #333;
-    }
+  &:focus-within {
+    background: #333;
   }
 }
