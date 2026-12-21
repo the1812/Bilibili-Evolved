@@ -98,6 +98,107 @@ const sortAllAreas = (mode: CommentSortMode) => {
   })
 }
 
+type ScrollAnchor = {
+  element: HTMLElement
+  top: number
+  scrollContainer: HTMLElement | null
+}
+
+const getParentElement = (element: HTMLElement): HTMLElement | null => {
+  const parent = element.parentNode
+  if (parent instanceof HTMLElement) {
+    return parent
+  }
+  if (parent instanceof ShadowRoot) {
+    return parent.host as HTMLElement
+  }
+  return null
+}
+
+const getScrollableParent = (element: HTMLElement): HTMLElement | null => {
+  let parent = getParentElement(element)
+  while (parent && parent !== document.body && parent !== document.documentElement) {
+    const style = getComputedStyle(parent)
+    if (
+      /(auto|scroll|overlay)/.test(style.overflowY) &&
+      parent.scrollHeight > parent.clientHeight
+    ) {
+      return parent
+    }
+    parent = getParentElement(parent)
+  }
+  return null
+}
+
+const getVisibleBounds = (element: HTMLElement) => {
+  let top = 0
+  let bottom = window.innerHeight
+  let parent = getParentElement(element)
+  while (parent) {
+    const style = getComputedStyle(parent)
+    if (style.overflowY !== 'visible') {
+      const rect = parent.getBoundingClientRect()
+      top = Math.max(top, rect.top)
+      bottom = Math.min(bottom, rect.bottom)
+    }
+    parent = getParentElement(parent)
+  }
+  return { top, bottom }
+}
+
+const getScrollAnchor = (): ScrollAnchor | null => {
+  let anchor: ScrollAnchor | null = null
+  let anchorDistance = Number.POSITIVE_INFINITY
+
+  commentAreaManager.commentAreas.forEach(area => {
+    area.items.forEach(item => {
+      const { element } = item
+      if (!element.isConnected) {
+        return
+      }
+      const { top, bottom } = element.getBoundingClientRect()
+      const visibleBounds = getVisibleBounds(element)
+      if (
+        visibleBounds.bottom <= visibleBounds.top ||
+        bottom <= visibleBounds.top ||
+        top >= visibleBounds.bottom
+      ) {
+        return
+      }
+      const distance = top < visibleBounds.top ? visibleBounds.top - top : top - visibleBounds.top
+      if (distance >= anchorDistance) {
+        return
+      }
+      anchor = {
+        element,
+        top,
+        scrollContainer: getScrollableParent(element),
+      }
+      anchorDistance = distance
+    })
+  })
+
+  return anchor
+}
+
+// 保留视口内的评论位置，避免新评论批量排序导致页面跳动。
+const sortAllAreasPreservingScroll = (mode: CommentSortMode) => {
+  const anchor = getScrollAnchor()
+  sortAllAreas(mode)
+  if (!anchor || !anchor.element.isConnected) {
+    return
+  }
+  const delta = anchor.element.getBoundingClientRect().top - anchor.top
+  if (Math.abs(delta) < 1) {
+    return
+  }
+  if (anchor.scrollContainer) {
+    anchor.scrollContainer.scrollTop += delta
+  } else {
+    window.scrollBy(0, delta)
+  }
+}
+
 const cleanupAllStyles = () => {
   commentAreaManager.commentAreas.forEach(area => {
     area.items.forEach(item => {
@@ -122,18 +223,48 @@ let panelVisible = true
 let panelInstance: Vue | null = null
 let panelContainer: HTMLElement | null = null
 let sortScheduled = false
+let sortFrame: number | null = null
+let componentActive = false
+let itemListenerRegistered = false
+
+// 新评论在排序前先放到已有评论之后，避免默认 order=0 造成瞬时跳动。
+const reserveNewCommentOrder = () => {
+  if (!autoSort || currentMode === CommentSortMode.Default) {
+    return
+  }
+  commentAreaManager.commentAreas.forEach(area => {
+    let nextOrder = 0
+    area.items.forEach(item => {
+      const order = Number.parseInt(item.element.style.order)
+      if (!Number.isNaN(order)) {
+        nextOrder = Math.max(nextOrder, order + 1)
+      }
+    })
+    area.items.forEach(item => {
+      if (item.element.style.order === '') {
+        item.element.style.order = String(nextOrder)
+        nextOrder += 1
+      }
+    })
+  })
+}
 
 const scheduleSort = () => {
-  if (sortScheduled || !autoSort) {
+  if (!componentActive || !autoSort) {
+    return
+  }
+  reserveNewCommentOrder()
+  if (sortScheduled) {
     return
   }
   sortScheduled = true
-  requestAnimationFrame(() => {
+  sortFrame = requestAnimationFrame(() => {
+    sortFrame = null
     sortScheduled = false
-    if (!autoSort) {
+    if (!componentActive || !autoSort) {
       return
     }
-    sortAllAreas(currentMode)
+    sortAllAreasPreservingScroll(currentMode)
   })
 }
 
@@ -153,7 +284,7 @@ const setSortMode = (mode: CommentSortMode) => {
   if (settings) {
     settings.options.sortMode = mode
   }
-  sortAllAreas(mode)
+  sortAllAreasPreservingScroll(mode)
   updatePanelProps()
 }
 
@@ -197,7 +328,7 @@ const destroyPanel = () => {
 
 const onSortModeChange = (mode: CommentSortMode) => {
   currentMode = mode
-  sortAllAreas(mode)
+  sortAllAreasPreservingScroll(mode)
   updatePanelProps()
 }
 
@@ -212,6 +343,7 @@ const onShowPanelChange = (value: boolean) => {
 }
 
 const entry = async () => {
+  componentActive = true
   const settings = getComponentSettings<SortCommentsOptions>('sortComments')
   currentMode = settings.options.sortMode
   autoSort = settings.options.autoSort
@@ -226,17 +358,20 @@ const entry = async () => {
 
   // 排序已有评论区
   forEachCommentArea(area => {
-    if (autoSort) {
+    if (componentActive && autoSort) {
       applySortByCssOrder(area, currentMode)
     }
   })
 
   // 新评论加载时触发排序
-  forEachCommentItem({
-    added: () => {
-      scheduleSort()
-    },
-  })
+  if (!itemListenerRegistered) {
+    forEachCommentItem({
+      added: () => {
+        scheduleSort()
+      },
+    })
+    itemListenerRegistered = true
+  }
 }
 
 export const component = defineComponentMetadata({
@@ -247,6 +382,12 @@ export const component = defineComponentMetadata({
   entry,
   reload: entry,
   unload: () => {
+    componentActive = false
+    if (sortFrame !== null) {
+      cancelAnimationFrame(sortFrame)
+      sortFrame = null
+    }
+    sortScheduled = false
     removeComponentListener('sortComments.sortMode', onSortModeChange)
     removeComponentListener('sortComments.autoSort', onAutoSortChange)
     removeComponentListener('sortComments.showPanel', onShowPanelChange)
