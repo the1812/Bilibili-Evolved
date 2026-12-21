@@ -47,14 +47,14 @@
     },
     {
       "type": "shell",
-      "command": "pnpm eslint . --cache --cache-location node_modules/.cache/eslint/ --ext .ts,.vue",
+      "command": "pnpm eslint . --cache --cache-location node_modules/.cache/eslint/",
       "group": "build",
       "problemMatcher": [],
       "label": "生产:代码检查 prod:lint"
     },
     {
       "type": "shell",
-      "command": "pnpm eslint . --cache --cache-location node_modules/.cache/eslint/ --fix --ext .ts,.vue",
+      "command": "pnpm eslint . --cache --cache-location node_modules/.cache/eslint/ --fix",
       "group": "build",
       "problemMatcher": [],
       "label": "生产:代码修复 prod:lint-fix"
