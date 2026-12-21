@@ -1,6 +1,5 @@
 import { defineComponentMetadata } from '@/components/define'
 import { allMutationsOn } from '@/core/observer'
-import { addComponentListener } from '@/core/settings'
 import { selectAll } from '@/core/spin-query'
 import { mainSiteUrls } from '@/core/utils/urls'
 import { getData, registerData } from '@/plugins/data'
@@ -8,16 +7,8 @@ import { BlackListDataKey } from './common'
 
 const name = 'blackList'
 const hiddenClass = 'be-black-list-hidden'
-const debugClass = 'be-black-list-debug'
 
 const entry = async ({ settings: { options } }) => {
-  addComponentListener(
-    `${name}.debug`,
-    (value: boolean) => {
-      document.documentElement.classList.toggle(debugClass, value)
-    },
-    true,
-  )
   registerData(BlackListDataKey, {
     up: options.up,
     upRegex: options.upRegex,
@@ -60,10 +51,6 @@ export const component = defineComponentMetadata({
       displayName: '正则匹配up主名称',
       defaultValue: [],
       hidden: true,
-    },
-    debug: {
-      displayName: '调试模式',
-      defaultValue: false,
     },
   },
   displayName: '屏蔽黑名单up主',

@@ -1,8 +1,3 @@
 .be-black-list-hidden {
   display: none !important;
-
-  html.be-black-list-debug & {
-    display: block !important;
-    border: red 1px solid;
-  }
 }
