@@ -23,15 +23,11 @@ const nameButton = ref<VButtonInstance>()
 const regexButton = ref<VButtonInstance>()
 
 const toggleName = () => {
-  if (nameButton.value) {
-    toggleNameSettings(nameButton.value.$el as HTMLElement)
-  }
+  toggleNameSettings(nameButton.value.$el as HTMLElement)
 }
 
 const toggleRegex = () => {
-  if (regexButton.value) {
-    toggleRegexSettings(regexButton.value.$el as HTMLElement)
-  }
+  toggleRegexSettings(regexButton.value.$el as HTMLElement)
 }
 </script>
 <style lang="scss">
