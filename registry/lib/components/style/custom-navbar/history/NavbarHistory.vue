@@ -196,8 +196,11 @@ export default Vue.extend({
   },
   methods: {
     searchChanged(value: string) {
+      const keywordChanged = value.trim() !== this.search.trim()
       this.search = value
-      this.reloadHistoryItems(true)
+      if (keywordChanged) {
+        this.reloadHistoryItems(true)
+      }
     },
     toggleTypeFilter(typeFilter: TypeFilter) {
       this.types.forEach(t => (t.checked = t.name === typeFilter.name))
