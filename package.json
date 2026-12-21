@@ -2,6 +2,9 @@
   "name": "@bevo/core",
   "description": "强大的哔哩哔哩增强脚本",
   "private": true,
+  "engines": {
+    "node": ">=24"
+  },
   "main": "dist/bilibili-evolved.user.js",
   "author": "Grant Howard, Coulomb-G",
   "license": "MIT",

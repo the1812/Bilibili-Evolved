@@ -68,7 +68,8 @@
   </VPopup>
 </template>
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import type Sortable from 'sortablejs'
 import type { SortableEvent } from 'sortablejs'
 import { VPopup, VIcon, VSlider, VLoading } from '@/ui'
 import { addComponentListener } from '@/core/settings'
@@ -92,6 +93,7 @@ const isLogin = Boolean(getUID())
 const triggerElement = ref<HTMLElement | null>(null)
 const popup = ref<InstanceType<typeof VPopup>>()
 const navbarSortList = ref<HTMLElement>()
+let sortable: Sortable | null = null
 
 const toggle = () => popup.value.toggle()
 const peekPadding = (peek: boolean) => {
@@ -135,7 +137,10 @@ onMounted(async () => {
   const list = navbarSortList.value
   if (list) {
     const Sortable = await SortableJSLibrary
-    Sortable.create(list, {
+    if (!navbarSortList.value) {
+      return
+    }
+    sortable = Sortable.create(list, {
       delay: 100,
       forceFallback: true,
       onEnd: onSort,
@@ -144,6 +149,8 @@ onMounted(async () => {
   }
   loaded.value = true
 })
+
+onBeforeUnmount(() => sortable?.destroy())
 
 defineExpose({ toggle, triggerElement })
 </script>
