@@ -1,7 +1,5 @@
 import { getComponentSettings } from '@/core/settings'
 import { mountVueComponent } from '@/core/utils'
-import { addData } from '@/plugins/data'
-import { BlackListDataKey } from './common'
 
 type BlackListKey = 'up' | 'upRegex'
 type SettingsVm = Vue & {
@@ -23,11 +21,7 @@ const createPopup = (key: BlackListKey, titleName: string) => {
         const vm = mountVueComponent<SettingsVm>(component)
         vm.titleName = titleName
         vm.save = items => {
-          const next = [...items]
-          addData(BlackListDataKey, data => {
-            data[key] = next
-          })
-          blackListOptions[key] = next
+          blackListOptions[key] = [...items]
         }
         document.body.append(vm.$el)
         return vm

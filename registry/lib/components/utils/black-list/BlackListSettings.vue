@@ -74,6 +74,10 @@ const add = () => {
   if (!name.value) {
     return
   }
+  if (list.value.includes(name.value)) {
+    name.value = ''
+    return
+  }
   const next = lodash.uniq([...list.value, name.value])
   list.value = next
   name.value = ''

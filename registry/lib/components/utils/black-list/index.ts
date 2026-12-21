@@ -1,34 +1,48 @@
 import { defineComponentMetadata } from '@/components/define'
 import { allMutationsOn } from '@/core/observer'
+import { addComponentListener } from '@/core/settings'
 import { selectAll } from '@/core/spin-query'
 import { mainSiteUrls } from '@/core/utils/urls'
-import { getData, registerData } from '@/plugins/data'
-import { BlackListDataKey } from './common'
 
 const name = 'blackList'
 const hiddenClass = 'be-black-list-hidden'
 
-const entry = async ({ settings: { options } }) => {
-  registerData(BlackListDataKey, {
-    up: options.up,
-    upRegex: options.upRegex,
+const compileRegexList = (patterns: string[]) =>
+  patterns.flatMap(pattern => {
+    try {
+      return [new RegExp(pattern)]
+    } catch (error) {
+      console.warn('屏蔽黑名单up主: 无效正则表达式，已跳过', pattern, error)
+      return []
+    }
   })
+
+const entry = async ({ settings: { options } }) => {
   const billGrid = await selectAll('.feed2')
-  allMutationsOn(billGrid, () => {
-    const [{ up, upRegex: rawRegex }] = getData(BlackListDataKey)
-    const upRegex = rawRegex.map(e => new RegExp(e))
+  if (!billGrid.length) {
+    return
+  }
+  let upRegex = compileRegexList(options.upRegex)
+  const applyFilter = () => {
     billGrid.forEach(grid => {
       grid.querySelectorAll('.bili-video-card').forEach(video => {
         const card = video.closest('.feed-card, .bili-feed-card') ?? video
-        const author = video.querySelector('.bili-video-card__info--author')?.innerHTML
+        const author = video.querySelector('.bili-video-card__info--author')?.textContent?.trim()
         const blocked =
-          author != null && (up.includes(author) || upRegex.some(regex => regex.test(author)))
+          Boolean(author) &&
+          (options.up.includes(author) || upRegex.some(regex => regex.test(author)))
         if (card.classList.contains(hiddenClass) !== blocked) {
           card.classList.toggle(hiddenClass, blocked)
         }
       })
     })
+  }
+  addComponentListener(`${name}.up`, applyFilter)
+  addComponentListener(`${name}.upRegex`, () => {
+    upRegex = compileRegexList(options.upRegex)
+    applyFilter()
   })
+  allMutationsOn(billGrid, applyFilter)
 }
 
 export const component = defineComponentMetadata({
