@@ -45,71 +45,54 @@
     </div>
   </VPopup>
 </template>
-<script lang="ts">
-import { defineComponent, PropType } from 'vue'
-import { VPopup, TextBox, VIcon, VButton } from '@/ui'
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { VPopup, TextBox, VIcon, VButton, VLoading } from '@/ui'
 
-export default defineComponent({
-  components: {
-    VPopup,
-    TextBox,
-    VIcon,
-    VButton,
-  },
-  props: {
-    triggerElement: {
-      type: HTMLElement,
-      default: null,
-    },
-    list: {
-      type: Array as PropType<string[]>,
-      default: null,
-    },
-    save: {
-      type: Function,
-      default: undefined,
-    },
-    titleName: {
-      type: String,
-      default: '',
-    },
-  },
-  data() {
-    return {
-      open: false,
-      loaded: false,
-      name: '',
-    }
-  },
-  watch: {
-    open(newVal: boolean) {
-      if (!newVal) {
-        this.save(this.list)
-      }
-    },
-  },
-  async mounted() {
-    this.loaded = true
-  },
-  methods: {
-    toggle() {
-      this.$refs.popup.toggle()
-    },
-    changeName(val: string): void {
-      this.name = val
-    },
-    add(): void {
-      // eslint-disable-next-line vue/no-mutating-props
-      this.list.push(this.name)
-      // eslint-disable-next-line vue/no-mutating-props
-      this.list = lodash.uniq(this.list)
-      this.name = ''
-    },
-    toggleVisible(item: string): void {
-      // eslint-disable-next-line vue/no-mutating-props
-      this.list.splice(this.list.indexOf(item), 1)
-    },
-  },
+const popup = ref<InstanceType<typeof VPopup>>()
+const triggerElement = ref<HTMLElement | null>(null)
+const list = ref<string[]>([])
+const save = ref<(items: string[]) => void>()
+const titleName = ref('')
+const open = ref(false)
+const loaded = ref(false)
+const name = ref('')
+
+onMounted(() => {
+  loaded.value = true
+})
+
+const toggle = () => {
+  popup.value?.toggle()
+}
+
+const changeName = (val: string) => {
+  name.value = val
+}
+
+const add = () => {
+  if (!name.value) {
+    return
+  }
+  const next = lodash.uniq([...list.value, name.value])
+  list.value = next
+  name.value = ''
+  save.value?.(next)
+}
+
+const toggleVisible = (item: string) => {
+  const next = list.value.filter(it => it !== item)
+  list.value = next
+  save.value?.(next)
+}
+
+defineExpose({
+  open,
+  toggle,
+  triggerElement,
+  list,
+  save,
+  titleName,
 })
 </script>
 <style lang="scss">
