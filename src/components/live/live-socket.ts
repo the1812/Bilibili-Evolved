@@ -98,9 +98,9 @@ export interface LiveDanmaku {
   content: string
   /** 发送的时间点 */
   sendTime: number
-  /** 直播的开始时间点 */
+  /** @deprecated 固定为 0 */
   startTime: number
-  /** 相对直播开始时间的弹幕发送时间 */
+  /** @deprecated 等同于 sendTime */
   time: number
   /** 字体大小(25为标准) */
   fontSize: number
@@ -137,6 +137,7 @@ export class LiveSocket extends EventTarget {
   private bufferHelper = new SocketBufferHelper()
   private stopRequested = false
   private retryTimer: number
+  private startRequestId = 0
 
   /** 创建直播间的WebSocket处理
    * @param roomID 直播间房间号
@@ -182,11 +183,12 @@ export class LiveSocket extends EventTarget {
   }
   /** 启动WebSocket */
   async start() {
+    const startRequestId = ++this.startRequestId
     this.stopRequested = false
     const roomConfig = await getJsonWithCredentials(
       `https://api.live.bilibili.com/room/v1/Danmu/getConf?room_id=${this.roomID}&platform=pc&player=web`,
     )
-    if (this.stopRequested) {
+    if (this.stopRequested || startRequestId !== this.startRequestId) {
       return
     }
     if (roomConfig?.code !== 0 || !roomConfig.data?.token) {
@@ -210,14 +212,18 @@ export class LiveSocket extends EventTarget {
     ) {
       this.stop()
     }
-    this.webSocket = new WebSocket(`wss://${this.selectedServer}/sub`)
+    const webSocket = new WebSocket(`wss://${this.selectedServer}/sub`)
+    this.webSocket = webSocket
     this.stopRequested = false
     this.dispatchEvent(
       new CustomEvent('start', {
-        detail: this.webSocket,
+        detail: webSocket,
       }),
     )
-    this.webSocket.addEventListener('open', () => {
+    webSocket.addEventListener('open', () => {
+      if (this.webSocket !== webSocket) {
+        return
+      }
       const enterRoomData = {
         roomid: this.roomID,
         uid: Number(getUID()) || 0,
@@ -227,88 +233,92 @@ export class LiveSocket extends EventTarget {
         type: '2',
         key: lodash.get(roomConfig, 'data.token'),
       }
-      this.webSocket.send(this.bufferHelper.encode(JSON.stringify(enterRoomData), 'enterRoom'))
+      webSocket.send(this.bufferHelper.encode(JSON.stringify(enterRoomData), 'enterRoom'))
       this.dispatchEvent(
         new CustomEvent('open', {
           detail: enterRoomData,
         }),
       )
     })
-    this.webSocket.addEventListener('message', async e => {
+    webSocket.addEventListener('message', async e => {
       const packets = await this.bufferHelper.decode(e.data)
+      if (this.webSocket !== webSocket) {
+        return
+      }
       packets.forEach(data => {
         this.dispatchEvent(
           new CustomEvent('message', {
             detail: data,
           }),
         )
-      })
-      const [data] = packets
-      switch (data.operation) {
-        case liveOperationCodes.enterRoomResponse: {
-          if (this.heartBeatTimer) {
-            clearInterval(this.heartBeatTimer)
-          }
-          this.heartBeatTimer = window.setInterval(() => {
-            this.heartBeat()
-          }, 30 * 1000)
-          break
-        }
-        case liveOperationCodes.heartBeatResponse: {
-          if (!data.heartBeatResponse) {
-            break
-          }
-          this.dispatchEvent(
-            new CustomEvent('heartBeatResponse', {
-              detail: data.heartBeatResponse.count,
-            }),
-          )
-          break
-        }
-        case liveOperationCodes.message: {
-          if (!data.messages?.some((body: any) => body.cmd === 'DANMU_MSG')) {
-            break
-          }
-          data.messages.forEach((body: any) => {
-            if (body.cmd === 'DANMU_MSG') {
-              // info 里的东西参考: https://github.com/simon300000/bilibili-live-ws
-              const { info } = body
-              const danmaku: LiveDanmaku = {
-                content: info[1],
-                type: info[0][1],
-                fontSize: info[0][2],
-                color: info[0][3],
-                sendTime: info[0][4],
-                userHash: info[0][7],
-                userID: info[2][0],
-                userName: info[2][1],
-                startTime: 0,
-                get time() {
-                  return this.sendTime - this.startTime
-                },
-              }
-              this.dispatchEvent(
-                new CustomEvent('danmaku', {
-                  detail: danmaku,
-                }),
-              )
+        switch (data.operation) {
+          case liveOperationCodes.enterRoomResponse: {
+            if (this.heartBeatTimer) {
+              clearInterval(this.heartBeatTimer)
             }
-          })
-          break
+            this.heartBeatTimer = window.setInterval(() => {
+              this.heartBeat()
+            }, 30 * 1000)
+            break
+          }
+          case liveOperationCodes.heartBeatResponse: {
+            if (!data.heartBeatResponse) {
+              break
+            }
+            this.dispatchEvent(
+              new CustomEvent('heartBeatResponse', {
+                detail: data.heartBeatResponse.count,
+              }),
+            )
+            break
+          }
+          case liveOperationCodes.message: {
+            if (!data.messages?.some((body: any) => body.cmd === 'DANMU_MSG')) {
+              break
+            }
+            data.messages.forEach((body: any) => {
+              if (body.cmd === 'DANMU_MSG') {
+                // info 里的东西参考: https://github.com/simon300000/bilibili-live-ws
+                const { info } = body
+                const danmaku: LiveDanmaku = {
+                  content: info[1],
+                  type: info[0][1],
+                  fontSize: info[0][2],
+                  color: info[0][3],
+                  sendTime: info[0][4],
+                  userHash: info[0][7],
+                  userID: info[2][0],
+                  userName: info[2][1],
+                  startTime: 0,
+                  get time() {
+                    return this.sendTime - this.startTime
+                  },
+                }
+                this.dispatchEvent(
+                  new CustomEvent('danmaku', {
+                    detail: danmaku,
+                  }),
+                )
+              }
+            })
+            break
+          }
+          default:
+            break
         }
-        default:
-          break
-      }
+      })
     })
-    this.webSocket.addEventListener('close', e => {
-      if (!this.stopRequested) {
+    webSocket.addEventListener('close', e => {
+      if (!this.stopRequested && this.webSocket === webSocket) {
         console.error('Live Socket: close', e)
         this.restart()
       }
     })
-    this.webSocket.addEventListener('error', e => {
-      console.error('Live Socket: error', e)
-      this.restart()
+    webSocket.addEventListener('error', e => {
+      if (!this.stopRequested && this.webSocket === webSocket) {
+        console.error('Live Socket: error', e)
+        this.restart()
+      }
     })
   }
   /** 关闭WebSocket */

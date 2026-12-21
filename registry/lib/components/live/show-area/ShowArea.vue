@@ -92,7 +92,9 @@ onMounted(async () => {
       refreshRoomInfo()
     }
   })
-  socket.addEventListener('open', refreshRoomInfo)
+  socket.addEventListener('restart', () => {
+    socket?.addEventListener('open', refreshRoomInfo, { once: true })
+  })
   try {
     await socket.start()
   } catch (error) {
