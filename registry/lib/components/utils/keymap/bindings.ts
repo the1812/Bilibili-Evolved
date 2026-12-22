@@ -215,6 +215,14 @@ export const loadKeymap = lodash.once(() => {
   }
 
   const keyboardHandler = (event: KeyboardEvent) => {
+    // 评论图片预览使用原生方向键，不触发播放器快捷键
+    if (
+      config.enable &&
+      (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+      document.querySelector('.pswp.pswp--open')
+    ) {
+      return
+    }
     handleKeyDown(createKeyEvent(event, event.key, event.code, event.repeat))
     if (
       config.enable &&
