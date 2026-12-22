@@ -4,14 +4,15 @@ import { select } from '@/core/spin-query'
 import { mountVueComponent } from '@/core/utils'
 import { playerUrls } from '@/core/utils/urls'
 import { KeyBindingAction } from '../../../utils/keymap/bindings'
+import { analysisStrategies } from './analysis-strategy'
 
 const componentName = 'airborneSelection'
 
 const options = defineOptionsMetadata({
   analysisStrategy: {
-    defaultValue: 'realtime',
+    defaultValue: analysisStrategies.realtime,
     displayName: '弹幕分析策略',
-    hidden: true,
+    dropdownEnum: analysisStrategies,
   },
 })
 
@@ -31,7 +32,6 @@ export const component = defineComponentMetadata({
   },
   urlInclude: playerUrls,
   options,
-  extraOptions: () => import('./ExtraOptions.vue').then(m => m.default),
 
   /// 组件启动入口
   entry: async () => {

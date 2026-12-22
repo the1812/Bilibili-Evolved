@@ -85,7 +85,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { playerAgent } from '@/components/video/player-agent'
 import { DanmakuRecord, forEachVideoDanmaku } from '@/components/video/video-danmaku'
 import { videoChange } from '@/core/observer'
@@ -99,6 +99,7 @@ import { formatDuration } from '@/core/utils/formatters'
 import { useScopedConsole } from '@/core/utils/log'
 import { parseAirborneTime } from './airborne-time'
 import { fetchAirborneDanmaku, AirborneDanmakuItem, getPlayerIds } from './airborne-danmaku'
+import { analysisStrategies, AnalysisStrategy } from './analysis-strategy'
 
 const console = useScopedConsole('快捷空降')
 
@@ -140,7 +141,11 @@ const selectedSecond = ref(0)
 const showTimePercentage = ref(1)
 const scaleForFullscreen = ref(1)
 const isPaused = ref(false) // 当前视频是否暂停空降分析
-const strategy = ref<'full' | 'realtime'>(settings.options.analysisStrategy as 'full' | 'realtime')
+const strategy = ref<AnalysisStrategy>(settings.options.analysisStrategy as AnalysisStrategy)
+const fullAnalysisFailed = ref(false) // 当前视频完整分析取数失败时临时改用实时分析, 不修改设置
+const isRealtimeActive = computed(
+  () => strategy.value === analysisStrategies.realtime || fullAnalysisFailed.value,
+)
 const analyzedCid = ref<number | null>(null) // 已取数/正在取数的视频 cid
 const analysisToken = ref(0) // 防止视频快速切换时旧请求写回
 const danmakuBySecond = ref<Map<number, AirborneDanmakuItem[]>>(new Map()) // 完整分析候选弹幕按出现秒分桶
@@ -279,8 +284,8 @@ const addAirborneCandidates = (content: string, seconds: number[]) => {
 }
 
 const onDanmakuAdded = (danmaku: DanmakuRecord) => {
-  // 完整分析策略不处理实时新增的弹幕
-  if (strategy.value !== 'realtime') {
+  // 完整分析策略不处理实时新增的弹幕, 取数失败时当前视频回退为实时分析
+  if (!isRealtimeActive.value) {
     return
   }
   addAirborneCandidates(danmaku.text, parseAirborneTime(danmaku.text))
@@ -313,7 +318,7 @@ const onVideoTimeUpdate = () => {
   }
   const { currentTime } = videoElement
   // 完整分析策略下，按当前播放秒消费对应秒桶
-  if (strategy.value === 'full') {
+  if (strategy.value === analysisStrategies.full) {
     consumeCurrentSecond(currentTime)
   }
   if (airborneList.value.length === 0) {
@@ -345,10 +350,9 @@ const onPlayerModeChange = (event: Event) => {
     mode === PlayerMode.Fullscreen || mode === PlayerMode.WebFullscreen ? 1.5 : 1
 }
 
-/** 完整弹幕获取失败时回退到实时分析 */
+/** 完整弹幕获取失败时, 本次视频临时改用实时分析, 不修改用户设置 */
 const fallbackToRealtime = () => {
-  settings.options.analysisStrategy = 'realtime'
-  strategy.value = 'realtime'
+  fullAnalysisFailed.value = true
   analyzedCid.value = null
   analysisToken.value += 1
   resetFullDanmaku()
@@ -388,7 +392,7 @@ const runFullAnalysis = async () => {
     if (token !== analysisToken.value) {
       return
     }
-    console.warn('完整弹幕获取失败，已自动切换为实时分析策略', error)
+    console.warn('完整弹幕获取失败，本次视频改用实时分析', error)
     fallbackToRealtime()
     return
   }
@@ -418,16 +422,18 @@ const runFullAnalysis = async () => {
 
 /** 策略变更时切换数据来源，弹窗行为保持不变 */
 const onStrategyChange = (value: string) => {
-  const next = value === 'realtime' ? 'realtime' : 'full'
+  const next: AnalysisStrategy =
+    value === analysisStrategies.realtime ? analysisStrategies.realtime : analysisStrategies.full
   if (next === strategy.value) {
     return
   }
   strategy.value = next
+  fullAnalysisFailed.value = false
   analyzedCid.value = null
   analysisToken.value += 1
   resetFullDanmaku()
   closeDialog()
-  if (next === 'full') {
+  if (next === analysisStrategies.full) {
     runFullAnalysis()
   }
 }
@@ -453,7 +459,7 @@ onMounted(async () => {
 
   addComponentListener(strategyListenerPath, strategyListener)
 
-  if (strategy.value === 'full') {
+  if (strategy.value === analysisStrategies.full) {
     runFullAnalysis()
   }
 
@@ -464,10 +470,11 @@ onMounted(async () => {
       return
     }
     analyzedCid.value = null
+    fullAnalysisFailed.value = false
     analysisToken.value += 1
     resetFullDanmaku()
     closeDialog()
-    if (strategy.value === 'full') {
+    if (strategy.value === analysisStrategies.full) {
       runFullAnalysis()
     }
   })
