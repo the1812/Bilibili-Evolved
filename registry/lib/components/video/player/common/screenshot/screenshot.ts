@@ -122,9 +122,6 @@ export class Screenshot {
     }
     return { filename, blob }
   }
-  revoke() {
-    URL.revokeObjectURL(this.url)
-  }
 }
 export const takeScreenshot = (video: HTMLVideoElement, withDanmaku = false) => {
   const time = video.currentTime

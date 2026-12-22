@@ -1,6 +1,11 @@
 <template>
   <div class="screenshot-container">
-    <transition-group class="screenshot-list" name="screenshot-list" tag="div">
+    <transition-group
+      class="screenshot-list"
+      name="screenshot-list"
+      tag="div"
+      @after-leave="onAfterLeave"
+    >
       <ScreenshotThumbnail
         v-for="screenshot of screenshots"
         :key="screenshot.id"
@@ -12,7 +17,12 @@
     </transition-group>
     <div v-show="showBatch" class="screenshot-batch">
       <button :disabled="saving" @click="saveAll">
-        <VIcon :size="18" icon="mdi-content-save"></VIcon>全部保存
+        <VIcon
+          :size="18"
+          :icon="saving ? 'mdi-loading' : 'mdi-content-save'"
+          :class="{ 'mdi-spin': saving }"
+        ></VIcon>
+        {{ saving ? '保存中...' : '全部保存' }}
       </button>
       <button v-if="hasSaved" @click="discardSaved">
         <VIcon :size="18" icon="mdi-broom"></VIcon>清除已保存
@@ -51,11 +61,17 @@ const markSaved = (screenshot: Screenshot) => {
   screenshot.saved = true
 }
 
+const onAfterLeave = (el: Element) => {
+  const src = el.querySelector('img')?.src
+  if (src) {
+    URL.revokeObjectURL(src)
+  }
+}
+
 const discard = (screenshot: Screenshot) => {
   const index = screenshots.value.indexOf(screenshot)
   if (index !== -1) {
     screenshots.value.splice(index, 1)
-    screenshot.revoke()
   }
 }
 
@@ -79,16 +95,10 @@ const saveAll = async () => {
 }
 
 const discardSaved = () => {
-  screenshots.value = screenshots.value.filter(screenshot => {
-    if (screenshot.saved) {
-      screenshot.revoke()
-    }
-    return !screenshot.saved
-  })
+  screenshots.value = screenshots.value.filter(screenshot => !screenshot.saved)
 }
 
 const discardAll = () => {
-  screenshots.value.forEach(screenshot => screenshot.revoke())
   screenshots.value = []
 }
 </script>
@@ -127,6 +137,10 @@ const discardAll = () => {
       flex: 1 1 0;
       min-width: 0;
       white-space: nowrap;
+      &:disabled {
+        cursor: not-allowed;
+        opacity: 0.65;
+      }
     }
   }
   .screenshot-list {
@@ -137,16 +151,30 @@ const discardAll = () => {
     margin: var(--thumbnail-margin-vertical) var(--thumbnail-margin-horizontal);
     max-height: calc(100% - 3 * var(--thumbnail-margin-vertical) - 37px);
     width: var(--screenshot-list-width);
+    padding-top: var(--thumbnail-margin-vertical);
     background-color: #000c;
     border-radius: 8px;
     @include no-scrollbar();
 
+    &:empty {
+      padding-top: 0;
+    }
+    &-enter-active,
+    &-leave-active,
+    &-move {
+      transition: 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    &-leave-active {
+      overflow: hidden;
+    }
     &-enter {
       opacity: 0;
       transform: translateX(var(--screenshot-width-negative));
     }
     &-leave-to {
       opacity: 0;
+      height: 0;
+      margin-bottom: 0;
       transform: translateX(var(--screenshot-width));
     }
   }

@@ -3,7 +3,11 @@
     <img v-if="screenshot.url" :src="screenshot.url" />
     <div v-if="screenshot.url" class="mask">
       <button class="save" title="保存" :disabled="saving" @click="save">
-        <VIcon :size="28" icon="mdi-content-save-outline"></VIcon>
+        <VIcon
+          :size="28"
+          :icon="saving ? 'mdi-loading' : 'mdi-content-save-outline'"
+          :class="{ 'mdi-spin': saving }"
+        ></VIcon>
       </button>
       <button class="copy" title="复制" @click="copy">
         <VIcon :size="24" :icon="showCopyTip ? 'mdi-check' : 'mdi-content-copy'"></VIcon>
@@ -69,9 +73,9 @@ const save = async () => {
 </script>
 <style lang="scss">
 .screenshot-thumbnail {
-  margin: var(--thumbnail-margin-vertical) var(--thumbnail-margin-horizontal);
+  // 只设下边距，避免离场时 margin 折叠跳动
+  margin: 0 var(--thumbnail-margin-horizontal) var(--thumbnail-margin-vertical);
   position: relative;
-  transition: 0.35s cubic-bezier(0.18, 0.89, 0.32, 1.28);
   width: var(--screenshot-width);
   height: var(--screenshot-height);
   background-color: black;
@@ -104,10 +108,6 @@ const save = async () => {
     border: 3px solid #8888;
     border-top-color: var(--theme-color);
     animation: spinner 0.6s linear infinite;
-  }
-  &.screenshot-list-leave-active {
-    position: absolute;
-    transition: 0.35s cubic-bezier(0.6, -0.28, 0.74, 0.05);
   }
   .mask {
     position: absolute;
@@ -143,6 +143,10 @@ const save = async () => {
       height: 48px;
       pointer-events: initial;
       outline: none !important;
+      &:disabled {
+        cursor: not-allowed;
+        opacity: 0.6;
+      }
     }
   }
   &:hover .mask {
