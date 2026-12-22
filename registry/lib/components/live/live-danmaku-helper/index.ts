@@ -5,7 +5,7 @@ import { liveUrls } from '@/core/utils/urls'
 import { select } from '@/core/spin-query'
 import { Toast } from '@/core/toast'
 import { useScopedConsole } from '@/core/utils/log'
-import { LiveDanmakuHelperOptions, liveDanmakuHelperOptions } from './options'
+import { FeatureMode, LiveDanmakuHelperOptions, liveDanmakuHelperOptions } from './options'
 import { sendDanmaku } from './sender'
 
 const name = 'liveDanmakuHelper'
@@ -33,39 +33,44 @@ const plusOne = (text: string) => {
 }
 
 const createActionBar = (onPlusOne: () => void, onFavorite: () => void) => {
+  const { options } = getComponentSettings<LiveDanmakuHelperOptions>(name)
   const actionBar = document.createElement('div')
   actionBar.setAttribute('class', 'danmaku-action-bar')
 
-  const plusOneBtn = document.createElement('button')
-  plusOneBtn.setAttribute('class', 'danmaku-action-btn plus-one')
-  plusOneBtn.setAttribute('title', '+1 发送')
-  plusOneBtn.innerHTML = `
-    <svg viewBox="0 0 24 24" width="16" height="16">
-      <path fill="currentColor" d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z" />
-    </svg>
-  `
-  plusOneBtn.addEventListener('click', e => {
-    e.stopPropagation()
-    e.preventDefault()
-    onPlusOne()
-  })
+  if (options.enabledFeatures !== FeatureMode.FavoriteOnly) {
+    const plusOneBtn = document.createElement('button')
+    plusOneBtn.setAttribute('class', 'danmaku-action-btn plus-one')
+    plusOneBtn.setAttribute('title', '+1 发送')
+    plusOneBtn.innerHTML = `
+      <svg viewBox="0 0 24 24" width="16" height="16">
+        <path fill="currentColor" d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z" />
+      </svg>
+    `
+    plusOneBtn.addEventListener('click', e => {
+      e.stopPropagation()
+      e.preventDefault()
+      onPlusOne()
+    })
+    actionBar.appendChild(plusOneBtn)
+  }
 
-  const favoriteBtn = document.createElement('button')
-  favoriteBtn.setAttribute('class', 'danmaku-action-btn favorite')
-  favoriteBtn.setAttribute('title', '收藏')
-  favoriteBtn.innerHTML = `
-    <svg viewBox="0 0 24 24" width="16" height="16">
-      <path fill="currentColor" d="M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z" />
-    </svg>
-  `
-  favoriteBtn.addEventListener('click', e => {
-    e.stopPropagation()
-    e.preventDefault()
-    onFavorite()
-  })
+  if (options.enabledFeatures !== FeatureMode.PlusOneOnly) {
+    const favoriteBtn = document.createElement('button')
+    favoriteBtn.setAttribute('class', 'danmaku-action-btn favorite')
+    favoriteBtn.setAttribute('title', '收藏')
+    favoriteBtn.innerHTML = `
+      <svg viewBox="0 0 24 24" width="16" height="16">
+        <path fill="currentColor" d="M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z" />
+      </svg>
+    `
+    favoriteBtn.addEventListener('click', e => {
+      e.stopPropagation()
+      e.preventDefault()
+      onFavorite()
+    })
+    actionBar.appendChild(favoriteBtn)
+  }
 
-  actionBar.appendChild(plusOneBtn)
-  actionBar.appendChild(favoriteBtn)
   return actionBar
 }
 
