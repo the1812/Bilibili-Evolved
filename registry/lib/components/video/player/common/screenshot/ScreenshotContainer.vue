@@ -6,6 +6,7 @@
         :key="screenshot.id"
         :screenshot="screenshot"
         :component-name="componentName"
+        @saved="markSaved(screenshot)"
         @discard="discard(screenshot)"
       ></ScreenshotThumbnail>
     </transition-group>
@@ -13,7 +14,10 @@
       <button :disabled="saving" @click="saveAll">
         <VIcon :size="18" icon="mdi-content-save"></VIcon>全部保存
       </button>
-      <button @click="discardAll">
+      <button v-if="hasSaved" @click="discardSaved">
+        <VIcon :size="18" icon="mdi-broom"></VIcon>清除已保存
+      </button>
+      <button v-else @click="discardAll">
         <VIcon :size="18" icon="mdi-delete-forever"></VIcon>全部丢弃
       </button>
     </div>
@@ -38,9 +42,14 @@ const props = defineProps({
 })
 const screenshots = ref<Screenshot[]>([])
 const saving = ref(false)
+const hasSaved = computed(() => screenshots.value.some(s => s.saved))
 const showBatch = computed(() => screenshots.value.length >= 2)
 
 defineExpose({ screenshots })
+
+const markSaved = (screenshot: Screenshot) => {
+  screenshot.saved = true
+}
 
 const discard = (screenshot: Screenshot) => {
   const index = screenshots.value.indexOf(screenshot)
@@ -61,12 +70,21 @@ const saveAll = async () => {
       pack.add(filename, blob, { mtime: new Date(screenshot.timeStamp) })
     }
     await pack.emit(`${getFriendlyTitle()}.zip`)
-    pending.forEach(discard)
+    pending.forEach(markSaved)
   } catch (error) {
     logError(error instanceof Error ? error : String(error))
   } finally {
     saving.value = false
   }
+}
+
+const discardSaved = () => {
+  screenshots.value = screenshots.value.filter(screenshot => {
+    if (screenshot.saved) {
+      screenshot.revoke()
+    }
+    return !screenshot.saved
+  })
 }
 
 const discardAll = () => {
@@ -78,7 +96,6 @@ const discardAll = () => {
 @import 'common';
 
 .screenshot-container {
-  position: relative;
   --screenshot-width: 240px;
   --screenshot-width-negative: calc(0px - var(--screenshot-width));
   --screenshot-height: 135px;
@@ -94,8 +111,7 @@ const discardAll = () => {
     right: var(--thumbnail-margin-horizontal);
     z-index: 20000;
     width: var(--screenshot-list-width);
-    @include h-center(16px);
-    justify-content: space-between;
+    @include h-center(12px);
 
     button {
       background: #000c;
@@ -105,13 +121,12 @@ const discardAll = () => {
       font-size: 14px;
       cursor: pointer;
       outline: 0 !important;
-      padding: 8px 12px;
+      padding: 8px 10px;
       @include h-center(8px);
       justify-content: center;
-      flex-grow: 1;
-      .be-icon {
-        margin-right: 4px;
-      }
+      flex: 1 1 0;
+      min-width: 0;
+      white-space: nowrap;
     }
   }
   .screenshot-list {
@@ -126,9 +141,6 @@ const discardAll = () => {
     border-radius: 8px;
     @include no-scrollbar();
 
-    > * {
-      pointer-events: initial;
-    }
     &-enter {
       opacity: 0;
       transform: translateX(var(--screenshot-width-negative));

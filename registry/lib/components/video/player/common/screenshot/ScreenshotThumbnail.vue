@@ -14,6 +14,9 @@
       <span class="time">{{ screenshot.time }}</span>
     </div>
     <div v-else class="loading" @click="discard"></div>
+    <span v-if="screenshot.saved" class="saved-badge">
+      <VIcon :size="14" icon="mdi-check"></VIcon>已保存
+    </span>
   </div>
 </template>
 <script setup lang="ts">
@@ -35,7 +38,7 @@ const props = defineProps({
     required: true,
   },
 })
-const emit = defineEmits(['discard'])
+const emit = defineEmits(['discard', 'saved'])
 const showCopyTip = ref(false)
 const saving = ref(false)
 
@@ -56,7 +59,7 @@ const save = async () => {
     const { format, quality } = getComponentSettings<ScreenshotOptions>(props.componentName).options
     const { filename, blob } = await props.screenshot.getFormattedFile(format, quality)
     await DownloadPackage.single(filename, blob)
-    discard()
+    emit('saved')
   } catch (error) {
     logError(error instanceof Error ? error : String(error))
   } finally {
@@ -144,6 +147,20 @@ const save = async () => {
   }
   &:hover .mask {
     opacity: 1;
+  }
+  .saved-badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 7px;
+    border-radius: 999px;
+    background: #000a;
+    color: #fff;
+    font-size: 12px;
+    line-height: 1;
   }
 }
 </style>
