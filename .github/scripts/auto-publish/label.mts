@@ -1,5 +1,6 @@
-import { $ } from 'zx'
 import { readFileSync } from 'node:fs'
+import { $ } from 'zx'
+import { requireEnv } from './branches.mts'
 
 interface PullRequestSnapshot {
   number: number
@@ -13,9 +14,9 @@ interface PullRequest extends PullRequestSnapshot {
 }
 
 const { pull_request: expected } = JSON.parse(
-  readFileSync(process.env.GITHUB_EVENT_PATH as string, 'utf8'),
+  readFileSync(requireEnv('GITHUB_EVENT_PATH'), 'utf8'),
 ) as { pull_request: PullRequestSnapshot }
-const repository = process.env.GITHUB_REPOSITORY
+const repository = requireEnv('GITHUB_REPOSITORY')
 const pr = await $`gh api ${`repos/${repository}/pulls/${expected.number}`}`.json<PullRequest>()
 
 const syncAutoPublishLabel = async () => {

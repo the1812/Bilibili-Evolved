@@ -1,3 +1,5 @@
+import { branches } from './branches.mts'
+
 const scriptBuildOutputPathPrefixes = ['dist/', 'src/', 'webpack/']
 const scriptBuildOutputFiles = new Set([
   '.browserslistrc',
@@ -12,15 +14,15 @@ const affectsScriptBuildOutput = (path: string) =>
 
 export const getComparisonRanges = (baseRef: string, candidateRef: string | undefined) => {
   switch (baseRef) {
-    case 'preview-fixes':
+    case branches.previewFixes:
       return [
-        `origin/preview-features...${candidateRef}`,
-        'origin/preview...origin/preview-features',
-        `origin/master...${candidateRef}`,
-        `origin/master-cdn...${candidateRef}`,
+        `origin/${branches.previewFeatures}...${candidateRef}`,
+        `origin/${branches.preview}...origin/${branches.previewFeatures}`,
+        `origin/${branches.master}...${candidateRef}`,
+        `origin/${branches.masterCdn}...${candidateRef}`,
       ]
-    case 'preview-features':
-      return [`origin/preview...${candidateRef}`]
+    case branches.previewFeatures:
+      return [`origin/${branches.preview}...${candidateRef}`]
     default:
       return []
   }
@@ -37,8 +39,8 @@ export const classifyChangedFiles = (
   baseRef: string,
   diffEntries: ReadonlySet<string>,
 ): ClassificationResult => {
-  const safeEntries = []
-  const scriptBuildOutputEntries = []
+  const safeEntries: string[] = []
+  const scriptBuildOutputEntries: string[] = []
 
   for (const entry of [...diffEntries].sort()) {
     const [status, first, second] = entry.split('\t')

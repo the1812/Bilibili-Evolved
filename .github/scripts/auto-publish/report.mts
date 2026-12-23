@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { appendFileSync } from 'node:fs'
-import type { ClassificationResult } from './auto-publish-rules.mts'
+import type { ClassificationResult } from './rules.mts'
 
 const appendOutput = (name: string, value: string) => {
   if (!process.env.GITHUB_OUTPUT) {
