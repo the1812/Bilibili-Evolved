@@ -39,6 +39,8 @@ jobs:
           pnpm install
           cd ../
           pnpm run build-features
+      - name: Build docs
+        run: pnpm run build-docs
       - name: Git commit
         id: commit
         run: |
