@@ -1569,6 +1569,24 @@ B 站的搜索结果由两部分混排: 按关键词搜到的视频, 以及不�
 
 在功能面板中显示视频的 AV 号和 BV 号.
 
+### [根据弹幕快捷空降](../../registry/dist/components/video/danmaku/airborne-selection.js)
+`airborneSelection`
+
+**jsDelivr:** [`Stable`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@master/registry/dist/components/video/danmaku/airborne-selection.js) / [`Preview`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@preview/registry/dist/components/video/danmaku/airborne-selection.js)
+
+**GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/video/danmaku/airborne-selection.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/video/danmaku/airborne-selection.js)
+
+作者: [@Thunder-G](https://github.com/Thunder-G)
+
+启用弹幕空降 (airborne) 组件的升级版:
+
+- 当有疑似空降弹幕时会弹出列表进行展示
+- 支持在设置中选择「完整分析」或「实时分析」弹幕策略, 实时分析需要打开弹幕, 完整分析不需要
+- 当实时分析策略导致 CPU 占用率较高时，可切换为「完整分析」策略
+- 按 Tab 键或鼠标可选择空降位置
+- 在弹窗消失之前可随时选择其他空降位置
+- 点击「忽略此视频」之后，在切换视频之前不再弹出空降选择框
+
 ### [启用弹幕空降](../../registry/dist/components/video/danmaku/airborne.js)
 `danmakuAirborne`
 

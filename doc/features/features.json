@@ -1698,6 +1698,21 @@
   },
   {
     "type": "component",
+    "name": "airborneSelection",
+    "displayName": "根据弹幕快捷空降",
+    "description": "启用弹幕空降 (airborne) 组件的升级版:\n\n- 当有疑似空降弹幕时会弹出列表进行展示\n- 支持在设置中选择「完整分析」或「实时分析」弹幕策略, 实时分析需要打开弹幕, 完整分析不需要\n- 当实时分析策略导致 CPU 占用率较高时，可切换为「完整分析」策略\n- 按 Tab 键或鼠标可选择空降位置\n- 在弹窗消失之前可随时选择其他空降位置\n- 点击「忽略此视频」之后，在切换视频之前不再弹出空降选择框",
+    "author": {
+      "name": "Thunder-G",
+      "link": "https://github.com/Thunder-G"
+    },
+    "tags": [
+      "video"
+    ],
+    "fullRelativePath": "../../registry/dist/components/video/danmaku/airborne-selection.js",
+    "fullAbsolutePath": "registry/dist/components/video/danmaku/airborne-selection.js"
+  },
+  {
+    "type": "component",
     "name": "danmakuAirborne",
     "displayName": "启用弹幕空降",
     "description": "为可能含有时间点的弹幕添加下划线, 点击可以跳到视频对应时间.",
