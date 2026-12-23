@@ -2212,6 +2212,22 @@ RBVP 通过命名空间机制与兼容组件联动，首批支持「记忆倍速
 
 自动跳过视频结尾的充电鸣谢. 注意: 不包括番剧承包鸣谢.
 
+### [视频滤镜](../../registry/dist/components/video/player/video-filter.js)
+`videoFilter`
+
+**jsDelivr:** [`Stable`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@master/registry/dist/components/video/player/video-filter.js) / [`Preview`](https://cdn.jsdelivr.net/gh/the1812/Bilibili-Evolved@preview/registry/dist/components/video/player/video-filter.js)
+
+**GitHub:** [`Stable`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/master/registry/dist/components/video/player/video-filter.js) / [`Preview`](https://raw.githubusercontent.com/the1812/Bilibili-Evolved/preview/registry/dist/components/video/player/video-filter.js)
+
+作者: [@LeonYew-Ley](https://github.com/LeonYew-Ley)
+
+在播放器右键菜单中选择「视频滤镜」，可切换预设或恢复原画面。控制栏时间旁的按钮可以一键开关。开启的滤镜按分 P 或单集保存。
+
+- **色相补偿（默认）**：反色后补偿色相。
+- **纯反色**：反转画面颜色。
+- **灰度**：转为黑白画面。
+- **自定义**：使用组件设置中的亮度和对比度。
+
 ### [视频缩放](../../registry/dist/components/video/player/video-scaling.js)
 `videoScaling`
 
@@ -2322,6 +2338,17 @@ RBVP 通过命名空间机制与兼容组件联动，首批支持「记忆倍速
 作者: [@FoundTheWOUT](https://github.com/FoundTheWOUT)
 
 在视频播放器右上角显示系统时间.
+
+### [等级屏蔽器](../../registry/dist/components/utils/level-blocker.js)
+`levelBlocker`
+
+**jsDelivr:** [`Stable`](https://cdn.jsdelivr.net/gh/lyfiiu/Bilibili-Evolved@master/registry/dist/components/utils/level-blocker.js) / [`Preview`](https://cdn.jsdelivr.net/gh/lyfiiu/Bilibili-Evolved@preview/registry/dist/components/utils/level-blocker.js)
+
+**GitHub:** [`Stable`](https://raw.githubusercontent.com/lyfiiu/Bilibili-Evolved/master/registry/dist/components/utils/level-blocker.js) / [`Preview`](https://raw.githubusercontent.com/lyfiiu/Bilibili-Evolved/preview/registry/dist/components/utils/level-blocker.js)
+
+作者: [@lyfiiu](https://github.com/lyfiiu)
+
+按 B 站账号等级自动屏蔽低等级 UP 主发布的视频与评论区评论/回复，支持首页、分区、搜索、播放页推荐、动态、空间及新版 Shadow DOM 评论区。
 ## 插件
 
 ### [动态过滤器 - 移除充电专属动态](../../registry/dist/plugins/feeds/filter/hide-charge-feeds.js)
