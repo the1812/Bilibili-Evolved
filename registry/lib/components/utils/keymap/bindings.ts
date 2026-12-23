@@ -47,6 +47,7 @@ export interface KeyEvent {
 }
 
 const modifyKeys = ['shift', 'alt', 'ctrl', 'meta'] as const
+const panoramaKeys = new Set(['w', 'a', 's', 'd'])
 const mouseButtonKeys: Record<number, string> = {
   1: 'mouseMiddle',
   3: 'mouseBack',
@@ -54,6 +55,63 @@ const mouseButtonKeys: Record<number, string> = {
 }
 const isRepeatAllowed = (action: KeyBindingAction) =>
   typeof action.allowRepeat === 'function' ? action.allowRepeat() : Boolean(action.allowRepeat)
+const shouldIgnoreKeyboardEvent = (event: KeyboardEvent) => {
+  const key = event.key.toLowerCase()
+  // 评论图片预览使用原生方向键，不触发播放器快捷键
+  if ((key === 'arrowleft' || key === 'arrowright') && dq('.pswp.pswp--open')) {
+    return true
+  }
+  // 全景视频禁用 WASD 快捷键
+  if (panoramaKeys.has(key)) {
+    const panoramaControl = dq('.bilibili-player-sphere-control') as HTMLElement | null
+    if (panoramaControl !== null && panoramaControl.style.display !== 'none') {
+      return true
+    }
+  }
+  return false
+}
+const hasFocusableElement = () => {
+  const activeElement = getActiveElement()
+  if (activeElement === null || activeElement === document.body) {
+    return false
+  }
+  if (activeElement instanceof HTMLMediaElement) {
+    return false
+  }
+  // 播放器内各种控制按钮的焦点
+  if (
+    activeElement instanceof HTMLDivElement &&
+    activeElement.classList.contains('bpx-player-ctrl-btn')
+  ) {
+    return false
+  }
+  // 播放器内各种设置项按钮的焦点
+  if (activeElement instanceof HTMLInputElement && activeElement.classList.contains('bui')) {
+    return false
+  }
+  return true
+}
+const matchKeyBinding = (binding: KeyBinding, e: KeyEvent, key: string, code: string) => {
+  const modifyKeyNotMatch = modifyKeys.some(m => {
+    const needModifyKey = binding.keys.includes(m)
+    const optionalModifyKey = binding.keys.includes(`[${m}]`)
+    if (optionalModifyKey) {
+      return false
+    }
+    const isModifyKeyPressed = e[`${m}Key`]
+    return needModifyKey !== isModifyKeyPressed
+  })
+  if (modifyKeyNotMatch) {
+    return false
+  }
+  return binding.keys.some(k => {
+    const lowerKey = k.toLowerCase()
+    if ((modifyKeys as readonly string[]).includes(lowerKey)) {
+      return false
+    }
+    return lowerKey === key || lowerKey === code
+  })
+}
 export const loadKeymap = lodash.once(() => {
   const isWatchlater = watchlaterUrls.some(url => matchUrlPattern(url))
   const isMediaList = mediaListUrls.some(url => matchUrlPattern(url))
@@ -111,8 +169,13 @@ export const loadKeymap = lodash.once(() => {
       e.preventDefault()
       return
     }
+    const key = e.key.toLowerCase()
+    const code = e.code.toLowerCase()
     config.bindings.forEach(binding => {
       if (binding.keys.length === 0) {
+        return
+      }
+      if (!matchKeyBinding(binding, e, key, code)) {
         return
       }
       const allowRepeat = isRepeatAllowed(binding.action)
@@ -120,77 +183,15 @@ export const loadKeymap = lodash.once(() => {
         return
       }
 
-      const isTypingNow = isTyping()
-
       // 打字时无视快捷键
-      if (binding.action.ignoreTyping !== false && isTypingNow) {
-        return
-      }
-
-      // 忽略其他可聚焦元素
-      const hasElementFocus = (() => {
-        if (isTypingNow) {
-          return true
+      if (binding.action.ignoreTyping !== false) {
+        if (isTyping()) {
+          return
         }
-        const activeElement = getActiveElement()
-        if (([document.body, null] as (Element | null)[]).includes(activeElement)) {
-          return false
+        // 忽略其他可聚焦元素
+        if (binding.action.ignoreFocus === false && hasFocusableElement()) {
+          return
         }
-        if (activeElement instanceof HTMLMediaElement) {
-          return false
-        }
-        // 播放器内各种控制按钮的焦点
-        if (
-          activeElement instanceof HTMLDivElement &&
-          activeElement.classList.contains('bpx-player-ctrl-btn')
-        ) {
-          return false
-        }
-        // 播放器内各种设置项按钮的焦点
-        if (activeElement instanceof HTMLInputElement && activeElement.classList.contains('bui')) {
-          return false
-        }
-        return true
-      })()
-      if (
-        binding.action.ignoreFocus === false &&
-        binding.action.ignoreTyping !== false &&
-        hasElementFocus
-      ) {
-        return
-      }
-
-      const key = e.key.toLowerCase()
-
-      // 全景视频禁用 WASD 快捷键
-      const panoramaControl = dq('.bilibili-player-sphere-control') as HTMLElement
-      if (
-        panoramaControl !== null &&
-        panoramaControl.style.display !== 'none' &&
-        ['w', 'a', 's', 'd'].includes(key)
-      ) {
-        return
-      }
-
-      const modifyKeyNotMatch = modifyKeys.some(m => {
-        const needModifyKey = binding.keys.includes(m)
-        const optionalModifyKey = binding.keys.includes(`[${m}]`)
-        if (optionalModifyKey) {
-          return false
-        }
-        const isModifyKeyPressed = e[`${m}Key`]
-        return needModifyKey !== isModifyKeyPressed
-      })
-      if (modifyKeyNotMatch) {
-        return
-      }
-      const restKeys = binding.keys
-        .filter(k => !modifyKeys.some(m => m === k.toLowerCase()))
-        .map(k => k.toLowerCase())
-      const keyMatch =
-        restKeys.includes(e.key.toLowerCase()) || restKeys.includes(e.code.toLowerCase())
-      if (!keyMatch) {
-        return
       }
 
       const actionResult = binding.action.run({
@@ -215,19 +216,11 @@ export const loadKeymap = lodash.once(() => {
   }
 
   const keyboardHandler = (event: KeyboardEvent) => {
-    // 评论图片预览使用原生方向键，不触发播放器快捷键
-    if (
-      config.enable &&
-      (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
-      document.querySelector('.pswp.pswp--open')
-    ) {
+    if (!config.enable || shouldIgnoreKeyboardEvent(event)) {
       return
     }
     handleKeyDown(createKeyEvent(event, event.key, event.code, event.repeat))
-    if (
-      config.enable &&
-      shouldBlockBilibiliPlayerShortcut(event, config.blockedBilibiliPlayerShortcuts)
-    ) {
+    if (shouldBlockBilibiliPlayerShortcut(event, config.blockedBilibiliPlayerShortcuts)) {
       event.stopImmediatePropagation()
       event.preventDefault()
     }

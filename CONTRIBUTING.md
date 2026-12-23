@@ -7,7 +7,7 @@ Bilibili Evolved 是一个基于 Web 前端技术构建的油猴脚本, 贡献�
 
 ## 关于 AI
 
-你可以使用 AI 辅助开发, 项目中已包含 AGENTS.md. 但请注意你仍然需要保障代码的质量, 保持 UI 设计的美观. 太乱的代码会需要更长的时间去 review, 甚至可能被拒绝合入, 因此也建议尽可能使用先进的 AI 模型 (可参考 [FrontierCode](https://cognition.com/frontiercode) 中 Score 超过 20% 的模型).
+你可以使用 AI 辅助开发, 项目中已包含 AGENTS.md. 但请注意你仍然需要保障代码的质量, 保持 UI 设计的美观. 太乱的代码会需要更长的时间去 review, 甚至可能被拒绝合入, 因此也建议尽可能使用先进的 AI 模型, 可参考 [FrontierCode](https://cognition.com/frontiercode) 中 Pass rate 超过 40% 的模型.
 
 ## 功能范围与限制
 
@@ -345,4 +345,10 @@ commit message 只需写明改动点, 中英文随意, 也不强求类似 [commi
 ## 发起 PR (合并请求)
 将你的分支往主仓库的 `preview-features` (新增功能) 或 `preview-fixes` (功能修复) 分支合并就行.
 
-或者, 也可以选择不将功能代码合并到主仓库, 因此也没有 ESLint 的限制. PR 时仅添加指向你的仓库中的组件信息即可, 具体来说, 是在 `registry/lib/docs/third-party.ts` 中, 往对应数组中添加你的功能的相关信息, 当然别忘了把 `owner` 设为你的 GitHub 用户名.
+PR 的处理策略:
+- 未修改本体的 PR, 在 Approve 后可以直接合入并发布. (带有 `auto-publishable` 标签)
+- 有修改本体的 PR, 在 Approve 后会在下一个版本发布前合入.
+- review 不通过的 PR, 在下一个版本发布前关闭, 若中途解决了所有评论的问题则可以合入. (带有 `pr: waiting` 标签)
+- review 不通过并且质量太低的 PR, 将直接关闭.
+
+或者, 也可以选择不将功能代码合并到主仓库, PR 时仅添加指向你的仓库中的组件信息即可 (组件代码仍会被 review 来确认没有超出功能范围与限制). 具体来说是在 `registry/lib/docs/third-party.ts` 中, 往对应数组中添加你的功能的相关信息, 当然别忘了把 `owner` 设为你的 GitHub 用户名.
