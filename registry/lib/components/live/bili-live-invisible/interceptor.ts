@@ -326,18 +326,22 @@ export function installBiliLiveInvisible(): void {
         if (readFailed) {
           return callFetch(req, init)
         }
-        const ct = getHeaderValue((init && init.headers) || req.headers, 'content-type').toLowerCase()
+        const ct = getHeaderValue(
+          (init && init.headers) || req.headers,
+          'content-type',
+        ).toLowerCase()
         const isJsonText = Boolean(bodyText && /^\s*[[{]/.test(bodyText))
         const isFormText = Boolean(
           bodyText &&
             (ct.includes('application/x-www-form-urlencoded') ||
               (!ct && /^[^=&\s]+=/.test(bodyText) && FORM_KEY_RE.test(`?${bodyText}`))),
         )
-        const rewritten = isJsonText
-          ? rewriteJsonText(bodyText!)
-          : isFormText
-            ? rewriteFormText(bodyText!)
-            : null
+        let rewritten: string | null = null
+        if (bodyText && isJsonText) {
+          rewritten = rewriteJsonText(bodyText)
+        } else if (bodyText && isFormText) {
+          rewritten = rewriteFormText(bodyText)
+        }
         if (!urlChanged && rewritten === null) {
           return callFetch(req, init)
         }
