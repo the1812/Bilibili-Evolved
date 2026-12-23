@@ -29,5 +29,7 @@ jobs:
           pnpm install
           cd ../
           pnpm run build-features
+      - name: Build docs
+        run: pnpm run build-docs
       - name: Log
         run: echo Check complete.
