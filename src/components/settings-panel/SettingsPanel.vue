@@ -26,34 +26,36 @@
           @page="selectPage"
         />
       </div>
-      <div ref="mainContainer" class="main">
-        <div v-show="page === 'list'" ref="componentList" class="component-list">
-          <div class="settings-panel-search-bar">
-            <TextBox v-model="searchKeyword" class="settings-panel-search" placeholder="搜索" />
-          </div>
-          <div
-            v-for="feature of renderedFeatures"
-            :key="feature.name"
-            @click.capture="selectMultipleFeatures($event, feature.name)"
-          >
-            <ComponentSettings
-              :class="{
-                selected: selectedName === feature.name || batchSelection.includes(feature.name),
-              }"
-              :feature="feature"
-              :data-name="feature.name"
-              @click.native="selectFeature(feature)"
-            />
-          </div>
-          <VEmpty v-if="renderedFeatures.length === 0" />
+      <div ref="mainColumn" class="main-column">
+        <div v-show="page === 'list'" class="settings-panel-search-bar">
+          <TextBox v-model="searchKeyword" class="settings-panel-search" placeholder="搜索" />
         </div>
-        <keep-alive>
-          <component :is="subPages[page]" v-if="page !== 'list'" />
-        </keep-alive>
+        <div ref="mainContainer" class="main">
+          <div v-show="page === 'list'" class="component-list">
+            <div
+              v-for="feature of renderedFeatures"
+              :key="feature.name"
+              @click.capture="selectMultipleFeatures($event, feature.name)"
+            >
+              <ComponentSettings
+                :class="{
+                  selected: selectedName === feature.name || batchSelection.includes(feature.name),
+                }"
+                :feature="feature"
+                :data-name="feature.name"
+                @click.native="selectFeature(feature)"
+              />
+            </div>
+            <VEmpty v-if="renderedFeatures.length === 0" />
+          </div>
+          <keep-alive>
+            <component :is="subPages[page]" v-if="page !== 'list'" />
+          </keep-alive>
+        </div>
       </div>
       <VPopup
         class="component-detail-panel"
-        :trigger-element="componentList"
+        :trigger-element="mainColumn"
         :open="Boolean(selectedFeature)"
         @popup-change="!$event && closeDetail()"
         @transitionend.self="clearClosedDetail"
@@ -94,7 +96,7 @@ const subPages = {
 type Page = 'list' | keyof typeof subPages
 
 const mainContainer = ref<HTMLElement>()
-const componentList = ref<HTMLElement>()
+const mainColumn = ref<HTMLElement>()
 const { features, tags } = useSettingsFeatures()
 const page = ref<Page>('list')
 const tagName = ref<string>()
@@ -295,8 +297,29 @@ watch(selectedFeature, (feature, previous) => {
         flex-direction: column;
         z-index: 2;
       }
+      .main-column {
+        flex: 1;
+        min-width: 0;
+        @include v-stretch();
+      }
+      .settings-panel-search-bar {
+        @include h-center();
+        flex-shrink: 0;
+        height: 36px;
+        box-sizing: border-box;
+        border-bottom: 1px solid #8882;
+        .settings-panel-search {
+          align-self: stretch;
+          font-size: 13px;
+          box-shadow: none;
+          input {
+            padding: 4px 10px;
+          }
+        }
+      }
       .main {
         flex: 1;
+        min-height: 0;
         padding: 0;
         position: relative;
         @include no-scrollbar();
@@ -304,65 +327,18 @@ watch(selectedFeature, (feature, previous) => {
           min-height: 36px;
           padding: 7px;
         }
-        .component-list {
-          display: grid;
-          grid-template-columns: auto;
-          gap: 0;
-          width: auto;
-          margin: 0;
-          // > * {
-          //   margin-right: 12px;
-          //   margin-bottom: 12px;
-          // }
-
-          .transition {
-            &-move,
-            &-enter-active,
-            &-leave-active {
-              transition: all 0.5s ease;
-            }
-            &-enter-from,
-            &-leave-to {
-              opacity: 0;
-              transform: translateY(-30px);
-            }
-            &-leave-active {
-              position: absolute;
-            }
-          }
-
-          .settings-panel-search-bar {
-            @include h-center();
-            background-color: var(--settings-panel-background);
-            height: 36px;
-            box-sizing: border-box;
-            border-bottom: 1px solid #8882;
-            position: sticky;
-            top: 0;
-            z-index: 1;
-            .settings-panel-search {
-              align-self: stretch;
-              font-size: 13px;
-              box-shadow: none;
-              input {
-                padding: 4px 10px;
-              }
-            }
-          }
-        }
-        > * {
-          flex: 1;
-        }
       }
     }
     .component-detail-panel {
       @include popup();
       @include v-stretch();
-      top: 50%;
+      top: 0;
+      bottom: 0;
+      margin: auto 0;
       left: calc(100% - 12px);
       height: calc(100% - 22px);
       z-index: -1;
-      transform: translateZ(0) translateY(-50%) translateX(calc(-48% * var(--direction)));
+      transform: translateZ(0) translateX(calc(-48% * var(--direction)));
       transition: transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
         opacity 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
       padding-left: 12px;
@@ -372,7 +348,7 @@ watch(selectedFeature, (feature, previous) => {
         padding: 0 12px 0 0;
       }
       &.open {
-        transform: translateZ(0) translateY(-50%) translateX(0);
+        transform: translateZ(0) translateX(0);
       }
     }
     &.peek {
