@@ -1,15 +1,17 @@
 import { $ } from 'zx'
-import { writeAutoPublishReport } from './auto-publish-report.mts'
-import { classifyChangedFiles, getComparisonRanges } from './auto-publish-rules.mts'
+import {
+  allAutoPublishBranches,
+  fetchOriginBranches,
+  isAutoPublishBaseRef,
+  requireEnv,
+} from './branches.mts'
+import { writeAutoPublishReport } from './report.mts'
+import { classifyChangedFiles, getComparisonRanges } from './rules.mts'
 
-const baseRef = process.env.BASE_REF
+const baseRef = requireEnv('BASE_REF')
 const prNumber = process.env.AUTO_PUBLISH_PR_NUMBER
 
-if (!baseRef) {
-  throw new Error('BASE_REF is required')
-}
-
-await $`git fetch origin preview-fixes preview-features preview master master-cdn`
+await fetchOriginBranches(allAutoPublishBranches)
 
 let candidateRef = process.env.AUTO_PUBLISH_CANDIDATE_REF
 if (prNumber) {
@@ -29,7 +31,7 @@ if (prNumber) {
   }
 }
 
-if (!candidateRef && (baseRef === 'preview-fixes' || baseRef === 'preview-features')) {
+if (!candidateRef && isAutoPublishBaseRef(baseRef)) {
   candidateRef = `origin/${baseRef}`
 }
 
