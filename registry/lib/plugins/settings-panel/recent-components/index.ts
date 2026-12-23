@@ -1,3 +1,4 @@
+import { ref, triggerRef } from 'vue'
 import type { PluginMetadata } from '@/plugins/plugin'
 import type { TagFilter } from '@/components/settings-panel/tag-filter'
 import type { Options as SettingPanelOptions } from '@/components/settings-panel'
@@ -17,6 +18,7 @@ export const plugin: PluginMetadata = {
   setup: async ({ addData, addHook }) => {
     const { getGeneralSettings } = await import('@/core/settings')
     const options: ExtendedOptions = getGeneralSettings()
+    const recordsChanged = ref()
     const getLastUsed = (name: string) =>
       Math.max(...Object.values(recordKeys).map(key => options[key]?.[name] ?? 0))
     for (const [type, key] of Object.entries(recordKeys)) {
@@ -27,11 +29,15 @@ export const plugin: PluginMetadata = {
       addHook(`settingsPanel.${type}Detail.open`, { after: recordUse })
       const hookPrefix = `user${lodash.startCase(type)}s`
       addHook(`${hookPrefix}.add`, {
-        after: (_code: string, _url: string, feature: { name: string }) => recordUse(feature.name),
+        after: (_code: string, _url: string, feature: { name: string }) => {
+          recordUse(feature.name)
+          triggerRef(recordsChanged)
+        },
       })
       addHook(`${hookPrefix}.remove`, {
         after: (feature: { name: string }) => {
           delete records()[feature.name]
+          triggerRef(recordsChanged)
         },
       })
     }
@@ -43,7 +49,10 @@ export const plugin: PluginMetadata = {
         icon: 'mdi-clock-outline',
         order: 0,
         count: features.length,
-        filter: items => lodash.sortBy(items, feature => getLastUsed(feature.name)).reverse(),
+        filter: items => {
+          recordsChanged.value
+          return lodash.sortBy(items, feature => getLastUsed(feature.name)).reverse()
+        },
       }))
     })
   },
