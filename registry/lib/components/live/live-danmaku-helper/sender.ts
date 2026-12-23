@@ -1,3 +1,4 @@
+import { getJsonWithCredentials } from '@/core/ajax'
 import { getCsrf, getUID, delay, dq, dqa } from '@/core/utils'
 import { childListSubtree } from '@/core/observer'
 import { select } from '@/core/spin-query'
@@ -38,7 +39,40 @@ const isBrowserFullscreen = () =>
       (document as any).msFullscreenElement,
   )
 
-const getRoomId = () => window.location.pathname.match(/\/(\d+)/)?.[1] ?? ''
+const getPathRoomId = () => window.location.pathname.match(/\/(\d+)/)?.[1] ?? ''
+
+interface RoomInitResponse {
+  code?: number
+  data?: {
+    room_id?: number
+  }
+}
+
+const realRoomIdCache = new Map<string, string>()
+
+const resolveRealRoomId = async (): Promise<string> => {
+  const pathRoomId = getPathRoomId()
+  if (!pathRoomId) {
+    return ''
+  }
+  const cached = realRoomIdCache.get(pathRoomId)
+  if (cached) {
+    return cached
+  }
+  try {
+    const result = await getJsonWithCredentials<RoomInitResponse>(
+      `https://api.live.bilibili.com/room/v1/Room/room_init?id=${encodeURIComponent(pathRoomId)}`,
+    )
+    if (result?.code === 0 && result.data?.room_id) {
+      const realId = String(result.data.room_id)
+      realRoomIdCache.set(pathRoomId, realId)
+      return realId
+    }
+  } catch {
+    // 失败时回退使用路径中的房间号，不缓存失败结果
+  }
+  return pathRoomId
+}
 
 const setNativeValue = (input: HTMLElement, text: string) => {
   input.focus()
@@ -58,12 +92,156 @@ const setNativeValue = (input: HTMLElement, text: string) => {
   input.dispatchEvent(new Event('change', { bubbles: true }))
 }
 
-const sendByApi = async (text: string) => {
+export interface EmoticonPermission {
+  unique: string
+  emoji: string
+  perm: number
+  url?: string
+  unlockShowText?: string
+}
+
+interface EmoticonApiItem {
+  emoji?: string
+  emoticon_unique?: string
+  perm?: number
+  url?: string
+  unlock_show_text?: string
+}
+
+interface EmoticonApiPackage {
+  pkg_type?: number
+  emoticons?: EmoticonApiItem[]
+}
+
+interface EmoticonApiResponse {
+  code?: number
+  data?: {
+    data?: EmoticonApiPackage[]
+  }
+}
+
+interface RoomEmoticonPermissions {
+  byUnique: Map<string, EmoticonPermission>
+  byImagePath: Map<string, EmoticonPermission>
+}
+
+const normalizeEmoticonImagePath = (rawUrl: string): string => {
+  const trimmed = rawUrl.trim()
+  if (!trimmed) {
+    return ''
+  }
   try {
-    const roomid = getRoomId()
+    const { pathname } = new URL(trimmed, window.location.origin)
+    return pathname.replace(/@[^/]+$/, '')
+  } catch {
+    return trimmed
+      .replace(/^https?:\/\/[^/]+/, '')
+      .replace(/[?#].*$/, '')
+      .replace(/@[^/]+$/, '')
+  }
+}
+
+const emoticonPermissionCache = new Map<string, RoomEmoticonPermissions>()
+const emoticonPermissionRequests = new Map<string, Promise<RoomEmoticonPermissions | null>>()
+
+export const clearEmoticonPermissionCache = () => {
+  emoticonPermissionCache.clear()
+  emoticonPermissionRequests.clear()
+  realRoomIdCache.clear()
+}
+
+export const getCachedEmoticonPermission = (emoticonUnique: string): EmoticonPermission | null => {
+  const roomKey = getPathRoomId()
+  return (roomKey && emoticonPermissionCache.get(roomKey)?.byUnique.get(emoticonUnique)) || null
+}
+
+export const getCachedEmoticonPermissionByUrl = (imageUrl: string): EmoticonPermission | null => {
+  const roomKey = getPathRoomId()
+  const imagePath = normalizeEmoticonImagePath(imageUrl)
+  if (!roomKey || !imagePath) {
+    return null
+  }
+  return emoticonPermissionCache.get(roomKey)?.byImagePath.get(imagePath) ?? null
+}
+
+export const loadRoomEmoticonPermissions = async (): Promise<RoomEmoticonPermissions | null> => {
+  const roomKey = getPathRoomId()
+  if (!roomKey || !getUID()) {
+    return null
+  }
+  const cached = emoticonPermissionCache.get(roomKey)
+  if (cached) {
+    return cached
+  }
+  const pending = emoticonPermissionRequests.get(roomKey)
+  if (pending) {
+    return pending
+  }
+
+  const request = (async () => {
+    try {
+      const realRoomId = await resolveRealRoomId()
+      const result = await getJsonWithCredentials<EmoticonApiResponse>(
+        `https://api.live.bilibili.com/xlive/web-ucenter/v2/emoticon/GetEmoticons?platform=pc&room_id=${encodeURIComponent(
+          realRoomId,
+        )}`,
+      )
+      if (result?.code !== 0 || !Array.isArray(result.data?.data)) {
+        return null
+      }
+      const byUnique = new Map<string, EmoticonPermission>()
+      const byImagePath = new Map<string, EmoticonPermission>()
+      for (const pkg of result.data.data) {
+        // pkg_type === 3 为内联小表情（如 [比心]），走普通文本弹幕发送，不作为大表情处理
+        if (pkg.pkg_type === 3 || !Array.isArray(pkg.emoticons)) {
+          continue
+        }
+        for (const item of pkg.emoticons) {
+          const unique = item.emoticon_unique?.trim()
+          if (!unique) {
+            continue
+          }
+          const permission: EmoticonPermission = {
+            unique,
+            emoji: item.emoji?.trim() ?? '',
+            perm: Number(item.perm ?? 0),
+            url: item.url?.trim() || undefined,
+            unlockShowText: item.unlock_show_text?.trim() || undefined,
+          }
+          byUnique.set(unique, permission)
+          if (permission.url) {
+            const imagePath = normalizeEmoticonImagePath(permission.url)
+            if (imagePath) {
+              byImagePath.set(imagePath, permission)
+            }
+          }
+        }
+      }
+      const roomPermissions: RoomEmoticonPermissions = { byUnique, byImagePath }
+      emoticonPermissionCache.set(roomKey, roomPermissions)
+      return roomPermissions
+    } catch {
+      return null
+    } finally {
+      emoticonPermissionRequests.delete(roomKey)
+    }
+  })()
+
+  emoticonPermissionRequests.set(roomKey, request)
+  return request
+}
+
+interface SendApiResult {
+  ok: boolean
+  message?: string
+}
+
+const sendByApi = async (text: string, dmType?: '1'): Promise<SendApiResult> => {
+  try {
+    const roomid = await resolveRealRoomId()
     const csrf = getCsrf()
     if (!roomid || !csrf) {
-      return false
+      return { ok: false }
     }
 
     const formData = new FormData()
@@ -87,6 +265,9 @@ const sendByApi = async (text: string) => {
       csrf,
       csrf_token: csrf,
     }
+    if (dmType) {
+      fields.dm_type = dmType
+    }
     Object.entries(fields).forEach(([key, value]) => formData.append(key, value))
 
     const response = await fetch('https://api.live.bilibili.com/msg/send', {
@@ -95,9 +276,12 @@ const sendByApi = async (text: string) => {
       credentials: 'include',
     })
     const result = await response.json()
-    return result.code === 0
+    return {
+      ok: result.code === 0,
+      message: result.message || result.msg || undefined,
+    }
   } catch {
-    return false
+    return { ok: false }
   }
 }
 
@@ -163,14 +347,26 @@ const sendByDom = async (text: string) => {
 
 const normalizeText = (s: string) => s.replace(/\s+/g, ' ').trim()
 
+type EchoMatcher =
+  | {
+      kind: 'text'
+      text: string
+    }
+  | {
+      kind: 'emoticon'
+      emoticonUnique: string
+      label?: string
+    }
+
 type EchoResult = 'confirmed' | 'dropped' | 'inconclusive'
-const waitForOwnEcho = (text: string, timeout = 3000): Promise<EchoResult> => {
+const waitForOwnEcho = (matcher: EchoMatcher, timeout = 3000): Promise<EchoResult> => {
   const panel = dq('.chat-history-panel')
   const myUid = String(getUID() ?? '')
   if (!panel || !myUid) {
     return Promise.resolve('inconclusive')
   }
-  const target = normalizeText(text)
+  const targetText =
+    matcher.kind === 'text' ? normalizeText(matcher.text) : normalizeText(matcher.label ?? '')
   return new Promise<EchoResult>(resolve => {
     let done = false
     let observer!: MutationObserver
@@ -189,31 +385,43 @@ const waitForOwnEcho = (text: string, timeout = 3000): Promise<EchoResult> => {
       if (dataDanmaku) {
         return dataDanmaku
       }
-      return item.querySelector('.danmaku-content, .chat-item-content')?.textContent ?? ''
+      return (
+        item.querySelector('.danmaku-item-right, .danmaku-content, .chat-item-content')
+          ?.textContent ?? ''
+      )
     }
     const classify = (item: Element): 'mine' | 'other' | null => {
-      if (!item.matches?.('.chat-item')) {
-        return null
-      }
-      if (
-        item.classList.contains('system-msg') ||
-        item.classList.contains('gift-item') ||
-        item.classList.contains('welcome-msg') ||
-        item.classList.contains('entry-effect')
-      ) {
+      if (!item.matches?.('.chat-item.danmaku-item')) {
         return null
       }
       const uid = item.getAttribute('data-uid')
       if (!uid) {
         return null
       }
-      if (uid === myUid && normalizeText(getItemText(item)) === target) {
+      if (uid !== myUid) {
+        return 'other'
+      }
+      if (matcher.kind === 'emoticon') {
+        const fileId = item.getAttribute('data-file-id')?.trim()
+        const isEmoticonItem =
+          item.classList.contains('chat-emoticon') || item.getAttribute('data-type') === '1'
+        if (fileId && fileId === matcher.emoticonUnique) {
+          return 'mine'
+        }
+        if (isEmoticonItem && targetText && normalizeText(getItemText(item)) === targetText) {
+          return 'mine'
+        }
+        return 'other'
+      }
+      if (normalizeText(getItemText(item)) === targetText) {
         return 'mine'
       }
       return 'other'
     }
     const scan = (node: HTMLElement) => {
-      const items = node.matches?.('.chat-item') ? [node] : dqa(node, '.chat-item')
+      const items = node.matches?.('.chat-item.danmaku-item')
+        ? [node]
+        : dqa(node, '.chat-item.danmaku-item')
       for (const item of items) {
         if (classify(item) === 'mine') {
           finish('confirmed')
@@ -242,7 +450,7 @@ const notifySendFailed = (text: string, hint: string) => {
 }
 
 export const sendDanmaku = async (text: string, compatible = false): Promise<boolean> => {
-  const echo = waitForOwnEcho(text)
+  const echo = waitForOwnEcho({ kind: 'text', text })
 
   if (compatible) {
     if (!(await sendByDom(text))) {
@@ -257,9 +465,10 @@ export const sendDanmaku = async (text: string, compatible = false): Promise<boo
     return false
   }
 
-  const apiOk = await sendByApi(text)
-  if (!apiOk) {
-    notifySendFailed(text, '可在该组件设置中开启「兼容发送」后重试。')
+  const apiResult = await sendByApi(text)
+  if (!apiResult.ok) {
+    const reason = apiResult.message ? `${apiResult.message}。` : ''
+    notifySendFailed(text, `${reason}可在该组件设置中开启「兼容发送」后重试。`)
     return false
   }
   const echoResult = await echo
@@ -267,5 +476,32 @@ export const sendDanmaku = async (text: string, compatible = false): Promise<boo
     return true
   }
   notifySendFailed(text, '弹幕可能发送失败')
+  return false
+}
+
+export const sendEmoticonDanmaku = async (
+  emoticonUnique: string,
+  label = emoticonUnique,
+): Promise<boolean> => {
+  const roomPermissions = await loadRoomEmoticonPermissions()
+  const permission = roomPermissions?.byUnique.get(emoticonUnique)
+  if (roomPermissions && (!permission || permission.perm !== 1)) {
+    const unlockHint = permission?.unlockShowText ? `（${permission.unlockShowText}）` : ''
+    Toast.info(`暂无发送大表情「${label}」的权限${unlockHint}`, '直播弹幕助手', 3000)
+    return false
+  }
+
+  const echo = waitForOwnEcho({ kind: 'emoticon', emoticonUnique, label })
+  const apiResult = await sendByApi(emoticonUnique, '1')
+  if (!apiResult.ok) {
+    const reason = apiResult.message || '请确认你拥有该大表情的发送权限。'
+    Toast.error(`大表情「${label}」发送失败：${reason}`, '直播弹幕助手', 5000)
+    return false
+  }
+  const echoResult = await echo
+  if (echoResult === 'confirmed' || echoResult === 'inconclusive') {
+    return true
+  }
+  Toast.error(`大表情「${label}」可能未发送成功。`, '直播弹幕助手', 5000)
   return false
 }
