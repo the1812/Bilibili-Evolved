@@ -3,10 +3,12 @@ import {
   defineComponentMetadata,
   defineOptionsMetadata,
 } from '@/components/define'
-import { disableScrollVolume } from '../disable-scroll-volume'
 import { playerAgent } from '@/components/video/player-agent'
-import { getComponentSettings } from '@/core/settings'
+import { getComponentSettings, isComponentEnabled } from '@/core/settings'
+import { preventEvent } from '@/core/utils'
 import { allVideoUrls } from '@/core/utils/urls'
+import { showPlayerTip } from '../common/player-tip/player-tip'
+import { shouldInterceptScrollVolume } from '../disable-scroll-volume'
 
 let cancel: () => void
 
@@ -22,24 +24,39 @@ const options = defineOptionsMetadata({
     displayName: '灵敏度',
   },
 })
-const invertScrollVolume = () => {
+const setup = () => {
   cancel?.()
   const settings = getComponentSettings<OptionsOfMetadata<typeof options>>('invertScrollVolume')
+  const shouldInvert = (e: Event) =>
+    shouldInterceptScrollVolume(e) && !isComponentEnabled('disableScrollVolume')
+
   const handleWheel = (e: WheelEvent) => {
-    const isFullscreen = [
-      'player-mode-webfullscreen',
-      'player-fullscreen-fix',
-      'player-full-win',
-    ].some(token => document.body.classList.contains(token))
-    if (isFullscreen) {
-      playerAgent.changeVolume(e.deltaY / ((MaxDeltaFactor - settings.options.deltaFactor + 1) / 2))
+    if (e.deltaY === 0 || !shouldInvert(e)) {
+      return
+    }
+    const volume = playerAgent.changeVolume(
+      e.deltaY / ((MaxDeltaFactor - settings.options.deltaFactor + 1) / 2),
+    )
+    if (lodash.isNil(volume)) {
+      return
+    }
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    if (volume === 0) {
+      showPlayerTip('静音', 'mdi-volume-off')
+    } else {
+      showPlayerTip(`${volume}%`, 'mdi-volume-high')
     }
   }
-  unsafeWindow.addEventListener('wheel', handleWheel)
-  const cancelPrevent = disableScrollVolume()
-  return () => {
-    unsafeWindow.removeEventListener('wheel', handleWheel)
-    cancelPrevent()
+  unsafeWindow.addEventListener('wheel', handleWheel, { capture: true, passive: false })
+  const cancelFirefox = preventEvent(
+    unsafeWindow,
+    'DOMMouseScroll',
+    e => shouldInvert(e) && Boolean(playerAgent.nativeApi),
+  )
+  cancel = () => {
+    unsafeWindow.removeEventListener('wheel', handleWheel, { capture: true })
+    cancelFirefox()
   }
 }
 export const component = defineComponentMetadata({
@@ -47,14 +64,8 @@ export const component = defineComponentMetadata({
   displayName: '反转滚轮调音量',
   tags: [componentsTags.video],
   options,
-  entry: () => {
-    cancel?.()
-    cancel = invertScrollVolume()
-  },
-  reload: () => {
-    cancel?.()
-    cancel = invertScrollVolume()
-  },
+  entry: setup,
+  reload: setup,
   unload: () => cancel?.(),
   urlInclude: allVideoUrls,
 })
