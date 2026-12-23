@@ -56,6 +56,7 @@
       <VPopup
         class="component-detail-panel"
         :trigger-element="mainColumn"
+        :auto-close-predicate="settingsPanelClosePredicate"
         :open="Boolean(selectedFeature)"
         @popup-change="!$event && closeDetail()"
         @transitionend.self="clearClosedDetail"
@@ -86,6 +87,7 @@ import ComponentSettings from './ComponentSettings.vue'
 import FeatureDetail from './FeatureDetail.vue'
 import ComponentTags from './ComponentTags.vue'
 import { useSettingsFeatures, type SettingsFeature } from './settings-feature'
+import { settingsPanelClosePredicate } from './utils'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ (event: 'close'): void }>()

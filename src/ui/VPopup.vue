@@ -1,7 +1,7 @@
 <template>
   <div
     class="be-popup"
-    :class="{ open, fixed, close: !open, 'closed-style': closedStyle }"
+    :class="{ open, fixed, close: !open, 'closed-style': closedStyle, 'auto-close': autoClose }"
     v-on="$listeners"
   >
     <slot v-if="loaded"></slot>

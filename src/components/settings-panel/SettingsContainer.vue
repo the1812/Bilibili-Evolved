@@ -26,6 +26,7 @@
       v-model="widgetsOpened"
       class="widgets-panel-popup"
       :trigger-element="widgetsIcon"
+      :auto-close-predicate="settingsPanelClosePredicate"
       :fixed="true"
     >
       <WidgetsPanel />
@@ -47,6 +48,7 @@
 import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { VPopup, VIcon } from '@/ui'
 import { externalApis } from '@/core/core-apis'
+import { settingsPanelClosePredicate } from './utils'
 
 const SettingsPanel = defineAsyncComponent(() => import('./SettingsPanel.vue'))
 const WidgetsPanel = defineAsyncComponent(() => import('./WidgetsPanel.vue'))
@@ -67,8 +69,6 @@ const handleWindowBlur = () => {
     }
   }, 0)
 }
-const settingsPanelClosePredicate = ({ target }: { target: HTMLElement }) =>
-  !dqa('.be-settings-extra-options').some(element => element.contains(target))
 const loadPanel = (popup?: InstanceType<typeof VPopup>) => {
   if (popup) {
     popup.loaded = true
