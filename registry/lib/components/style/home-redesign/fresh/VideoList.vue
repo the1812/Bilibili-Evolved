@@ -1,8 +1,11 @@
 <template>
   <div
-    ref="list"
-    class="fresh-home-video-list scroll-top scroll-bottom"
-    :class="{ 'not-empty': videos.length > 0 }"
+    class="fresh-home-video-list"
+    :class="{
+      'not-empty': videos.length > 0,
+      'scroll-top': isScrollTop,
+      'scroll-bottom': isScrollBottom,
+    }"
   >
     <div
       ref="content"
@@ -19,7 +22,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { VideoCard } from '@/components/feeds/video-card'
 import { VEmpty, VLoading } from '@/ui'
 import { enableHorizontalScroll } from '@/core/horizontal-scroll'
@@ -35,18 +38,22 @@ const props = withDefaults(
   }>(),
   { videos: () => [], loading: true },
 )
-const list = ref<HTMLElement | null>(null)
 const content = ref<HTMLElement | null>(null)
+const isScrollTop = ref(true)
+const isScrollBottom = ref(true)
 let resizeObserver: ResizeObserver
 let cancelHorizontalScroll: (() => void) | undefined
 
 const updateScrollMask = (offset = 0) => {
   const container = content.value
+  if (!container) {
+    return
+  }
   const atStart = container.scrollLeft <= 0
   const atEnd = Math.ceil(container.scrollLeft + container.clientWidth) >= container.scrollWidth
   // 滚动前显示, 到达边界后隐藏.
-  list.value.classList.toggle('scroll-top', atStart && (offset <= 0 || atEnd))
-  list.value.classList.toggle('scroll-bottom', atEnd && (offset >= 0 || atStart))
+  isScrollTop.value = atStart && (offset <= 0 || atEnd)
+  isScrollBottom.value = atEnd && (offset >= 0 || atStart)
 }
 
 const prepareWheelScroll = (event: WheelEvent) => {
@@ -71,8 +78,11 @@ const syncWheelScroll = (enabled: boolean) => {
 
 watch(
   () => props.videos,
-  () => updateScrollMask(),
-  { flush: 'post' },
+  async () => {
+    // Vue 2.7 的 flush: 'post' 可能早于子组件渲染.
+    await nextTick()
+    updateScrollMask()
+  },
 )
 
 onMounted(() => {
