@@ -1,6 +1,6 @@
 import { getJsonWithCredentials } from '@/core/ajax'
 import { useScopedConsole } from '@/core/utils/log'
-import { retrieveImageUrl } from '@/core/utils'
+import { dq, dqa, retrieveImageUrl } from '@/core/utils'
 
 const console = useScopedConsole('图片导出')
 
@@ -56,4 +56,28 @@ export const extractImagesFromArticle = async (articleId: number): Promise<strin
     console.error(e)
     return []
   }
+}
+
+/**
+ * 从专栏动态卡片元素中提取正文图片链接, 失败时返回空数组
+ * @param element 动态卡片元素
+ */
+export const extractImagesFromDom = (element: HTMLElement): string[] => {
+  const contentArea = dq(element, '.opus-module-content')
+  if (!contentArea) {
+    return []
+  }
+  const images = dqa(contentArea, 'img')
+  const urls = new Set<string>()
+  images.forEach((img: HTMLImageElement) => {
+    const imageInfo = retrieveImageUrl(img.src || img.dataset.src || '')
+    if (!imageInfo) {
+      return
+    }
+    const { url } = imageInfo
+    if ((url.includes('/article/') || url.includes('/bfs/new_dyn/')) && !url.includes('/face/')) {
+      urls.add(url)
+    }
+  })
+  return [...urls]
 }

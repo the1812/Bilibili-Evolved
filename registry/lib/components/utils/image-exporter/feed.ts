@@ -3,12 +3,12 @@ import { ComponentEntry } from '@/components/types'
 import { getBlob, getJsonWithCredentials } from '@/core/ajax'
 import { DownloadPackage } from '@/core/download'
 import { Toast } from '@/core/toast'
-import { dq, dqa, matchUrlPattern, retrieveImageUrl } from '@/core/utils'
+import { matchUrlPattern, retrieveImageUrl } from '@/core/utils'
 import { formatTitle, getTitleVariablesFromDate } from '@/core/utils/title'
 import { feedsUrls } from '@/core/utils/urls'
 import { Options } from '.'
 import { useScopedConsole } from '@/core/utils/log'
-import { extractImagesFromArticle } from './article'
+import { extractImagesFromArticle, extractImagesFromDom } from './article'
 
 interface DynamicDetailResponse {
   code: number
@@ -102,26 +102,6 @@ const extractImagesFromMajor = (
     })
   }
   return []
-}
-
-const extractImagesFromDom = (element: HTMLElement): string[] => {
-  const contentArea = dq(element, '.opus-module-content')
-  if (!contentArea) {
-    return []
-  }
-  const images = dqa(contentArea, 'img')
-  const urls = new Set<string>()
-  images.forEach((img: HTMLImageElement) => {
-    const imageInfo = retrieveImageUrl(img.src || img.dataset.src || '')
-    if (!imageInfo) {
-      return
-    }
-    const { url } = imageInfo
-    if ((url.includes('/article/') || url.includes('/bfs/new_dyn/')) && !url.includes('/face/')) {
-      urls.add(url)
-    }
-  })
-  return [...urls]
 }
 
 const extractImagesFromItem = async (
