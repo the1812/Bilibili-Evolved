@@ -6,7 +6,6 @@ import {
 import { LaunchBarActionProvider } from '@/components/launch-bar/launch-bar-action'
 import { urlInclude, urlExclude } from './urls'
 import { entry } from './entry'
-import { getNumberValidator } from '@/core/utils'
 import { NavbarNotifyStyle } from './notify-style'
 import { NavbarLinkPopupContentAlignStyle } from './link-popup-content-align-style'
 
@@ -78,8 +77,11 @@ const options = defineOptionsMetadata({
   },
   height: {
     defaultValue: 50,
-    validator: getNumberValidator(50, 64),
-    displayName: '顶栏高度 (50～64px)',
+    slider: {
+      min: 50,
+      max: 64,
+    },
+    displayName: '顶栏高度 (px)',
   },
   openInNewTabOverrides: {
     defaultValue: { logo: false },
