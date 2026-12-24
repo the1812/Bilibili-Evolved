@@ -1,11 +1,12 @@
 <template>
   <div
     v-show="panelVisible"
+    ref="panel"
     class="sort-comments-panel"
-    :class="{ minimized, dragging: isDragging }"
+    :class="{ minimized, dragging: isDragging, initializing: !initialized }"
     :style="{
-      right: posRight + 'px',
-      bottom: posBottom + 'px',
+      right: displayedRight + 'px',
+      bottom: displayedBottom + 'px',
       transform: 'scale(' + (minimized ? 1 : panelScale) + ')',
       transformOrigin: 'right bottom',
     }"
@@ -41,16 +42,16 @@
       </div>
       <div class="panel-modes">
         <button
-          v-for="mode in modeGroups"
-          :key="mode.key"
+          v-for="group in modeGroups"
+          :key="group.label"
           class="panel-btn"
-          :class="{ active: isGroupActive(mode.key) }"
-          @click="handleModeClick(mode.key)"
+          :class="{ active: isGroupActive(group) }"
+          @click="handleModeClick(group)"
         >
-          {{ getModeLabel(mode.key) }}
+          {{ getModeLabel(group) }}
         </button>
       </div>
-      <div class="panel-toggle" @click="toggleAuto">
+      <div class="panel-toggle" @click="emit('auto-toggle', !autoSort)">
         <span class="dot" :class="{ manual: !autoSort }" />
         <span>{{ autoSort ? '自动排序' : '点击排序' }}</span>
       </div>
@@ -59,207 +60,248 @@
   </div>
 </template>
 
-<script lang="ts">
-import { defineComponent } from 'vue'
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { VIcon } from '@/ui'
 import { CommentSortMode } from './options'
 
-const MODE_GROUPS = [
-  { key: 'default', modes: [CommentSortMode.Default] },
-  { key: 'likes', modes: [CommentSortMode.LikesDescending, CommentSortMode.LikesAscending] },
-  { key: 'time', modes: [CommentSortMode.TimeDescending, CommentSortMode.TimeAscending] },
-  { key: 'level', modes: [CommentSortMode.LevelDescending, CommentSortMode.LevelAscending] },
-] as const
-
-const GROUP_LABELS: Record<string, string> = {
-  default: '默认',
-  likes: '👍 点赞',
-  time: '🕐 时间',
-  level: '⭐ 等级',
+interface ModeGroup {
+  label: string
+  modes: CommentSortMode[]
 }
+
+const modeGroups: ModeGroup[] = [
+  { label: '默认', modes: [CommentSortMode.Default] },
+  { label: '👍 点赞', modes: [CommentSortMode.LikesDescending, CommentSortMode.LikesAscending] },
+  { label: '🕐 时间', modes: [CommentSortMode.TimeDescending, CommentSortMode.TimeAscending] },
+  { label: '⭐ 等级', modes: [CommentSortMode.LevelDescending, CommentSortMode.LevelAscending] },
+]
 
 const STORAGE_KEY = 'sort-comments-panel'
 
-export default defineComponent({
-  components: { VIcon },
-  data() {
-    return {
-      currentMode: CommentSortMode.Default as string,
-      autoSort: true,
-      panelVisible: true,
-      minimized: false,
-      modeGroups: MODE_GROUPS as typeof MODE_GROUPS,
-      posRight: 20,
-      posBottom: 120,
-      panelScale: 1,
-      isDragging: false,
-      isResizing: false,
+const emit = defineEmits(['mode-change', 'auto-toggle'])
+const currentMode = ref<CommentSortMode>(CommentSortMode.Default)
+const autoSort = ref(true)
+const panelVisible = ref(true)
+const minimized = ref(false)
+const initialized = ref(false)
+const posRight = ref(20)
+const posBottom = ref(120)
+const panelScale = ref(1)
+const isDragging = ref(false)
+const panelWidth = ref(0)
+const panelHeight = ref(0)
+const viewportWidth = ref(window.innerWidth)
+const viewportHeight = ref(window.innerHeight)
+const panel = ref<HTMLElement | null>(null)
+const restoreButton = ref<HTMLButtonElement | null>(null)
+const minimizeButton = ref<HTMLButtonElement | null>(null)
+
+defineExpose({ currentMode, autoSort, panelVisible })
+
+const iconSize = 40
+const getDisplayedPosition = (position: number, panelSize: number, viewportSize: number) => {
+  if (!minimized.value) {
+    return position
+  }
+  const opposite = viewportSize - position - panelSize
+  const iconPosition = opposite < position ? position + panelSize - iconSize : position
+  return Math.max(0, Math.min(viewportSize - iconSize, iconPosition))
+}
+const displayedRight = computed(() =>
+  getDisplayedPosition(posRight.value, panelWidth.value, viewportWidth.value),
+)
+const displayedBottom = computed(() =>
+  getDisplayedPosition(posBottom.value, panelHeight.value, viewportHeight.value),
+)
+
+let initiallyMinimized = false
+const loadPanelState = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')
+    if (!saved || typeof saved !== 'object') {
+      return
     }
-  },
-  watch: {
-    panelVisible(visible: boolean) {
-      if (visible) {
-        this.$nextTick(this.clampPosition)
-      }
-    },
-  },
-  mounted() {
-    this.loadPanelState()
-    this.$nextTick(this.clampPosition)
-    this.onWindowResize = () => {
-      this.clampPosition()
+    if (Number.isFinite(saved.right)) {
+      posRight.value = saved.right
     }
-    window.addEventListener('resize', this.onWindowResize)
-  },
-  beforeDestroy() {
-    window.removeEventListener('resize', this.onWindowResize)
-  },
-  methods: {
-    loadPanelState() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')
-        if (!saved || typeof saved !== 'object') {
-          return
-        }
-        if (Number.isFinite(saved.right)) {
-          this.posRight = saved.right
-        }
-        if (Number.isFinite(saved.bottom)) {
-          this.posBottom = saved.bottom
-        }
-        if (Number.isFinite(saved.scale)) {
-          this.panelScale = Math.max(0.5, Math.min(2, saved.scale))
-        }
-        if (typeof saved.minimized === 'boolean') {
-          this.minimized = saved.minimized
-        }
-      } catch {
-        // ignore
-      }
+    if (Number.isFinite(saved.bottom)) {
+      posBottom.value = saved.bottom
+    }
+    if (Number.isFinite(saved.scale)) {
+      panelScale.value = Math.max(0.5, Math.min(2, saved.scale))
+    }
+    if (typeof saved.minimized === 'boolean') {
+      initiallyMinimized = saved.minimized
+    }
+  } catch (error) {
+    console.error('[评论区评论排序] 读取面板状态失败', error)
+  }
+}
+
+const savePanelState = () => {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        right: posRight.value,
+        bottom: posBottom.value,
+        scale: panelScale.value,
+        minimized: minimized.value,
+      }),
+    )
+  } catch (error) {
+    console.error('[评论区评论排序] 保存面板状态失败', error)
+  }
+}
+
+const clampPosition = () => {
+  if (!panelVisible.value || !panel.value || minimized.value) {
+    return
+  }
+  const { width, height } = panel.value.getBoundingClientRect()
+  panelWidth.value = width
+  panelHeight.value = height
+  // Keep the header controls reachable even when the scaled panel exceeds the viewport.
+  posRight.value = Math.max(0, Math.min(window.innerWidth - width, posRight.value))
+  posBottom.value = Math.min(Math.max(0, posBottom.value), window.innerHeight - height)
+}
+
+const toggleMinimized = () => {
+  if (!minimized.value && panel.value) {
+    const { width, height } = panel.value.getBoundingClientRect()
+    panelWidth.value = width
+    panelHeight.value = height
+  }
+  minimized.value = !minimized.value
+  nextTick(() => {
+    if (!minimized.value) {
+      clampPosition()
+    }
+    savePanelState()
+    if (panelVisible.value) {
+      const button = minimized.value ? restoreButton.value : minimizeButton.value
+      button?.focus({ preventScroll: true })
+    }
+  })
+}
+
+let stopInteraction: (() => void) | undefined
+
+const trackMouse = (onMove: (event: MouseEvent) => void, onEnd: () => void) => {
+  const onMouseUp = () => {
+    stopInteraction?.()
+    onEnd()
+  }
+  stopInteraction = () => {
+    document.removeEventListener('mousemove', onMove)
+    document.removeEventListener('mouseup', onMouseUp)
+    stopInteraction = undefined
+  }
+  document.addEventListener('mousemove', onMove)
+  document.addEventListener('mouseup', onMouseUp)
+}
+
+const startDrag = (e: MouseEvent) => {
+  stopInteraction?.()
+  e.preventDefault()
+  const startX = e.clientX
+  const startY = e.clientY
+  const startRight = posRight.value
+  const startBottom = posBottom.value
+  isDragging.value = true
+
+  trackMouse(
+    ev => {
+      posRight.value = Math.max(
+        0,
+        Math.min(window.innerWidth - 50, startRight + startX - ev.clientX),
+      )
+      posBottom.value = Math.max(
+        0,
+        Math.min(window.innerHeight - 50, startBottom + startY - ev.clientY),
+      )
     },
-    savePanelState() {
-      try {
-        localStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify({
-            right: this.posRight,
-            bottom: this.posBottom,
-            scale: this.panelScale,
-            minimized: this.minimized,
-          }),
-        )
-      } catch {
-        // ignore
-      }
+    () => {
+      isDragging.value = false
+      savePanelState()
     },
-    clampPosition() {
-      if (!this.panelVisible) {
-        return
-      }
-      const { width, height } = (this.$el as HTMLElement).getBoundingClientRect()
-      // Keep the header controls reachable even when the scaled panel exceeds the viewport.
-      this.posRight = Math.max(0, Math.min(window.innerWidth - width, this.posRight))
-      this.posBottom = Math.min(Math.max(0, this.posBottom), window.innerHeight - height)
+  )
+}
+
+const startResize = (e: MouseEvent) => {
+  stopInteraction?.()
+  isDragging.value = false
+  e.stopPropagation()
+  e.preventDefault()
+  const startY = e.clientY
+  const startScale = panelScale.value
+
+  trackMouse(
+    ev => {
+      panelScale.value = Math.max(0.5, Math.min(2, startScale + (startY - ev.clientY) * 0.005))
     },
-    toggleMinimized() {
-      this.minimized = !this.minimized
-      this.$nextTick(() => {
-        this.clampPosition()
-        this.savePanelState()
-        if (this.panelVisible) {
-          const button = this.$refs[
-            this.minimized ? 'restoreButton' : 'minimizeButton'
-          ] as HTMLButtonElement
-          button?.focus({ preventScroll: true })
-        }
+    () => {
+      nextTick(() => {
+        clampPosition()
+        savePanelState()
       })
     },
-    startDrag(e: MouseEvent) {
-      if ((e.target as HTMLElement).closest('.panel-btn, .panel-toggle, .resize-handle')) {
-        return
-      }
-      e.preventDefault()
-      const startX = e.clientX
-      const startY = e.clientY
-      const startRight = this.posRight
-      const startBottom = this.posBottom
-      this.isDragging = true
+  )
+}
 
-      const onMove = (ev: MouseEvent) => {
-        this.posRight = Math.max(
-          0,
-          Math.min(window.innerWidth - 50, startRight + (startX - ev.clientX)),
-        )
-        this.posBottom = Math.max(
-          0,
-          Math.min(window.innerHeight - 50, startBottom + (startY - ev.clientY)),
-        )
-      }
-      const onEnd = () => {
-        this.isDragging = false
-        document.removeEventListener('mousemove', onMove)
-        document.removeEventListener('mouseup', onEnd)
-        this.savePanelState()
-      }
-      document.addEventListener('mousemove', onMove)
-      document.addEventListener('mouseup', onEnd)
-    },
-    startResize(e: MouseEvent) {
-      e.stopPropagation()
-      e.preventDefault()
-      const startY = e.clientY
-      const startScale = this.panelScale
-      this.isResizing = true
+const getModeLabel = (group: ModeGroup): string => {
+  if (group.modes.length === 1) {
+    return group.label
+  }
+  const isAsc = currentMode.value === group.modes[1]
+  return `${group.label} ${isAsc ? '▲' : '▼'}`
+}
 
-      const onMove = (ev: MouseEvent) => {
-        const dy = startY - ev.clientY
-        this.panelScale = Math.max(0.5, Math.min(2, startScale + dy * 0.005))
-      }
-      const onEnd = () => {
-        this.isResizing = false
-        document.removeEventListener('mousemove', onMove)
-        document.removeEventListener('mouseup', onEnd)
-        this.$nextTick(() => {
-          this.clampPosition()
-          this.savePanelState()
-        })
-      }
-      document.addEventListener('mousemove', onMove)
-      document.addEventListener('mouseup', onEnd)
-    },
-    getModeLabel(key: string): string {
-      const label = GROUP_LABELS[key] || key
-      const group = this.modeGroups.find(g => g.key === key)
-      if (!group || group.modes.length === 1) {
-        return label
-      }
-      const isAsc = this.currentMode === group.modes[1]
-      return `${label} ${isAsc ? '▲' : '▼'}`
-    },
-    isGroupActive(key: string): boolean {
-      const group = this.modeGroups.find(g => g.key === key)
-      if (!group) {
-        return false
-      }
-      return group.modes.includes(this.currentMode as CommentSortMode)
-    },
-    handleModeClick(key: string) {
-      const group = this.modeGroups.find(g => g.key === key)
-      if (!group) {
-        return
-      }
-      if (this.isGroupActive(key)) {
-        const currentIndex = group.modes.indexOf(this.currentMode as CommentSortMode)
-        const nextMode = group.modes[(currentIndex + 1) % group.modes.length]
-        this.$emit('mode-change', nextMode)
-      } else {
-        this.$emit('mode-change', group.modes[0])
-      }
-    },
-    toggleAuto() {
-      this.$emit('auto-toggle', !this.autoSort)
-    },
-  },
+const isGroupActive = (group: ModeGroup) => group.modes.includes(currentMode.value)
+
+const handleModeClick = (group: ModeGroup) => {
+  if (isGroupActive(group)) {
+    const currentIndex = group.modes.indexOf(currentMode.value)
+    emit('mode-change', group.modes[(currentIndex + 1) % group.modes.length])
+  } else {
+    emit('mode-change', group.modes[0])
+  }
+}
+
+const updateVisiblePanel = () => {
+  if (!panelVisible.value) {
+    return
+  }
+  nextTick(() => {
+    if (!panelVisible.value) {
+      return
+    }
+    clampPosition()
+    if (!initialized.value) {
+      minimized.value = initiallyMinimized
+      initialized.value = true
+    }
+  })
+}
+
+const onWindowResize = () => {
+  viewportWidth.value = window.innerWidth
+  viewportHeight.value = window.innerHeight
+  clampPosition()
+}
+
+watch(panelVisible, updateVisiblePanel)
+
+onMounted(() => {
+  loadPanelState()
+  updateVisiblePanel()
+  window.addEventListener('resize', onWindowResize)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', onWindowResize)
+  stopInteraction?.()
 })
 </script>
 
@@ -294,6 +336,9 @@ export default defineComponent({
 }
 .sort-comments-panel.dragging {
   transition: none;
+}
+.sort-comments-panel.initializing {
+  visibility: hidden;
 }
 .sort-comments-panel.minimized {
   min-width: 0;
