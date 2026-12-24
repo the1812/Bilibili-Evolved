@@ -1,6 +1,6 @@
 import { getJsonWithCredentials } from '@/core/ajax'
 import { useScopedConsole } from '@/core/utils/log'
-import { dq, dqa, retrieveImageUrl } from '@/core/utils'
+import { retrieveImageUrl } from '@/core/utils'
 
 const console = useScopedConsole('图片导出')
 
@@ -33,11 +33,10 @@ export const extractImagesFromArticle = async (articleId: number): Promise<strin
 
     const { data } = json
     const urls = new Set<string>()
-    // allowNewDyn: 新版图文专栏的正文图片位于 /bfs/new_dyn/, 与 DOM 提取的接受范围保持一致
-    const addUrl = (src: string, allowNewDyn = false) => {
+    const addUrl = (src: string) => {
       if (
         src &&
-        (src.includes('/article/') || (allowNewDyn && src.includes('/bfs/new_dyn/'))) &&
+        (src.includes('/article/') || src.includes('/bfs/new_dyn/')) &&
         !src.includes('/face/')
       ) {
         const imageInfo = retrieveImageUrl(src)
@@ -61,18 +60,15 @@ export const extractImagesFromArticle = async (articleId: number): Promise<strin
         if (paragraph.para_type !== 2) {
           return
         }
-        paragraph.pic?.pics?.forEach(pic => addUrl(pic.url ?? '', true))
+        paragraph.pic?.pics?.forEach(pic => addUrl(pic.url ?? ''))
       })
     } else {
       const doc = new DOMParser().parseFromString(data.content, 'text/html')
       doc.querySelectorAll('img').forEach(img => addUrl(img.src))
     }
 
-    // data.type === 4 的 image_urls/origin_image_urls 只有封面, 与正文配图语义不同, 不追加
-    if (data.type !== 4) {
-      data.image_urls?.forEach((url: string) => addUrl(url))
-      data.origin_image_urls?.forEach((url: string) => addUrl(url))
-    }
+    data.image_urls?.forEach(addUrl)
+    data.origin_image_urls?.forEach(addUrl)
 
     return [...urls]
   } catch (e) {
