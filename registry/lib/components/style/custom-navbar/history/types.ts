@@ -11,7 +11,7 @@ export enum HistoryType {
   Cheese = 'cheese',
 }
 export interface HistoryItem {
-  id: string | number
+  key: string
   url: string
   title: string
   /** 视频/直播的封面 */
@@ -20,7 +20,7 @@ export interface HistoryItem {
   covers: string[]
   type: HistoryType
   upName: string
-  upID: number
+  upID?: number
   upFaceUrl: string
   /** 观看时间戳 */
   viewAt: number
@@ -124,125 +124,227 @@ const formatTime = (date: Date) => {
     .toString()
     .padStart(2, '0')}`
 }
-const parseHistoryItem = (item: any): HistoryItem => {
-  if (item.history.business === HistoryType.Article) {
-    item.history.cid = item.history.oid
+
+interface HistoryRecord {
+  history: {
+    business: string
+    oid?: number
+    epid?: number
+    cid?: number
+    bvid?: string
+    page?: number
   }
-  const {
-    epid, // 番剧 ep号
-    bvid, // 视频 bv号
-    cid, // 专栏 cv号
-    oid, // 直播 房间号 / 专栏 cv 号 / 课程神秘标识符
-    page,
-  } = item.history
-  const progressParam = item.progress > 0 ? `t=${item.progress}` : 't=0'
-  const progress = item.progress === -1 ? 1 : item.progress / item.duration
-  const https = (url: string) => url.replace('http:', 'https:')
-  const time = new Date(item.view_at * 1000)
-  const cover = (() => {
-    if (item.cover) {
-      return https(item.cover)
-    }
-    if (item.covers) {
-      return https(item.covers[0])
-    }
+  kid?: number
+  view_at: number
+  title: string
+  show_title?: string
+  cover?: string
+  covers?: string[]
+  uri?: string
+  author_name?: string
+  author_face?: string
+  author_mid?: number
+  duration?: number
+  progress?: number
+  videos?: number
+  live_status?: number
+}
+
+// 无效 ID（如 0）不能用于拼接链接或去重，应回退到其他标识。
+const getValidId = (id?: number) => (Number.isSafeInteger(id) && id > 0 ? id : undefined)
+
+const https = (value?: string, image = false) => {
+  if (!value || !/^(?:https?:\/\/|\/)/i.test(value)) {
     return ''
-  })()
-  const commonInfo = {
-    title: item.title,
-    viewAt: item.view_at * 1000,
+  }
+  try {
+    const url = new URL(value, 'https://www.bilibili.com')
+    const allowed =
+      /(^|\.)bilibili\.com$/.test(url.hostname) ||
+      (image && /(^|\.)(hdslb|biliimg)\.com$/.test(url.hostname))
+    if (!allowed || url.username || url.password || url.port) {
+      return ''
+    }
+    url.protocol = 'https:'
+    return url.href
+  } catch {
+    return ''
+  }
+}
+
+const parseHistoryItem = (item: HistoryRecord): HistoryItem | null => {
+  if (!item?.history || item.view_at <= 0) {
+    return null
+  }
+  const time = new Date(item.view_at * 1000)
+  if (!Number.isFinite(time.getTime())) {
+    return null
+  }
+  const { business, bvid } = item.history
+  const duration = item.duration > 0 ? item.duration : 0
+  const watched = Number.isFinite(item.progress) ? item.progress : 0
+  const progress = duration ? lodash.clamp(watched / duration, 0, 1) : 0
+  const progressParam = `t=${Math.max(0, watched)}`
+  const covers = Array.isArray(item.covers)
+    ? item.covers.map(url => https(url, true)).filter(Boolean)
+    : []
+  const common = {
+    title: item.title ?? '',
+    viewAt: time.getTime(),
     time,
     timeText: formatTime(time),
-    cover,
-    covers: item.covers?.map(https) ?? [],
-    progress,
-    progressText: Number.isNaN(progress)
-      ? null
-      : `${formatDuration(item.progress)} / ${formatDuration(item.duration)}`,
-    duration: item.duration,
-    durationText: item.duration ? formatDuration(item.duration) : null,
-    upName: item.author_name,
-    upFaceUrl: https(item.author_face),
-    upID: item.author_mid,
+    cover: https(item.cover, true) || covers[0] || '',
+    covers,
+    progress: watched === -1 ? 1 : progress,
+    progressText: duration
+      ? `${formatDuration(Math.max(0, watched))} / ${formatDuration(duration)}`
+      : '',
+    duration,
+    durationText: duration ? formatDuration(duration) : '',
+    upName: item.author_name ?? '',
+    upFaceUrl: https(item.author_face, true),
+    upID: getValidId(item.author_mid),
   }
-  if (item.history.business === HistoryType.Cheese) {
-    return {
-      ...commonInfo,
-      id: oid,
-      upName: item.title,
-      title: item.show_title,
-      url: item.uri,
-      /** 特殊处理: 展示上分类仍归类到视频 */
-      type: HistoryType.Video,
+  // 同一视频的分 P 共用一条历史记录，课程和普通视频则可能共用展示类型。
+  const kid = getValidId(item.kid)
+  const oid = getValidId(item.history.oid)
+  const uri = https(item.uri)
+  switch (business) {
+    case HistoryType.Video: {
+      if (!/^BV[a-zA-Z0-9]{10}$/.test(bvid)) {
+        return null
+      }
+      const pages = Number.isSafeInteger(item.videos) && item.videos > 0 ? item.videos : undefined
+      const { page: part } = item.history
+      const page =
+        Number.isSafeInteger(part) && part > 0 && (!pages || part <= pages) ? part : undefined
+      const pageParam = page ? `p=${page}&` : ''
+      return {
+        ...common,
+        key: `${business}:${kid ?? oid ?? bvid}`,
+        url: `https://www.bilibili.com/video/${bvid}?${pageParam}${progressParam}`,
+        type: HistoryType.Video,
+        page,
+        pages,
+      }
     }
-  }
-  if (epid) {
-    return {
-      ...commonInfo,
-      id: epid,
-      url: `https://www.bilibili.com/bangumi/play/ep${epid}?${progressParam}`,
-      title: item.show_title || item.title,
-      upName: item.title,
-      type: HistoryType.Bangumi,
+    case HistoryType.Bangumi:
+    case HistoryType.Cheese: {
+      const series = business === HistoryType.Bangumi
+      const section = series ? 'bangumi' : 'cheese'
+      const epid = getValidId(item.history.epid)
+      const episodeUrl = epid
+        ? `https://www.bilibili.com/${section}/play/ep${epid}?${progressParam}`
+        : ''
+      const url = series ? episodeUrl || uri : uri || episodeUrl
+      if (!url) {
+        return null
+      }
+      return {
+        ...common,
+        key: `${business}:${kid ?? epid ?? oid ?? url}`,
+        title: item.show_title || common.title,
+        upName: common.title,
+        url,
+        type: series ? HistoryType.Bangumi : HistoryType.Video,
+      }
     }
-  }
-  if (bvid) {
-    return {
-      ...commonInfo,
-      id: bvid,
-      url: `https://www.bilibili.com/video/${bvid}?p=${item.history.page}&${progressParam}`,
-      type: HistoryType.Video,
-      page,
-      pages: item.videos,
+    case HistoryType.Live:
+      if (!oid && !uri) {
+        return null
+      }
+      return {
+        ...common,
+        key: `${business}:${kid ?? oid ?? uri}`,
+        url: oid ? `https://live.bilibili.com/${oid}` : uri,
+        liveStatus: item.live_status,
+        type: HistoryType.Live,
+      }
+    case HistoryType.Article:
+    case 'article-list': {
+      const articleId = business === HistoryType.Article ? oid : getValidId(item.history.cid)
+      const url = uri || (articleId ? `https://www.bilibili.com/read/cv${articleId}` : '')
+      if (!url) {
+        return null
+      }
+      return {
+        ...common,
+        key: `${business}:${kid ?? oid ?? articleId ?? url}`,
+        url,
+        type: HistoryType.Article,
+      }
     }
+    default:
+      return null
   }
-  if (cid) {
-    return {
-      ...commonInfo,
-      id: cid,
-      url: `https://www.bilibili.com/read/cv${cid}`,
-      type: HistoryType.Article,
-    }
-  }
-  if (oid) {
-    return {
-      ...commonInfo,
-      id: oid,
-      url: `https://live.bilibili.com/${oid}`,
-      liveStatus: item.live_status,
-      type: HistoryType.Live,
-    }
-  }
-  console.error('unknown history item type', item)
-  throw new Error('未知的历史项目类型')
 }
-/**
- * 获取指定观看时间之前的一页历史记录, 不指定则返回最新的历史记录
- * @param viewTime 观看时间
- */
-export const getHistoryItems = async (viewTime?: number, type?: TypeFilter) => {
-  const api = 'https://api.bilibili.com/x/web-interface/history/cursor'
+
+export interface HistoryCursor {
+  max: number
+  view_at: number
+  business: string
+}
+
+interface HistoryResponse {
+  list: HistoryRecord[] | null
+  cursor?: HistoryCursor
+  has_more?: boolean
+}
+
+interface HistoryQuery {
+  type: TypeFilter
+  keyword: string
+  pn: number
+  cursor?: HistoryCursor
+}
+
+export const getHistoryItems = async ({ type, keyword, pn, cursor }: HistoryQuery) => {
   const params = new URLSearchParams()
-  if (viewTime) {
-    params.set('view_at', Math.round(viewTime / 1000).toString())
+  if (keyword) {
+    params.set('keyword', keyword)
+    params.set('pn', String(pn))
+    params.set('business', type.apiType || 'all')
+  } else {
+    params.set('type', type.apiType)
+    if (cursor) {
+      params.set('max', String(cursor.max))
+      params.set('view_at', String(cursor.view_at))
+      params.set('business', cursor.business)
+    }
   }
-  params.set('type', type?.apiType ?? '')
-  const { list } = await bilibiliApi(
-    getJsonWithCredentials(`${api}?${params.toString()}`),
+  const api = `https://api.bilibili.com/x/web-interface/history/${keyword ? 'search' : 'cursor'}`
+  const data = await bilibiliApi<HistoryResponse>(
+    getJsonWithCredentials(`${api}?${params}`),
     '获取历史记录失败',
+    false,
   )
+  const list = data.list === null ? [] : data.list
   if (!Array.isArray(list)) {
-    return []
+    throw new Error('历史记录列表格式错误')
   }
-  return (list as any[]).map(parseHistoryItem).filter(it => {
-    if (it === null) {
-      return false
+  const items = list
+    .map(parseHistoryItem)
+    .filter(
+      (it): it is HistoryItem =>
+        it !== null && (type.name === HistoryType.All || it.type === type.name),
+    )
+  let nextCursor: HistoryCursor
+  if (keyword) {
+    if (typeof data.has_more !== 'boolean') {
+      throw new Error('历史搜索分页信息格式错误')
     }
-    if (type && type.name !== HistoryType.All) {
-      return it.type === type.name
+    return { items, hasMore: data.has_more, nextCursor }
+  }
+  if (list.length) {
+    const { max, view_at, business } = data.cursor ?? {}
+    if (![max, view_at].every(Number.isSafeInteger) || typeof business !== 'string') {
+      throw new Error('历史记录游标格式错误')
     }
-    return true
-  })
+    if (max > 0 || view_at > 0) {
+      nextCursor = { max, view_at, business }
+    }
+  }
+  return { items, hasMore: Boolean(nextCursor), nextCursor }
 }
 /**
  * 为历史记录项目分组, 包含`今天`, `昨天`, `本周`, `更早`
