@@ -1,15 +1,9 @@
 import Vue from 'vue'
-import { ComponentEntry } from '@/components/types'
 import { getJsonWithCredentials } from '@/core/ajax'
-import { getComponentSettings } from '@/core/settings'
 import { sq } from '@/core/spin-query'
-import { addStyle } from '@/core/style'
 import { Toast } from '@/core/toast'
 import { getUID, getVue2Data, playerReady } from '@/core/utils'
-import { useScopedConsole } from '@/core/utils/log'
-import { componentName, displayName } from '.'
-import style from './favorited-detail.scss'
-import { Options } from './options'
+import { displayName, getConsole, getOptions } from '.'
 
 interface FavoriteListItem {
   title: string
@@ -24,26 +18,17 @@ interface VideoToolbarVue extends Vue {
   }
 }
 
-export function getOptions() {
-  return getComponentSettings<Options>(componentName).options
-}
-
-let scopedConsole: ReturnType<typeof useScopedConsole>
-
-export function getConsole() {
-  return scopedConsole ?? (scopedConsole = useScopedConsole(displayName))
-}
-
 async function fetchFavorited(aid: number) {
   const json = await getJsonWithCredentials(
     `//api.bilibili.com/x/v3/fav/folder/created/list-all?type=2&rid=${aid}&up_mid=${getUID()}`,
   )
-  console.debug(json)
+
   if (json.code !== 0 || !json.data) {
-    throw new Error(`获取收藏状态失败: ${json.message}`)
+    Toast.error(String(`获取收藏状态失败: ${json.message}`), displayName)
+    return null
   }
 
-  const list: FavoriteListItem[] = json.data.list ?? []
+  const list: FavoriteListItem[] = json.data?.list ?? []
 
   const faved = list.filter(x => x.fav_state === 1).map(x => x.title)
 
@@ -63,7 +48,9 @@ function favedText(faved: string[]) {
 const toolbarSelector = '.video-toolbar-container'
 const toolbarFavItemSelector = `${toolbarSelector} .video-fav`
 
-async function run() {
+export async function run() {
+  await playerReady()
+
   const toolbarVue = await sq(
     () => {
       const toolbarEl = dq(toolbarSelector)
@@ -80,7 +67,7 @@ async function run() {
     },
   )
   if (!toolbarVue) {
-    console.warn('未能获取视频工具栏 Vue 实例')
+    getConsole().warn('未能获取视频工具栏 Vue 实例')
     return
   }
 
@@ -92,6 +79,9 @@ async function run() {
   const updateFavedInfo = async () => {
     const { aid } = toolbarVue.videoData
     const faved = await fetchFavorited(aid)
+    if (!faved) {
+      return
+    }
     getConsole().info(`更新收藏信息 AV${aid}`, faved)
     if (faved.length > 0) {
       favItemEl.dataset.faved = `(${favedText(faved)})`
@@ -117,15 +107,4 @@ async function run() {
   toolbarVue.$watch('videoData', () => {
     updateFavedInfo()
   })
-}
-
-export const entry: ComponentEntry = async () => {
-  addStyle(style, componentName)
-  await playerReady()
-  try {
-    await run()
-  } catch (error) {
-    getConsole().error(error)
-    Toast.error(String(error), displayName)
-  }
 }

@@ -14,7 +14,7 @@
     grid-area: icon;
   }
 
-  &.video-fav-info {
+  & > .video-fav-info {
     grid-area: count;
   }
 
@@ -22,8 +22,6 @@
     grid-area: faved;
     content: attr(data-faved);
     display: inline-block;
-    grid-column: 2 / 2;
-    grid-row: 2 / 2;
     font-size: 0.8em;
     white-space: normal;
   }
