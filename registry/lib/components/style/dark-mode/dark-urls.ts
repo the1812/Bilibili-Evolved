@@ -8,6 +8,7 @@ export const darkExcludes = [
   '//www.bilibili.com/s/video/',
   '//member.bilibili.com/platform',
   // '//live.bilibili.com/p/html/live-lottery/', // 直播抽奖
+  '//live.bilibili.com/p/html/live-app-viceroy/', // 直播大航海面板
   '//live.bilibili.com/web-cut/user-cut.html', // 直播剪辑
   '//account.bilibili.com/subtitle/edit/#/editor',
   // 创作中心-收益管理-充电计划
