@@ -114,10 +114,9 @@ const fetchRecommendLiveInfos = async (): Promise<LiveInfo[]> => {
 
 const mergeRecommendLiveInfos = (liveInfos: LiveInfo[], recommendLiveInfos: LiveInfo[]) => {
   // recommendItems 里的 pic 和 online 为默认值，但是 ui 也没用到。
-  // 所以方便起见，直接拼接没出现在 recommendItems 里的 item
-  const recommendRoomIds = recommendLiveInfos.map(item => item.roomid)
-  const feedConcatItems = liveInfos.filter(item => !recommendRoomIds.includes(item.roomid))
-  return lodash.concat(recommendLiveInfos, feedConcatItems)
+  // 分页拉取 GetWebList 期间在线列表顺序可能变动导致跨页重复，统一按 roomid 去重并保留 recommendLiveInfos 优先顺序，
+  // 避免 Vue 2 列表 diff 遇到重复 key 时抛出异常并中断调度队列。
+  return lodash.uniqBy(lodash.concat(recommendLiveInfos, liveInfos), item => item.roomid)
 }
 
 const sameUID = (a: unknown, b: unknown) => String(a) === String(b)
