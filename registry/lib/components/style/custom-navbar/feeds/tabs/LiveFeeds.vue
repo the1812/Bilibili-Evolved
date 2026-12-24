@@ -42,7 +42,8 @@ export default Vue.extend({
         upName: card.uname,
         url: card.link,
       })
-      return (this.rawItems as any[]).map(parseLiveCard)
+      // 分页拉取 feed_list 期间列表顺序可能变动导致跨页重复，按房间号去重以避免重复 key 破坏 Vue 列表 diff
+      return lodash.uniqBy((this.rawItems as any[]).map(parseLiveCard), card => card.id)
     },
   },
   async created() {
