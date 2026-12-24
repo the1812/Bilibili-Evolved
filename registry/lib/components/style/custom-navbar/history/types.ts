@@ -124,14 +124,37 @@ const formatTime = (date: Date) => {
     .toString()
     .padStart(2, '0')}`
 }
-const text = (value: unknown) => (typeof value === 'string' ? value : '')
-const positiveInt = (value: unknown) => {
-  const n = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
-  return typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : undefined
+
+interface HistoryRecord {
+  history: {
+    business: string
+    oid?: number
+    epid?: number
+    cid?: number
+    bvid?: string
+    page?: number
+  }
+  kid?: number
+  view_at: number
+  title: string
+  show_title?: string
+  cover?: string
+  covers?: string[]
+  uri?: string
+  author_name?: string
+  author_face?: string
+  author_mid?: number
+  duration?: number
+  progress?: number
+  videos?: number
+  live_status?: number
 }
 
-const https = (value: unknown, image = false) => {
-  if (typeof value !== 'string' || !/^(?:https?:\/\/|\/)/i.test(value)) {
+// 无效 ID（如 0）不能用于拼接链接或去重，应回退到其他标识。
+const getValidId = (id?: number) => (Number.isSafeInteger(id) && id > 0 ? id : undefined)
+
+const https = (value?: string, image = false) => {
+  if (!value || !/^(?:https?:\/\/|\/)/i.test(value)) {
     return ''
   }
   try {
@@ -149,29 +172,24 @@ const https = (value: unknown, image = false) => {
   }
 }
 
-const parseHistoryItem = (item: any): HistoryItem | null => {
-  const history = item?.history
-  const viewAt = positiveInt(item?.view_at)
-  if (!history || !viewAt) {
+const parseHistoryItem = (item: HistoryRecord): HistoryItem | null => {
+  if (!item?.history || item.view_at <= 0) {
     return null
   }
-  const time = new Date(viewAt * 1000)
+  const time = new Date(item.view_at * 1000)
   if (!Number.isFinite(time.getTime())) {
     return null
   }
-  const { business } = history
-  const oid = positiveInt(history.oid)
-  const epid = positiveInt(history.epid)
-  const bvid = text(history.bvid)
-  const duration = positiveInt(item.duration)
+  const { business, bvid } = item.history
+  const duration = item.duration > 0 ? item.duration : 0
   const watched = Number.isFinite(item.progress) ? item.progress : 0
   const progress = duration ? lodash.clamp(watched / duration, 0, 1) : 0
   const progressParam = `t=${Math.max(0, watched)}`
   const covers = Array.isArray(item.covers)
-    ? item.covers.map((url: unknown) => https(url, true)).filter(Boolean)
+    ? item.covers.map(url => https(url, true)).filter(Boolean)
     : []
   const common = {
-    title: text(item.title),
+    title: item.title ?? '',
     viewAt: time.getTime(),
     time,
     timeText: formatTime(time),
@@ -181,23 +199,25 @@ const parseHistoryItem = (item: any): HistoryItem | null => {
     progressText: duration
       ? `${formatDuration(Math.max(0, watched))} / ${formatDuration(duration)}`
       : '',
-    duration: duration ?? 0,
+    duration,
     durationText: duration ? formatDuration(duration) : '',
-    upName: text(item.author_name),
+    upName: item.author_name ?? '',
     upFaceUrl: https(item.author_face, true),
-    upID: positiveInt(item.author_mid),
+    upID: getValidId(item.author_mid),
   }
   // 同一视频的分 P 共用一条历史记录，课程和普通视频则可能共用展示类型。
-  const kid = positiveInt(item.kid)
+  const kid = getValidId(item.kid)
+  const oid = getValidId(item.history.oid)
   const uri = https(item.uri)
   switch (business) {
     case HistoryType.Video: {
       if (!/^BV[a-zA-Z0-9]{10}$/.test(bvid)) {
         return null
       }
-      const pages = positiveInt(item.videos)
-      const pageNumber = positiveInt(history.page)
-      const page = pages && pageNumber > pages ? undefined : pageNumber
+      const pages = Number.isSafeInteger(item.videos) && item.videos > 0 ? item.videos : undefined
+      const { page: part } = item.history
+      const page =
+        Number.isSafeInteger(part) && part > 0 && (!pages || part <= pages) ? part : undefined
       const pageParam = page ? `p=${page}&` : ''
       return {
         ...common,
@@ -212,6 +232,7 @@ const parseHistoryItem = (item: any): HistoryItem | null => {
     case HistoryType.Cheese: {
       const series = business === HistoryType.Bangumi
       const section = series ? 'bangumi' : 'cheese'
+      const epid = getValidId(item.history.epid)
       const episodeUrl = epid
         ? `https://www.bilibili.com/${section}/play/ep${epid}?${progressParam}`
         : ''
@@ -222,7 +243,7 @@ const parseHistoryItem = (item: any): HistoryItem | null => {
       return {
         ...common,
         key: `${business}:${kid ?? epid ?? oid ?? url}`,
-        title: text(item.show_title) || common.title,
+        title: item.show_title || common.title,
         upName: common.title,
         url,
         type: series ? HistoryType.Bangumi : HistoryType.Video,
@@ -241,7 +262,7 @@ const parseHistoryItem = (item: any): HistoryItem | null => {
       }
     case HistoryType.Article:
     case 'article-list': {
-      const articleId = business === HistoryType.Article ? oid : positiveInt(history.cid)
+      const articleId = business === HistoryType.Article ? oid : getValidId(item.history.cid)
       const url = uri || (articleId ? `https://www.bilibili.com/read/cv${articleId}` : '')
       if (!url) {
         return null
@@ -262,6 +283,12 @@ export interface HistoryCursor {
   max: number
   view_at: number
   business: string
+}
+
+interface HistoryResponse {
+  list: HistoryRecord[] | null
+  cursor?: HistoryCursor
+  has_more?: boolean
 }
 
 interface HistoryQuery {
@@ -286,7 +313,7 @@ export const getHistoryItems = async ({ type, keyword, pn, cursor }: HistoryQuer
     }
   }
   const api = `https://api.bilibili.com/x/web-interface/history/${keyword ? 'search' : 'cursor'}`
-  const data = await bilibiliApi(
+  const data = await bilibiliApi<HistoryResponse>(
     getJsonWithCredentials(`${api}?${params}`),
     '获取历史记录失败',
     false,
@@ -310,11 +337,7 @@ export const getHistoryItems = async ({ type, keyword, pn, cursor }: HistoryQuer
   }
   if (list.length) {
     const { max, view_at, business } = data.cursor ?? {}
-    if (
-      !Number.isSafeInteger(max) ||
-      !Number.isSafeInteger(view_at) ||
-      typeof business !== 'string'
-    ) {
+    if (![max, view_at].every(Number.isSafeInteger) || typeof business !== 'string') {
       throw new Error('历史记录游标格式错误')
     }
     if (max > 0 || view_at > 0) {
