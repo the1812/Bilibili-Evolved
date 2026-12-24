@@ -1,0 +1,28 @@
+.video-toolbar-left-item.video-fav.on[data-faved] {
+  width: auto;
+  min-width: 92px;
+  display: grid;
+  gap: 0;
+  justify-items: start;
+  justify-content: start;
+  line-height: 1;
+  grid-template:
+    'icon count'
+    'icon faved';
+
+  & > .video-fav-icon {
+    grid-area: icon;
+  }
+
+  & > .video-fav-info {
+    grid-area: count;
+  }
+
+  &:after {
+    grid-area: faved;
+    content: attr(data-faved);
+    display: inline-block;
+    font-size: 0.8em;
+    white-space: normal;
+  }
+}
