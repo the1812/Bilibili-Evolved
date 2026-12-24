@@ -69,15 +69,13 @@ const getSubscriptions = async (page: number) => {
   )
   const subscriptions = (data.list ?? [])
     .filter(item => item.type === ugcSeasonType || item.type === favFolderType)
-    .map(
-      (item: any): Subscription => ({
-        id: item.id,
-        type: item.type,
-        mid: item.mid,
-        title: item.title,
-        upName: item.upper?.name ?? '',
-      }),
-    )
+    .map((item: any): Subscription => ({
+      id: item.id,
+      type: item.type,
+      mid: item.mid,
+      title: item.title,
+      upName: item.upper?.name ?? '',
+    }))
   return { subscriptions, hasMore: Boolean(data.has_more) }
 }
 
@@ -190,9 +188,10 @@ const getFavFolderLatestMedia = async (
 
 /** 获取一个订阅项的最新更新 */
 const getSubscriptionUpdate = async (subscription: Subscription) => {
-  const content = await (subscription.type === favFolderType
-    ? getFavFolderLatestMedia(subscription)
-    : getUgcSeasonLatestArchive(subscription)
+  const content = await (
+    subscription.type === favFolderType
+      ? getFavFolderLatestMedia(subscription)
+      : getUgcSeasonLatestArchive(subscription)
   ).catch(error => {
     console.warn(`获取订阅「${subscription.title}」的更新失败`, error)
     return null

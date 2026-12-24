@@ -81,11 +81,7 @@ export interface RBVPRawNode {
 }
 
 export type RBVPProgramNode =
-  | RBVPCommentNode
-  | RBVPBlankNode
-  | RBVPAliasNode
-  | RBVPRawNode
-  | RBVPParsedRule
+  RBVPCommentNode | RBVPBlankNode | RBVPAliasNode | RBVPRawNode | RBVPParsedRule
 
 export interface RBVPParsedProgram {
   aliases: Record<string, string>

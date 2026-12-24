@@ -56,7 +56,7 @@ const isDarkMode = () => {
     //   （而 `<style id="integrated-dark-mode">` 只要组件 enabled 就存在，cookie=light 时也在，不能拿来判定）。
     return Boolean(
       document.getElementById('dark-mode-important') ||
-        document.body.classList.contains('integrated-dark'),
+      document.body.classList.contains('integrated-dark'),
     )
   }
   return false

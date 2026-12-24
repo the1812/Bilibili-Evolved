@@ -72,8 +72,7 @@ const entry = async ({
 }) => {
   // 前进/后退时由浏览器恢复滚动位置, 不做定位
   const nav = window.performance?.getEntriesByType('navigation')[0] as
-    | PerformanceNavigationTiming
-    | undefined
+    PerformanceNavigationTiming | undefined
   if (nav?.type === 'back_forward') {
     return
   }

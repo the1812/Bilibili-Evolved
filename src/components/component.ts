@@ -172,9 +172,8 @@ export const loadAllComponents = async () => {
       .then(() => loadComponentStage(loadComponent, '加载组件失败。'))
       .then(async () => {
         if (generalSettings.devMode) {
-          const { componentLoadTime, componentResolveTime } = await import(
-            '@/core/performance/component-trace'
-          )
+          const { componentLoadTime, componentResolveTime } =
+            await import('@/core/performance/component-trace')
           const { logStats } = await import('@/core/performance/stats')
           logStats('components block', componentLoadTime)
           logStats('components resolve', componentResolveTime)

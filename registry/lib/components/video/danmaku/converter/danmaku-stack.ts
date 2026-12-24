@@ -165,7 +165,7 @@ export class DanmakuStack {
           visible: danmaku.startTime + visibleTime,
           end: danmaku.startTime + this.duration(danmaku),
           trackNumber,
-        } as HorizontalTrackItem),
+        }) as HorizontalTrackItem,
       getTag: ({ trackNumber, x, y }) =>
         `\\move(${this.resolution.x + x},${
           trackNumber * this.trackHeight + DanmakuStack.margin + y

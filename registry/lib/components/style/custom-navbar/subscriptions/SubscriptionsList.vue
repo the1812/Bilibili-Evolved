@@ -128,19 +128,17 @@ export default Vue.extend({
         }
         const newCards: SubscriptionItem[] = lodash
           .uniqBy(
-            (lodash.get(json, 'data.list') as any[]).map(
-              (item): SubscriptionItem => ({
-                title: item.title,
-                coverUrl: item.square_cover.replace('http:', 'https:'),
-                latest: item.new_ep.index_show,
-                progress: item.progress,
-                id: item.season_id,
-                status: item.follow_status,
-                statusText: getStatusText(item.follow_status),
-                playUrl: `https://www.bilibili.com/bangumi/play/ss${item.season_id}`,
-                mediaUrl: `https://www.bilibili.com/bangumi/media/md${item.media_id}`,
-              }),
-            ),
+            (lodash.get(json, 'data.list') as any[]).map((item): SubscriptionItem => ({
+              title: item.title,
+              coverUrl: item.square_cover.replace('http:', 'https:'),
+              latest: item.new_ep.index_show,
+              progress: item.progress,
+              id: item.season_id,
+              status: item.follow_status,
+              statusText: getStatusText(item.follow_status),
+              playUrl: `https://www.bilibili.com/bangumi/play/ss${item.season_id}`,
+              mediaUrl: `https://www.bilibili.com/bangumi/media/md${item.media_id}`,
+            })),
             card => card.id,
           )
           .sort(subscriptionSorter)

@@ -214,11 +214,11 @@ export const setupFeedImageExporter: ComponentEntry<Options> = async ({
           user: authorModule.name ?? card.username,
           userID: authorModule.mid?.toString() ?? '',
           originalUser: origItem
-            ? origItem.modules?.module_author?.name ?? card.username
+            ? (origItem.modules?.module_author?.name ?? card.username)
             : card.username,
           originalUserID: origItem
-            ? origItem.modules?.module_author?.mid?.toString() ?? ''
-            : authorModule.mid?.toString() ?? '',
+            ? (origItem.modules?.module_author?.mid?.toString() ?? '')
+            : (authorModule.mid?.toString() ?? ''),
           originalID: origItem?.id_str ?? card.id,
 
           publishYear: date.year,

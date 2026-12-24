@@ -661,7 +661,6 @@ export const waitForForeground = (action: () => void) => {
  * @param action 需要在禁止滚动时进行的操作
  */
 export const disableWindowScroll = async (action?: () => unknown | Promise<unknown>) => {
-  // eslint-disable-next-line prefer-arrow-callback
   const restore = createHook(unsafeWindow, 'scrollTo', function hook() {
     return false
   })

@@ -17,7 +17,10 @@ const validateJson = (json: any, errorMessage: string) => {
 }
 
 export abstract class Badge {
-  constructor(public isActive: boolean = false, public id: number = 0) {}
+  constructor(
+    public isActive = false,
+    public id = 0,
+  ) {}
   abstract activate(): Promise<boolean>
   abstract deactivate(): Promise<boolean>
 }

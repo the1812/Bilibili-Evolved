@@ -53,7 +53,7 @@ export default Vue.extend({
           id: item.id,
           name: item.title,
           count: item.media_count,
-        } as FavoritesFolder),
+        }) as FavoritesFolder,
     )
     if (this.folders.length > 0 && this.folder.id === notSelectedFolder.id) {
       const { lastFavoriteFolder } = navbarOptions
