@@ -116,10 +116,16 @@ const cleanupAllStyles = () => {
 
 // ============ 状态 ============
 
+type SortPanelInstance = Vue & {
+  currentMode: CommentSortMode
+  autoSort: boolean
+  panelVisible: boolean
+}
+
 let currentMode = CommentSortMode.Default
 let autoSort = true
 let panelVisible = true
-let panelInstance: Vue | null = null
+let panelInstance: SortPanelInstance | null = null
 let panelContainer: HTMLElement | null = null
 let sortScheduled = false
 
@@ -141,10 +147,9 @@ const updatePanelProps = () => {
   if (!panelInstance) {
     return
   }
-  const vm = panelInstance as any
-  vm.currentMode = currentMode
-  vm.autoSort = autoSort
-  vm.panelVisible = panelVisible
+  panelInstance.currentMode = currentMode
+  panelInstance.autoSort = autoSort
+  panelInstance.panelVisible = panelVisible
 }
 
 const setSortMode = (mode: CommentSortMode) => {
@@ -167,11 +172,10 @@ const createPanel = async () => {
   const SortPanel = await import('./SortPanel.vue')
   panelInstance = mountVueComponent(SortPanel)
   panelContainer.appendChild(panelInstance.$el)
-  const vm = panelInstance as any
-  vm.$on('mode-change', (mode: CommentSortMode) => {
+  panelInstance.$on('mode-change', (mode: CommentSortMode) => {
     setSortMode(mode)
   })
-  vm.$on('auto-toggle', (value: boolean) => {
+  panelInstance.$on('auto-toggle', (value: boolean) => {
     autoSort = value
     const settings = getComponentSettings<SortCommentsOptions>('sortComments')
     if (settings) {
