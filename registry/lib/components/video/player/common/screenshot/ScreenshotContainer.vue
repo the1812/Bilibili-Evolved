@@ -1,19 +1,33 @@
 <template>
   <div class="screenshot-container">
-    <transition-group class="screenshot-list" name="screenshot-list" tag="div">
+    <transition-group
+      class="screenshot-list"
+      name="screenshot-list"
+      tag="div"
+      @after-leave="onAfterLeave"
+    >
       <ScreenshotThumbnail
         v-for="screenshot of screenshots"
         :key="screenshot.id"
         :screenshot="screenshot"
         :component-name="componentName"
+        @saved="markSaved(screenshot)"
         @discard="discard(screenshot)"
       ></ScreenshotThumbnail>
     </transition-group>
     <div v-show="showBatch" class="screenshot-batch">
       <button :disabled="saving" @click="saveAll">
-        <VIcon :size="18" icon="mdi-content-save"></VIcon>全部保存
+        <VIcon
+          :size="18"
+          :icon="saving ? 'mdi-loading' : 'mdi-content-save'"
+          :class="{ 'mdi-spin': saving }"
+        ></VIcon>
+        {{ saving ? '保存中...' : '全部保存' }}
       </button>
-      <button @click="discardAll">
+      <button v-if="hasSaved" @click="discardSaved">
+        <VIcon :size="18" icon="mdi-broom"></VIcon>清除已保存
+      </button>
+      <button v-else @click="discardAll">
         <VIcon :size="18" icon="mdi-delete-forever"></VIcon>全部丢弃
       </button>
     </div>
@@ -38,15 +52,26 @@ const props = defineProps({
 })
 const screenshots = ref<Screenshot[]>([])
 const saving = ref(false)
+const hasSaved = computed(() => screenshots.value.some(s => s.saved))
 const showBatch = computed(() => screenshots.value.length >= 2)
 
 defineExpose({ screenshots })
+
+const markSaved = (screenshot: Screenshot) => {
+  screenshot.saved = true
+}
+
+const onAfterLeave = (el: Element) => {
+  const src = el.querySelector('img')?.src
+  if (src) {
+    URL.revokeObjectURL(src)
+  }
+}
 
 const discard = (screenshot: Screenshot) => {
   const index = screenshots.value.indexOf(screenshot)
   if (index !== -1) {
     screenshots.value.splice(index, 1)
-    screenshot.revoke()
   }
 }
 
@@ -61,7 +86,7 @@ const saveAll = async () => {
       pack.add(filename, blob, { mtime: new Date(screenshot.timeStamp) })
     }
     await pack.emit(`${getFriendlyTitle()}.zip`)
-    pending.forEach(discard)
+    pending.forEach(markSaved)
   } catch (error) {
     logError(error instanceof Error ? error : String(error))
   } finally {
@@ -69,8 +94,11 @@ const saveAll = async () => {
   }
 }
 
+const discardSaved = () => {
+  screenshots.value = screenshots.value.filter(screenshot => !screenshot.saved)
+}
+
 const discardAll = () => {
-  screenshots.value.forEach(screenshot => screenshot.revoke())
   screenshots.value = []
 }
 </script>
@@ -78,7 +106,6 @@ const discardAll = () => {
 @import 'common';
 
 .screenshot-container {
-  position: relative;
   --screenshot-width: 240px;
   --screenshot-width-negative: calc(0px - var(--screenshot-width));
   --screenshot-height: 135px;
@@ -94,8 +121,7 @@ const discardAll = () => {
     right: var(--thumbnail-margin-horizontal);
     z-index: 20000;
     width: var(--screenshot-list-width);
-    @include h-center(16px);
-    justify-content: space-between;
+    @include h-center(12px);
 
     button {
       background: #000c;
@@ -105,12 +131,15 @@ const discardAll = () => {
       font-size: 14px;
       cursor: pointer;
       outline: 0 !important;
-      padding: 8px 12px;
+      padding: 8px 10px;
       @include h-center(8px);
       justify-content: center;
-      flex-grow: 1;
-      .be-icon {
-        margin-right: 4px;
+      flex: 1 1 0;
+      min-width: 0;
+      white-space: nowrap;
+      &:disabled {
+        cursor: not-allowed;
+        opacity: 0.65;
       }
     }
   }
@@ -122,12 +151,21 @@ const discardAll = () => {
     margin: var(--thumbnail-margin-vertical) var(--thumbnail-margin-horizontal);
     max-height: calc(100% - 3 * var(--thumbnail-margin-vertical) - 37px);
     width: var(--screenshot-list-width);
+    padding-top: var(--thumbnail-margin-vertical);
     background-color: #000c;
     border-radius: 8px;
     @include no-scrollbar();
 
-    > * {
-      pointer-events: initial;
+    &:empty {
+      padding-top: 0;
+    }
+    &-enter-active,
+    &-leave-active,
+    &-move {
+      transition: 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    &-leave-active {
+      overflow: hidden;
     }
     &-enter {
       opacity: 0;
@@ -135,6 +173,8 @@ const discardAll = () => {
     }
     &-leave-to {
       opacity: 0;
+      height: 0;
+      margin-bottom: 0;
       transform: translateX(var(--screenshot-width));
     }
   }
