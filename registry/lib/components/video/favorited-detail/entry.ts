@@ -1,6 +1,7 @@
 import Vue from 'vue'
 import { ComponentEntry } from '@/components/types'
 import { getJsonWithCredentials } from '@/core/ajax'
+import { getComponentSettings } from '@/core/settings'
 import { sq } from '@/core/spin-query'
 import { addStyle } from '@/core/style'
 import { Toast } from '@/core/toast'
@@ -8,6 +9,7 @@ import { getUID, getVue2Data, playerReady } from '@/core/utils'
 import { useScopedConsole } from '@/core/utils/log'
 import { componentName, displayName } from '.'
 import style from './favorited-detail.scss'
+import { Options } from './options'
 
 interface FavoriteListItem {
   title: string
@@ -20,6 +22,10 @@ interface VideoToolbarVue extends Vue {
   videoData: {
     aid: number
   }
+}
+
+export function getOptions() {
+  return getComponentSettings<Options>(componentName).options
 }
 
 let scopedConsole: ReturnType<typeof useScopedConsole>
@@ -42,6 +48,16 @@ async function fetchFavorited(aid: number) {
   const faved = list.filter(x => x.fav_state === 1).map(x => x.title)
 
   return faved
+}
+
+function favedText(faved: string[]) {
+  if (getOptions().showAll) {
+    return faved.join(', ')
+  }
+  if (faved.length === 1) {
+    return faved[0]
+  }
+  return `${faved[0]} 等${faved.length - 1}个`
 }
 
 const toolbarSelector = '.video-toolbar-container'
@@ -78,7 +94,7 @@ async function run() {
     const faved = await fetchFavorited(aid)
     getConsole().info(`更新收藏信息 AV${aid}`, faved)
     if (faved.length > 0) {
-      favItemEl.dataset.faved = `(${faved.join(',')})`
+      favItemEl.dataset.faved = `(${favedText(faved)})`
     } else {
       delete favItemEl.dataset.faved
     }
