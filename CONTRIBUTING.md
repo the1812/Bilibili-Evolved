@@ -126,6 +126,7 @@ pnpm tsx dev-tools/dev-server/command.ts shutdown
   // @grant           GM_unregisterMenuCommand
   // @connect         raw.githubusercontent.com
   // @connect         github.com
+  // @connect         cdn.jsdelivr.net
   // @connect         cn.bing.com
   // @connect         www.bing.com
   // @connect         translate.google.cn
