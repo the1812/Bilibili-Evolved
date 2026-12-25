@@ -30,7 +30,7 @@
       <VLoading v-if="loading" />
       <div v-else-if="loadFailed" class="online-registry-error">加载功能库失败，请点击搜索重试</div>
       <VEmpty v-else-if="!filteredList.length" />
-      <div v-else class="online-registry-grid" :style="{ '--card-columns': cardColumns }">
+      <div v-else class="online-registry-grid" :style="gridStyle">
         <RegistryItem
           v-for="item of filteredList"
           :key="item.type + ':' + item.name"
@@ -61,7 +61,7 @@ defineExpose({ popupOpen })
 const { list, loading, loadFailed, installing, isInstalled, loadFeatures, install } =
   useRegistryData()
 const content = ref<HTMLElement>()
-const cardColumns = ref(1)
+const gridStyle = ref<Record<string, string | number>>({ '--card-columns': 1 })
 const searchKeyword = ref('')
 const appliedKeyword = ref('')
 const filters = ref<RegistryFilterSelection>({ sort: 'default', status: '', type: '', tag: '' })
@@ -95,7 +95,13 @@ watch(content, (element, _, onCleanup) => {
   const gap = parseFloat(getComputedStyle(element).getPropertyValue('--card-gap'))
   const maxCardWidth = 256
   const [observer] = sizeChange(element, ([{ contentRect }]) => {
-    cardColumns.value = Math.ceil((contentRect.width + gap) / (maxCardWidth + gap))
+    if (contentRect.width <= 0) {
+      return
+    }
+    const columns = Math.max(1, Math.ceil((contentRect.width + gap) / (maxCardWidth + gap)))
+    // 按 4px 对齐来避免分数 DPI 下动画结束时子像素跳动
+    const width = Math.floor((contentRect.width - (columns - 1) * gap) / columns / 4) * 4
+    gridStyle.value = { '--card-columns': columns, '--card-width': `${width}px` }
   })
   onCleanup(() => observer.disconnect())
 })
@@ -112,18 +118,21 @@ onUnmounted(() => debouncedSearch.cancel())
 
 .online-registry {
   $inline-padding: 16px;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) scale(0.95);
+  inset: 0;
+  margin: auto;
+  transform: scale(0.95);
   width: min(calc(100vw - 24px), max(50vw, 640px));
   height: 85vh;
-  z-index: 100000;
-  transition: 0.2s ease-out;
+  z-index: 100002;
+  transition: transform 0.2s ease-out, opacity 0.2s ease-out;
   font-size: 14px;
   @include v-stretch();
   @include popup();
   &.open {
-    transform: translate(-50%, -50%) scale(1);
+    transform: scale(1);
+  }
+  .be-button.primary:not(:focus-within) {
+    box-shadow: none !important;
   }
   &-header {
     padding: 12px $inline-padding;
@@ -183,7 +192,7 @@ onUnmounted(() => debouncedSearch.cancel())
   }
   &-grid {
     display: grid;
-    grid-template-columns: repeat(var(--card-columns), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--card-columns), var(--card-width, minmax(0, 1fr)));
     gap: var(--card-gap);
   }
   &-error {

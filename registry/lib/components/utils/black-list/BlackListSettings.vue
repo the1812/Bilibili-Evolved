@@ -2,7 +2,7 @@
   <VPopup
     ref="popup"
     v-model="open"
-    class="custom-black-list-settings"
+    class="custom-black-list-settings be-settings-extra-options"
     fixed
     :lazy="false"
     :trigger-element="triggerElement"
