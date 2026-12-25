@@ -1,4 +1,5 @@
 import { Toast } from '@/core/toast'
+import { matchCurrentPage, playerUrls } from '@/core/utils/urls'
 import type { PluginMetadata } from '@/plugins/plugin'
 import {
   getSpeedContext,
@@ -29,21 +30,27 @@ export const plugin: PluginMetadata = {
     let running = false
     const videoSpeedAction =
       (cb: (context: SpeedContext) => Promise<unknown> | unknown) =>
-      async (context: KeyBindingActionContext) => {
+      (context: KeyBindingActionContext) => {
+        if (!matchCurrentPage(playerUrls)) {
+          return false
+        }
         if (running) {
           return true
         }
         running = true
-        try {
-          const speedContext = await getSpeedContext()
-          await cb(speedContext)
-          context.showTip(
-            formatSpeedText(speedContext.videoElement.playbackRate),
-            'mdi-fast-forward',
-          )
-        } finally {
-          running = false
-        }
+        getSpeedContext()
+          .then(async speedContext => {
+            await cb(speedContext)
+            if (!speedContext.signal.aborted) {
+              context.showTip(
+                formatSpeedText(speedContext.videoElement.playbackRate),
+                'mdi-fast-forward',
+              )
+            }
+          })
+          .finally(() => {
+            running = false
+          })
         return true
       }
 
@@ -62,9 +69,7 @@ export const plugin: PluginMetadata = {
         },
         videoSpeedToggle: {
           displayName: '切换倍速',
-          run: videoSpeedAction(({ toggle }) => {
-            toggle()
-          }),
+          run: videoSpeedAction(({ toggle }) => toggle()),
         },
       } as CommonKeyBindingAction)
     })

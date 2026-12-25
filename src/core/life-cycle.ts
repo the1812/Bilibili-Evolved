@@ -56,10 +56,20 @@ export enum LifeCycleEventTypes {
   /** 脚本完成运行 */
   End = 'be:end',
 }
+const raisedLifeCycleEvents = new Set<LifeCycleEventTypes>()
+
+/**
+ * 判断脚本的某个生命周期事件是否已经触发过
+ * @param type 事件类型
+ */
+export const hasRaisedLifeCycleEvent = (type: LifeCycleEventTypes) =>
+  raisedLifeCycleEvents.has(type)
+
 /**
  * 触发脚本的生命周期事件
  * @param type 事件类型
  */
 export const raiseLifeCycleEvent = (type: LifeCycleEventTypes) => {
+  raisedLifeCycleEvents.add(type)
   unsafeWindow.dispatchEvent(new CustomEvent(type))
 }
