@@ -3,6 +3,7 @@ import { childListSubtree } from '@/core/observer'
 import { select } from '@/core/spin-query'
 import { Toast } from '@/core/toast'
 import { withControlBar } from '@/components/live/live-control-bar'
+import { fullscreenInputSelector } from '../common/danmaku-input'
 
 //  live/danmaku-sendbar
 const liveInputSelector = [
@@ -27,7 +28,6 @@ const isVisible = (element: Element): element is HTMLElement =>
 
 const queryVisible = (selector: string): HTMLElement | null => dqa(selector).find(isVisible) ?? null
 
-const fullscreenInputSelector = '#fullscreen-danmaku-vm .fullscreen-danmaku input.chat-input'
 const fullscreenSendButtonSelector = '#fullscreen-danmaku-vm .fullscreen-danmaku .send-danmaku'
 
 const isBrowserFullscreen = () =>
