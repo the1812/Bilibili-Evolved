@@ -38,12 +38,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import { DefaultWidget, VButton, VDropdown, VIcon } from '@/ui'
 import { logError } from '@/core/utils/log'
 import { getFriendlyTitle } from '@/core/utils/title'
 import { DownloadPackage } from '@/core/download'
 import { WithName } from '@/core/common-types'
+import { videoChange } from '@/core/observer'
 import { SubtitleDownloadType, getSubtitleBlob, getSubtitleConfig, getSubtitleList } from './utils'
 import { ascendingBigIntSort } from '@/core/utils/sort'
 import { Toast } from '@/core/toast'
@@ -55,23 +56,43 @@ const disabled = ref(false)
 const subtitleLanguageOptions = ref<LanguageOption[]>([])
 const selectedLanguage = ref<LanguageOption | undefined>(undefined)
 
-const getSubtitleLanguageOptions = async () => {
-  const subtitles = await getSubtitleList(unsafeWindow.aid, unsafeWindow.cid)
-  return subtitles.toSorted(ascendingBigIntSort(it => it.id_str)).map(subtitle => {
-    const displayName = subtitle.ai_status !== 0 ? `${subtitle.lan_doc} (AI)` : subtitle.lan_doc
-    return {
-      displayName,
-      name: subtitle.lan,
+let latestRequestId = 0
+const abortController = new AbortController()
+
+const refreshSubtitles = async ({ aid, cid }: { aid: string; cid: string }) => {
+  if (abortController.signal.aborted) {
+    return
+  }
+  latestRequestId++
+  const requestId = latestRequestId
+  folded.value = true
+  subtitleLanguageOptions.value = []
+  selectedLanguage.value = undefined
+  try {
+    const [subtitles, [, language]] = await Promise.all([
+      getSubtitleList(aid, cid),
+      getSubtitleConfig(),
+    ])
+    if (requestId !== latestRequestId) {
+      return
     }
-  })
+    const options = subtitles.toSorted(ascendingBigIntSort(it => it.id_str)).map(subtitle => ({
+      displayName: subtitle.ai_status !== 0 ? `${subtitle.lan_doc} (AI)` : subtitle.lan_doc,
+      name: subtitle.lan,
+    }))
+    subtitleLanguageOptions.value = options
+    selectedLanguage.value = options.find(option => option.name === language)
+  } catch (error) {
+    if (requestId === latestRequestId) {
+      logError(error)
+    }
+  }
 }
 
-Promise.all([getSubtitleLanguageOptions(), getSubtitleConfig()]).then(([options, [, language]]) => {
-  subtitleLanguageOptions.value = options
-  const matchOption = options.find(option => option.name === language)
-  if (matchOption !== undefined) {
-    selectedLanguage.value = matchOption
-  }
+videoChange(refreshSubtitles, { signal: abortController.signal })
+onBeforeUnmount(() => {
+  latestRequestId++
+  abortController.abort()
 })
 
 const expandDownloadOptions = () => {
