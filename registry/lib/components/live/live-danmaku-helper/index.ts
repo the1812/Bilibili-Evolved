@@ -6,7 +6,14 @@ import { select } from '@/core/spin-query'
 import { Toast } from '@/core/toast'
 import { useScopedConsole } from '@/core/utils/log'
 import { LiveDanmakuHelperOptions, liveDanmakuHelperOptions } from './options'
-import { sendDanmaku } from './sender'
+import {
+  clearEmoticonPermissionCache,
+  getCachedEmoticonPermission,
+  getCachedEmoticonPermissionByUrl,
+  loadRoomEmoticonPermissions,
+  sendDanmaku,
+  sendEmoticonDanmaku,
+} from './sender'
 
 const name = 'liveDanmakuHelper'
 const console = useScopedConsole(name)
@@ -32,7 +39,7 @@ const plusOne = (text: string) => {
   return sendDanmaku(text, options.compatibleSend)
 }
 
-const createActionBar = (onPlusOne: () => void, onFavorite: () => void) => {
+const createActionBar = (onPlusOne: () => void, onFavorite?: () => void) => {
   const actionBar = document.createElement('div')
   actionBar.setAttribute('class', 'danmaku-action-bar')
 
@@ -50,41 +57,79 @@ const createActionBar = (onPlusOne: () => void, onFavorite: () => void) => {
     onPlusOne()
   })
 
-  const favoriteBtn = document.createElement('button')
-  favoriteBtn.setAttribute('class', 'danmaku-action-btn favorite')
-  favoriteBtn.setAttribute('title', '收藏')
-  favoriteBtn.innerHTML = `
-    <svg viewBox="0 0 24 24" width="16" height="16">
-      <path fill="currentColor" d="M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z" />
-    </svg>
-  `
-  favoriteBtn.addEventListener('click', e => {
-    e.stopPropagation()
-    e.preventDefault()
-    onFavorite()
-  })
-
   actionBar.appendChild(plusOneBtn)
-  actionBar.appendChild(favoriteBtn)
+
+  if (onFavorite) {
+    const favoriteBtn = document.createElement('button')
+    favoriteBtn.setAttribute('class', 'danmaku-action-btn favorite')
+    favoriteBtn.setAttribute('title', '收藏')
+    favoriteBtn.innerHTML = `
+      <svg viewBox="0 0 24 24" width="16" height="16">
+        <path fill="currentColor" d="M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z" />
+      </svg>
+    `
+    favoriteBtn.addEventListener('click', e => {
+      e.stopPropagation()
+      e.preventDefault()
+      onFavorite()
+    })
+    actionBar.appendChild(favoriteBtn)
+  }
+
   return actionBar
 }
 
-const getChatItemText = (chatItem: HTMLElement) => {
+type DanmakuActionTarget =
+  | {
+      kind: 'text'
+      text: string
+    }
+  | {
+      kind: 'emoticon'
+      emoticonUnique: string
+      label: string
+    }
+
+const sidebarDanmakuSelector = '#chat-items .chat-item.danmaku-item'
+
+const parseSidebarDanmakuItem = (chatItem: HTMLElement): DanmakuActionTarget | null => {
+  const isEmoticon = chatItem.classList.contains('chat-emoticon') || chatItem.dataset.type === '1'
+  if (isEmoticon) {
+    const emoticonUnique = chatItem.dataset.fileId?.trim()
+    if (!emoticonUnique) {
+      return null
+    }
+    const label =
+      String((chatItem as any).danmaku || chatItem.dataset.danmaku || '').trim() || emoticonUnique
+    return {
+      kind: 'emoticon',
+      emoticonUnique,
+      label,
+    }
+  }
+
   const dataText = (chatItem as any).danmaku || chatItem.dataset.danmaku
   if (dataText) {
-    return String(dataText).trim()
+    const trimmed = String(dataText).trim()
+    if (trimmed) {
+      return {
+        kind: 'text',
+        text: trimmed,
+      }
+    }
   }
+
   const content = chatItem
-    .querySelector('.danmaku-content, .chat-item-content')
+    .querySelector('.danmaku-item-right, .danmaku-content, .chat-item-content')
     ?.textContent?.trim()
   if (content) {
-    return content
+    return {
+      kind: 'text',
+      text: content,
+    }
   }
-  return (chatItem.innerText || chatItem.textContent || '')
-    .split('\n')
-    .map(text => text.trim())
-    .filter(text => text && !['+1', '收藏'].includes(text))
-    .pop()
+
+  return null
 }
 
 let sidebarCleanup: (() => void) | null = null
@@ -104,37 +149,41 @@ const setupSidebarActions = () => {
   }
 
   const handleMouseEnter = (e: MouseEvent) => {
-    const target = e.target as HTMLElement
-    const chatItem = target.closest('.chat-item') as HTMLElement
-    if (
-      !chatItem ||
-      chatItem === currentChatItem ||
-      chatItem.classList.contains('system-msg') ||
-      chatItem.classList.contains('gift-item')
-    ) {
+    const target = e.target as HTMLElement | null
+    const chatItem = target?.closest<HTMLElement>(sidebarDanmakuSelector) ?? null
+    if (!chatItem || chatItem === currentChatItem) {
       return
     }
 
-    const text = getChatItemText(chatItem)
-    if (!text) {
+    const parsed = parseSidebarDanmakuItem(chatItem)
+    if (!parsed) {
       return
+    }
+
+    if (parsed.kind === 'emoticon') {
+      const permission = getCachedEmoticonPermission(parsed.emoticonUnique)
+      if (!permission || permission.perm !== 1) {
+        return
+      }
     }
 
     removeActionBar()
     currentChatItem = chatItem
-    currentActionBar = createActionBar(
-      () => plusOne(text),
-      () => addFavorite(text),
-    )
-    chatItem.style.position = 'relative'
+    currentActionBar =
+      parsed.kind === 'emoticon'
+        ? createActionBar(() => sendEmoticonDanmaku(parsed.emoticonUnique, parsed.label))
+        : createActionBar(
+            () => plusOne(parsed.text),
+            () => addFavorite(parsed.text),
+          )
     chatItem.appendChild(currentActionBar)
   }
 
   const handleMouseLeave = (e: MouseEvent) => {
-    const target = e.target as HTMLElement
-    const chatItem = target.closest('.chat-item')
+    const target = e.target as HTMLElement | null
+    const chatItem = target?.closest<HTMLElement>(sidebarDanmakuSelector) ?? null
     if (chatItem === currentChatItem && currentActionBar) {
-      const relatedTarget = e.relatedTarget as HTMLElement
+      const relatedTarget = e.relatedTarget as HTMLElement | null
       if (
         !relatedTarget ||
         (!currentActionBar.contains(relatedTarget) && !chatItem.contains(relatedTarget))
@@ -248,9 +297,34 @@ const setupPlayerActions = () => {
     )
   }
 
-  const freezeAndShow = (danmakuItem: HTMLElement) => {
+  const parsePlayerDanmakuItem = (danmakuItem: HTMLElement): DanmakuActionTarget | null => {
     const text = danmakuItem.textContent?.trim()
-    if (!text) {
+    if (text) {
+      return {
+        kind: 'text',
+        text,
+      }
+    }
+
+    const emoticonImg = danmakuItem.querySelector<HTMLImageElement>('img:not(.bili-danmaku-x-icon)')
+    const imageUrl = emoticonImg?.currentSrc || emoticonImg?.src
+    if (!imageUrl) {
+      return null
+    }
+    const permission = getCachedEmoticonPermissionByUrl(imageUrl)
+    if (!permission || permission.perm !== 1) {
+      return null
+    }
+    return {
+      kind: 'emoticon',
+      emoticonUnique: permission.unique,
+      label: permission.emoji || permission.unique,
+    }
+  }
+
+  const freezeAndShow = (danmakuItem: HTMLElement) => {
+    const parsed = parsePlayerDanmakuItem(danmakuItem)
+    if (!parsed) {
       return
     }
 
@@ -258,10 +332,13 @@ const setupPlayerActions = () => {
     freezeDanmaku(danmakuItem)
     frozenDanmaku = danmakuItem
 
-    currentActionBar = createActionBar(
-      () => plusOne(text),
-      () => addFavorite(text),
-    )
+    currentActionBar =
+      parsed.kind === 'emoticon'
+        ? createActionBar(() => sendEmoticonDanmaku(parsed.emoticonUnique, parsed.label))
+        : createActionBar(
+            () => plusOne(parsed.text),
+            () => addFavorite(parsed.text),
+          )
     currentActionBar.classList.add('player-action-bar')
 
     const fullscreenElement = (document.fullscreenElement ||
@@ -336,6 +413,7 @@ const entry = async () => {
   if (token !== entryToken) {
     return
   }
+  loadRoomEmoticonPermissions()
   setupSidebarActions()
 
   await select(danmakuTrackSelector)
@@ -351,6 +429,7 @@ const unload = () => {
   sidebarCleanup = null
   playerCleanup?.()
   playerCleanup = null
+  clearEmoticonPermissionCache()
 }
 
 const reload = async () => {
