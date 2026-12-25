@@ -1,65 +1,59 @@
 import { defineComponentMetadata } from '@/components/define'
 import { allMutationsOn } from '@/core/observer'
+import { addComponentListener } from '@/core/settings'
 import { selectAll } from '@/core/spin-query'
 import { mainSiteUrls } from '@/core/utils/urls'
-import { getData, registerData } from '@/plugins/data'
-import { BlackListDataKey } from './common'
 
 const name = 'blackList'
+const hiddenClass = 'be-black-list-hidden'
+
+const compileRegexList = (patterns: string[]) =>
+  patterns.flatMap(pattern => {
+    try {
+      return [new RegExp(pattern)]
+    } catch (error) {
+      console.warn('屏蔽黑名单up主: 无效正则表达式，已跳过', pattern, error)
+      return []
+    }
+  })
 
 const entry = async ({ settings: { options } }) => {
-  const blackListData = {
-    up: options.up,
-    upRegex: options.upRegex,
-  }
-
-  registerData(BlackListDataKey, blackListData)
   const billGrid = await selectAll('.feed2')
-  allMutationsOn(billGrid, async () => {
-    const videos = await selectAll('.bili-video-card')
-    if (!videos) {
-      return
-    }
-    const blockList = getData(BlackListDataKey)
-    const upRegex = blockList[0].upRegex.map(e => new RegExp(e))
-    videos.forEach(video => {
-      const authorElement = (video as unknown as HTMLElement).querySelector(
-        '.bili-video-card__info--author',
-      )
-      const titleElement = (video as unknown as HTMLElement).querySelector(
-        '.bili-video-card__info--tit > a',
-      )
-      if (authorElement != null) {
-        const author = authorElement.innerHTML
-        if (blockList[0].up.indexOf(author) !== -1) {
-          const image = (video as unknown as HTMLElement).querySelector(
-            '.v-img.bili-video-card__cover',
-          )
-          image.innerHTML = ''
-          authorElement.innerHTML = ''
-          titleElement.innerHTML = ''
-        } else {
-          for (const i in upRegex) {
-            if (upRegex[i].test(author)) {
-              const image = (video as unknown as HTMLElement).querySelector(
-                '.v-img.bili-video-card__cover',
-              )
-              image.innerHTML = ''
-              authorElement.innerHTML = ''
-              titleElement.innerHTML = ''
-              break
-            }
-          }
+  if (!billGrid.length) {
+    return
+  }
+  let upRegex = compileRegexList(options.upRegex)
+  const applyFilter = () => {
+    billGrid.forEach(grid => {
+      grid.querySelectorAll('.bili-video-card').forEach(video => {
+        const card = video.closest('.feed-card, .bili-feed-card') ?? video
+        const author = video.querySelector('.bili-video-card__info--author')?.textContent?.trim()
+        const blocked =
+          Boolean(author) &&
+          (options.up.includes(author) || upRegex.some(regex => regex.test(author)))
+        if (card.classList.contains(hiddenClass) !== blocked) {
+          card.classList.toggle(hiddenClass, blocked)
         }
-      }
+      })
     })
+  }
+  addComponentListener(`${name}.up`, applyFilter)
+  addComponentListener(`${name}.upRegex`, () => {
+    upRegex = compileRegexList(options.upRegex)
+    applyFilter()
   })
+  allMutationsOn(billGrid, applyFilter)
 }
 
 export const component = defineComponentMetadata({
   name,
   entry,
-  // reload: entry,
+  instantStyles: [
+    {
+      name,
+      style: () => import('./black-list.scss'),
+    },
+  ],
   extraOptions: () => import('./Settings.vue').then(m => m.default),
   options: {
     up: {
