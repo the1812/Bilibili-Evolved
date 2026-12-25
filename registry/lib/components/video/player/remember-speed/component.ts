@@ -114,7 +114,7 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
     }
   }
 
-  onSpeedContext({ videoSpeedChange$, videoIdObject }: SpeedContext) {
+  onSpeedContext({ videoSpeedChange$, videoIdObject, set, signal }: SpeedContext) {
     if (this.usesRbvp()) {
       videoSpeedChange$.subscribe(value => {
         if (!this.settings.enabled) {
@@ -139,18 +139,30 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
     const restoredVideoSpeed = this.getRestoredVideoSpeed(videoIdObject)
     // 在用户第一次使用倍速记忆功能时，restoredVideoSpeed 可能为空
     if (restoredVideoSpeed) {
-      // 还原记忆的倍速值
-      requestIdleCallback(async () => {
+      const isActive = () =>
+        !signal.aborted &&
+        this.settings.enabled &&
+        !this.usesRbvp() &&
+        videoIdObject.cid === unsafeWindow.cid
+      // 等扩展倍速注入菜单项
+      queueMicrotask(async () => {
+        if (!isActive()) {
+          return
+        }
         try {
-          await this.setVideoSpeed(restoredVideoSpeed, 1000)
-          if (this.options.showRestoreTip) {
-            let msg = `已还原到 ${formatSpeedText(restoredVideoSpeed)} 倍速`
-            if (this.options.individualRemember && this.matchRememberSpeed() != null) {
-              msg = `【独立倍速视频】${msg}`
-            }
-            Toast.info(msg, this.metadata.displayName, 3000)
+          await set(restoredVideoSpeed, 1000)
+          if (!isActive() || !this.options.showRestoreTip) {
+            return
           }
+          let msg = `已还原到 ${formatSpeedText(restoredVideoSpeed)} 倍速`
+          if (this.options.individualRemember && this.matchRememberSpeed() != null) {
+            msg = `【独立倍速视频】${msg}`
+          }
+          Toast.info(msg, this.metadata.displayName, 3000)
         } catch (err) {
+          if (!isActive()) {
+            return
+          }
           const toastTitle = `${this.metadata.displayName} - 倍速还原操作失败`
           const toastContent =
             err instanceof NoSuchSpeedMenuItemElementError
@@ -163,7 +175,7 @@ export class RememberSpeedComponent extends EntrySpeedComponent<Options> {
     }
 
     videoSpeedChange$.subscribe(value => {
-      if (!this.settings.enabled) {
+      if (!this.settings.enabled || videoIdObject.cid !== unsafeWindow.cid) {
         return
       }
       // 记忆倍速值

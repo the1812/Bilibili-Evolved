@@ -1,4 +1,4 @@
-import { ComponentSettings, getComponentSettings } from '@/core/settings'
+import { ComponentSettings, getComponentSettings, isComponentEnabled } from '@/core/settings'
 import { addStyle } from '@/core/style'
 import { Toast } from '@/core/toast'
 import { dea, des } from '@/core/utils'
@@ -327,7 +327,14 @@ export class ExtendSpeedComponent extends EntrySpeedComponent<Options> {
 
   currentSpeedValue: number
 
-  onSpeedContext({ menuListElementClickSpeedChange$, playbackRate$ }: SpeedContext) {
+  onSpeedContext({
+    menuListElementClickSpeedChange$,
+    playbackRate$,
+    videoElement,
+    set,
+    force,
+    signal,
+  }: SpeedContext) {
     this.options.extendSpeedList$.subscribe({
       next: extendSpeedList =>
         this.patch(
@@ -337,7 +344,7 @@ export class ExtendSpeedComponent extends EntrySpeedComponent<Options> {
           ),
         ),
       complete: () => {
-        this.unpatch()
+        this.unpatch?.()
       },
     })
 
@@ -418,26 +425,45 @@ export class ExtendSpeedComponent extends EntrySpeedComponent<Options> {
 
     menuListElementClickSpeedChange$.subscribe({
       next: value => {
-        this.forceVideoSpeedWithUpdateStyle(value)
+        this.forceVideoSpeedWithUpdateStyle(value, force, signal)
         this.currentSpeedValue = value
       },
       complete: () => {
-        // 并不能指望 setVideoSpeed 正常工作，但是模拟点击仍然可能引发一些副作用，所以还是需要调用它...
-        this.setVideoSpeed(nativeSpeedValue)
-        this.forceVideoSpeedWithUpdateStyle(nativeSpeedValue)
+        if (this.settings.enabled) {
+          return
+        }
+        if (!NATIVE_SUPPORTED_VALUES.includes(videoElement.playbackRate)) {
+          this.setVideoSpeed(nativeSpeedValue).catch(console.warn)
+        }
+        this.currentSpeedValue = undefined
       },
     })
 
-    this.currentSpeedValue &&
-      requestIdleCallback(() => {
-        this.setVideoSpeed(this.currentSpeedValue, 1000)
+    if (
+      this.settings.enabled &&
+      this.currentSpeedValue &&
+      !isComponentEnabled('rememberVideoSpeed')
+    ) {
+      queueMicrotask(() => {
+        if (!signal.aborted && this.settings.enabled && this.currentSpeedValue) {
+          set(this.currentSpeedValue, 1000).catch(console.error)
+        }
       })
+    }
   }
 
-  protected async forceVideoSpeedWithUpdateStyle(value: number) {
-    await this.forceVideoSpeed(value)
+  protected async forceVideoSpeedWithUpdateStyle(
+    value: number,
+    force: (speed: number) => Promise<void>,
+    signal: AbortSignal,
+  ) {
+    await force(value)
     // 番剧类的视频的激活 class 居然是按子元素顺序修改的，只能步其后尘再强制改一次了
-    setTimeout(() => this.forceUpdateStyle(value))
+    setTimeout(() => {
+      if (!signal.aborted) {
+        this.forceUpdateStyle(value)
+      }
+    })
   }
 
   protected readonly filterNativeSpeed =
@@ -456,6 +482,13 @@ export class ExtendSpeedComponent extends EntrySpeedComponent<Options> {
     if (!this.inputElement) {
       this.inputElement = this.createInputElement()
       menuListElement.prepend(this.inputElement.node)
+      this.unpatch = () => {
+        this.inputElement.destroy()
+        this.inputElement = undefined
+        this.elementMap.forEach(vnode => vnode.destroy())
+        this.elementMap.length = 0
+        this.unpatch = undefined
+      }
     }
 
     if (deleteCount === 0 && added.length === 0) {
@@ -481,13 +514,6 @@ export class ExtendSpeedComponent extends EntrySpeedComponent<Options> {
       .forEach((it: HTMLLIElement) => {
         it.style.order = calcOrder(parseSpeedText(it.innerHTML))
       })
-
-    this.unpatch = () => {
-      this.inputElement.destroy()
-      this.inputElement = undefined
-      this.elementMap.forEach(vnode => vnode.destroy())
-      this.elementMap.length = 0
-    }
   }
 
   protected forceUpdateStyle(value: number) {
@@ -513,7 +539,7 @@ export class ExtendSpeedComponent extends EntrySpeedComponent<Options> {
       element.classList.remove(...ExtendSpeedComponent.activeClassName.split(','))
     }
     // 对于被强制更新的菜单项，添加激活态的类名
-    querySpeedMenuItemElement(value).classList.add(
+    querySpeedMenuItemElement(value)?.classList.add(
       ...ExtendSpeedComponent.activeClassName.split(','),
     )
     // 关闭菜单

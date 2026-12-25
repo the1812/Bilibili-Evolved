@@ -1,5 +1,5 @@
 import { addComponentListener, getComponentSettings } from '@/core/settings'
-import { getSpeedContext } from '../common/speed/context'
+import { getSpeedContext, SpeedContext } from '../common/speed/context'
 import type { RBVPEngineContext, RBVPRuntime, RBVPResolvedAction } from '../rbvp/types'
 import { getRememberSpeedRbvpApi, readRememberSpeedGlobal, readRememberSpeedLocal } from './api'
 import type { Options } from './component'
@@ -36,15 +36,19 @@ export const rememberVideoSpeedNamespaceProvider = {
   },
   isComponentEnabled: () => getComponentSettings<Options>('rememberVideoSpeed').enabled,
   setup: async (runtime: RBVPRuntime) => {
+    const bindSpeedContext = (speedContext: SpeedContext) => {
+      speedContext.videoSpeedChange$.subscribe(value => {
+        const api = getRememberSpeedRbvpApi()
+        if (!api || runtime.hasGuard(rememberVideoSpeedGuard)) {
+          return
+        }
+        api.rememberGlobalSpeed(value)
+        api.rememberLocalSpeed(value)
+      })
+    }
     const speedContext = await getSpeedContext()
-    speedContext.videoSpeedChange$.subscribe(value => {
-      const api = getRememberSpeedRbvpApi()
-      if (!api || runtime.hasGuard(rememberVideoSpeedGuard)) {
-        return
-      }
-      api.rememberGlobalSpeed(value)
-      api.rememberLocalSpeed(value)
-    })
+    bindSpeedContext(speedContext)
+    speedContext.speedContext$.subscribe(bindSpeedContext)
     addComponentListener('rememberVideoSpeed.useRbvp', () => {
       runtime.requestApplyRules()
     })

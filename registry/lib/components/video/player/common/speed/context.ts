@@ -1,9 +1,12 @@
 import { playerAgent } from '@/components/video/player-agent'
-import { LifeCycleEventTypes } from '@/core/life-cycle'
-import { videoChange } from '@/core/observer'
+import { hasRaisedLifeCycleEvent, LifeCycleEventTypes } from '@/core/life-cycle'
+import { childListSubtree, videoChange } from '@/core/observer'
+import { isComponentEnabled } from '@/core/settings'
 import { des } from '@/core/utils'
 import { ascendingSort } from '@/core/utils/sort'
-import { bindCallback, concat, firstValueFrom, fromEvent, of, subject, Subject } from '../mini-rxjs'
+import { matchCurrentPage, playerUrls } from '@/core/utils/urls'
+import { plugins } from '@/plugins/plugin'
+import { bindCallback, fromEvent, of, subject, Subject } from '../mini-rxjs'
 import { bufferSet } from '../mini-rxjs/operators/bufferSet'
 import { combineLatest } from '../mini-rxjs/operators/combineLatest'
 import { debounceTime } from '../mini-rxjs/operators/debounceTime'
@@ -45,6 +48,7 @@ export enum SpeedSeekPosition {
 }
 
 export interface SpeedContext {
+  readonly signal: AbortSignal
   readonly videoChange$: Subject<VideoIdObject>
   readonly speedContext$: Subject<SpeedContext>
   readonly videoIdObject: VideoIdObject
@@ -145,15 +149,11 @@ const useMutationObserver = (
   return observer
 }
 
-const buildElementPart = ([containerElement, videoElement]: [
-  HTMLElement | null,
-  HTMLVideoElement | null,
-]) => {
-  if (!containerElement) {
-    throw new Error('speed container element not found!')
-  }
-  if (!videoElement) {
-    throw new Error('video element not found!')
+const buildElementPart = () => {
+  const containerElement = PLAYER_AGENT.custom.speedContainer.sync()
+  const videoElement = PLAYER_AGENT.query.video.element.sync() as HTMLVideoElement | null
+  if (!containerElement || !videoElement) {
+    return null
   }
 
   const nameBtnElement = containerElement.querySelector(
@@ -162,6 +162,13 @@ const buildElementPart = ([containerElement, videoElement]: [
   const menuListElement = containerElement.querySelector(
     PLAYER_AGENT.custom.speedMenuList.selector,
   ) as HTMLElement
+  if (
+    !nameBtnElement ||
+    !nameBtnElement.textContent.trim() ||
+    !menuListElement?.querySelector(PLAYER_AGENT.custom.speedMenuItem.selector)
+  ) {
+    return null
+  }
 
   const query = (speed: number) =>
     des<HTMLElement | null>(
@@ -178,6 +185,7 @@ const buildElementPart = ([containerElement, videoElement]: [
   let activeVideoSpeed: number
   let oldActiveVideoSpeed: number
   let availableSpeedValues: number[]
+  const abortController = new AbortController()
   const menuListElementMutations$ = subject()
   const activeVideoSpeed$ = subject<number>().pipe(distinctUntilChanged())
 
@@ -243,11 +251,13 @@ const buildElementPart = ([containerElement, videoElement]: [
   )
 
   const dispose = () => {
+    abortController.abort()
     menuListElementObserver.disconnect()
     nameBtnElementObserver.disconnect()
   }
 
   return {
+    signal: abortController.signal,
     containerElement,
     videoElement,
     nameBtnElement,
@@ -264,8 +274,9 @@ const buildElementPart = ([containerElement, videoElement]: [
 
 const buildSubjectPart = (elementContext: ReturnType<typeof buildElementPart>) => {
   const { videoElement, menuListElement } = elementContext
+  const menuClicks = fromEvent(menuListElement, 'click')
 
-  const menuListElementClickSpeed$ = fromEvent(menuListElement, 'click').pipe<number>(
+  const menuListElementClickSpeed$ = menuClicks.pipe<number>(
     map(ev => {
       const { innerText, innerHTML } = ev.target as HTMLLIElement
       const speedText = innerText.trim() || innerHTML.trim()
@@ -279,19 +290,24 @@ const buildSubjectPart = (elementContext: ReturnType<typeof buildElementPart>) =
 
     do {
       proto = Object.getPrototypeOf(proto)
-    } while (proto === null || !Object.prototype.hasOwnProperty.call(proto, 'playbackRate'))
+    } while (proto !== null && !Object.prototype.hasOwnProperty.call(proto, 'playbackRate'))
 
     const descriptor = Object.getOwnPropertyDescriptor(proto, 'playbackRate')
+    const hookedSetter = function setPlaybackRate(this: HTMLVideoElement, v: number) {
+      descriptor.set.call(this, v)
+      if (this === videoElement) {
+        next(v)
+      }
+    }
 
     Object.defineProperty(proto, 'playbackRate', {
-      set(v) {
-        descriptor.set.call(this, v)
-        next(v)
-      },
+      set: hookedSetter,
     })
 
     return () => {
-      Object.defineProperty(proto, 'playbackRate', descriptor)
+      if (Object.getOwnPropertyDescriptor(proto, 'playbackRate')?.set === hookedSetter) {
+        Object.defineProperty(proto, 'playbackRate', descriptor)
+      }
     }
   })
   const menuListElementClickSpeedChange$ = menuListElementClickSpeed$.pipe(distinctUntilChanged())
@@ -301,8 +317,10 @@ const buildSubjectPart = (elementContext: ReturnType<typeof buildElementPart>) =
   // 播放器的临时加速可能只修改播放按钮文字，不会触发倍速菜单点击。
   // 只用按钮文字的变化记录历史，会把临时倍速误认为用户上次选择的倍速。
   menuListElementClickSpeedChange$.subscribe(speed => {
-    oldSelectedVideoSpeed = selectedVideoSpeed
-    selectedVideoSpeed = speed
+    if (speed !== selectedVideoSpeed) {
+      oldSelectedVideoSpeed = selectedVideoSpeed
+      selectedVideoSpeed = speed
+    }
   })
 
   const playbackRateChange$ = playbackRate$.pipe(distinctUntilChanged())
@@ -337,6 +355,7 @@ const buildSubjectPart = (elementContext: ReturnType<typeof buildElementPart>) =
     lodash.values(subjects).forEach(subject$ => {
       subject$.complete()
     })
+    menuClicks.complete()
     elementContext.dispose()
   }
 
@@ -367,40 +386,71 @@ export const [NoSuchSpeedMenuItemElementError] = useShare(
 
 const buildMethodPart = (speedContext: ReturnType<typeof buildSubjectPart>) => {
   const {
+    signal,
     query,
     videoElement,
-    videoSpeedChange$,
+    playbackRate$,
     getOldActiveVideoSpeed,
     getAvailableSpeedValues,
     getActiveVideoSpeed,
   } = speedContext
 
   const set = async (value: number, timeoutArg = 200) => {
+    if (signal.aborted) {
+      return
+    }
     const speedMenuItemElement = query(value)
-
     if (speedMenuItemElement == null) {
       throw new NoSuchSpeedMenuItemElementError(value)
     }
-
-    speedMenuItemElement.click()
-
-    const check = result => {
-      if ((result ?? videoElement.playbackRate) !== value) {
-        throw new Error(`failed to set ${formatSpeedText(value)} video speed.`)
+    if (
+      videoElement.playbackRate === value &&
+      getActiveVideoSpeed() === value &&
+      speedMenuItemElement.matches(PLAYER_AGENT.custom.active.selector)
+    ) {
+      return
+    }
+    await new Promise<void>((resolve, reject) => {
+      const ac = new AbortController()
+      let timer: number | undefined
+      let unsubscribe: (() => void) | undefined
+      const done = (error?: Error) => {
+        if (ac.signal.aborted) {
+          return
+        }
+        ac.abort()
+        clearTimeout(timer)
+        unsubscribe?.()
+        if (error) {
+          reject(error)
+        } else {
+          resolve()
+        }
       }
-    }
+      const check = () => {
+        if (videoElement.playbackRate === value) {
+          done()
+        }
+      }
 
-    const promises = [
-      firstValueFrom(videoSpeedChange$.pipe(debounceTime(Math.max(0, timeoutArg || 0)))),
-    ]
+      unsubscribe = playbackRate$.subscribe(check)
+      videoElement.addEventListener('ratechange', check, { signal: ac.signal })
+      signal.addEventListener('abort', () => done(), { once: true, signal: ac.signal })
 
-    if (timeoutArg > 0) {
-      promises.push(
-        new Promise((resolve, reject) => setTimeout(() => setTimeout(reject, timeoutArg))),
-      )
-    }
-
-    await Promise.all(promises).then(check).catch(check)
+      speedMenuItemElement.click()
+      check()
+      if (!ac.signal.aborted) {
+        timer = window.setTimeout(
+          () =>
+            done(
+              videoElement.playbackRate === value
+                ? undefined
+                : new Error(`failed to set ${formatSpeedText(value)} video speed.`),
+            ),
+          Math.max(0, timeoutArg || 0),
+        )
+      }
+    })
   }
 
   const force = async (value: number) => {
@@ -477,7 +527,32 @@ const buildMethodPart = (speedContext: ReturnType<typeof buildSubjectPart>) => {
   })
 }
 
-const useShareSpeedContext = () => useShare<DisposableSpeedContext>('speed.speedContext')
+interface SpeedContextState {
+  current?: DisposableSpeedContext
+  pending?: {
+    promise: Promise<DisposableSpeedContext>
+    resolve: (context: DisposableSpeedContext) => void
+    reject: (error: unknown) => void
+  }
+  buildVersion: number
+  initialized?: boolean
+}
+
+const useSpeedContextState = () =>
+  useShare<SpeedContextState>('speed.speedContextState', () => ({ buildVersion: 0 }))
+
+const getPendingPromise = (state: SpeedContextState) => {
+  if (!state.pending) {
+    let resolve: (context: DisposableSpeedContext) => void
+    let reject: (error: unknown) => void
+    const promise = new Promise<DisposableSpeedContext>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    state.pending = { promise, resolve, reject }
+  }
+  return state.pending.promise
+}
 
 export const useShareBuildArgument$ = () =>
   useShare<Subject<unknown>>('speed.buildArguments$', () =>
@@ -487,64 +562,107 @@ export const useShareBuildArgument$ = () =>
 export const getSpeedContext = async (
   build: (args) => (context: DisposableSpeedContext) => DisposableSpeedContext = lodash.identity,
 ) => {
-  const [speedContext, setSpeedContext] = useShareSpeedContext()
+  if (!matchCurrentPage(playerUrls)) {
+    return undefined
+  }
+  const [state] = useSpeedContextState()
 
-  if (speedContext) {
-    return speedContext
+  if (state.initialized) {
+    return state.current ?? getPendingPromise(state)
   }
 
-  let resolveBuildPromise
-  let rejectBuildPromise
+  state.initialized = true
+
+  let cancelWaiting: () => void
 
   const [lifeCycleComponentLoaded$] = useShare('lifeCycleComponentLoaded$', () =>
-    fromEvent(unsafeWindow, LifeCycleEventTypes.ComponentsLoaded),
+    hasRaisedLifeCycleEvent(LifeCycleEventTypes.ComponentsLoaded)
+      ? of(undefined)
+      : fromEvent(unsafeWindow, LifeCycleEventTypes.ComponentsLoaded),
   )
   const [shareBuildArgument$] = useShareBuildArgument$()
+  // 仅装快捷键插件时回退等 ComponentsLoaded
+  const buildArgs$ = subject(({ next }) => {
+    const cancelFallback = lifeCycleComponentLoaded$.subscribe(() => next([]))
+    return shareBuildArgument$.subscribe((components: EntrySpeedComponent[]) => {
+      cancelFallback()
+      cancelWaiting?.()
+      state.buildVersion++
+      next(components)
+    })
+  }).pipe(debounceTime(0))
   const [videoChange$] = useShare('speed.videoChange$', () =>
     bindCallback<VideoIdObject>(videoChange).pipe(filter(({ aid, cid }) => aid || cid)),
   )
+  const settlePending = (context?: DisposableSpeedContext, err?: unknown) => {
+    const { pending } = state
+    state.pending = undefined
+    if (err) {
+      pending?.reject(err)
+    } else if (context) {
+      pending?.resolve(context)
+    }
+  }
   const [speedContext$] = useShare('speed.speedContext$', () =>
-    subject<DisposableSpeedContext>(({ next }) =>
-      combineLatest(
-        videoChange$,
-        concat(of([]), shareBuildArgument$),
-        lifeCycleComponentLoaded$,
-      ).subscribe(([videoIdObject, shareBuildArgument]) => {
-        const [oldSpeedContext] = useShareSpeedContext()
-        oldSpeedContext?.dispose()
-        rejectBuildPromise?.('context update')
-
-        const buildPromise = new Promise((resolve, reject) => {
-          resolveBuildPromise = resolve
-          rejectBuildPromise = reject
-        })
-
-        Promise.all([
-          Promise.all([
-            PLAYER_AGENT.custom.speedContainer() as Promise<HTMLElement | null>,
-            PLAYER_AGENT.query.video.element() as Promise<HTMLVideoElement | null>,
-          ]).then(resolveBuildPromise),
-          buildPromise,
-        ])
-          .then(([, elements]) => elements)
-          .then(buildElementPart)
-          .then(buildSubjectPart)
-          .then(buildMethodPart)
-          .then(context =>
-            Object.assign(context, {
-              videoIdObject,
-              speedContext$,
-              videoChange$,
-            }),
-          )
-          .then(build(shareBuildArgument))
-          .then(next)
-          .catch(err => console.error(err))
-      }),
+    subject<DisposableSpeedContext>(() =>
+      combineLatest(videoChange$, buildArgs$).subscribe(
+        ([videoIdObject, components]: [VideoIdObject, EntrySpeedComponent[]]) => {
+          const version = ++state.buildVersion
+          cancelWaiting?.()
+          const oldSpeedContext = state.current
+          state.current = undefined
+          getPendingPromise(state)
+          oldSpeedContext?.dispose()
+          if (version !== state.buildVersion || components.some(c => !c.settings.enabled)) {
+            return
+          }
+          if (
+            !components.length &&
+            !plugins.some(plugin => plugin.name === 'speed.keymap') &&
+            !isComponentEnabled('rbvp')
+          ) {
+            return
+          }
+          const [observer] = childListSubtree(document.body, (_, current) => {
+            try {
+              current.disconnect()
+              const elements = buildElementPart()
+              if (!elements) {
+                const player = PLAYER_AGENT.query.bilibiliPlayer.sync() ?? document.body
+                current.observe(player, { childList: true, subtree: true })
+                for (let parent = player.parentElement; parent; parent = parent.parentElement) {
+                  current.observe(parent, { childList: true })
+                }
+                return
+              }
+              if (version !== state.buildVersion) {
+                return
+              }
+              const context = build(components)(
+                Object.assign(buildMethodPart(buildSubjectPart(elements)), {
+                  videoIdObject,
+                  speedContext$,
+                  videoChange$,
+                }),
+              )
+              state.current = context
+              settlePending(context)
+              speedContext$.next(context)
+            } catch (err) {
+              if (version !== state.buildVersion) {
+                return
+              }
+              console.error(err)
+              settlePending(undefined, err)
+            }
+          })
+          cancelWaiting = () => observer.disconnect()
+        },
+      ),
     ),
   )
 
-  speedContext$.subscribe(setSpeedContext)
+  speedContext$.subscribe()
 
-  return firstValueFrom(speedContext$)
+  return getPendingPromise(state)
 }

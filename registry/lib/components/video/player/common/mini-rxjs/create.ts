@@ -21,7 +21,8 @@ export const fromPromise = <T>(promise: Promise<T>) =>
 
 export const bindCallback = <T>(cb: (...args: any[]) => any, ...args_: any[]) =>
   subject<T>(({ next }) => {
-    cb(...args_, next)
+    const teardown = cb(...args_, next)
+    return typeof teardown === 'function' ? teardown : undefined
   })
 
 export const concat = (...subjects: Subject<unknown>[]) =>
@@ -32,6 +33,7 @@ export const concat = (...subjects: Subject<unknown>[]) =>
       const s = copiedSubjects.shift()
       if (!s) {
         complete()
+        return
       }
       s.subscribe({
         next,
