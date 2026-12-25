@@ -68,6 +68,7 @@ const decodeTitle = (title: string) => {
 }
 
 const FollowingListPageSize = 500
+const AutoRefreshCooldownMs = 15 * 1000
 const { options } = getComponentSettings<ExtendFeedsLiveOptions>('extendFeedsLive')
 const items = ref<LiveInfo[]>([])
 const pinnedUsers = ref<FollowingUserInfo[]>([])
@@ -75,6 +76,7 @@ const hiddenUsers = ref<FollowingUserInfo[]>([])
 const loaded = ref(false)
 const keyword = ref('')
 let fetching = false
+let lastFetchedAt = 0
 
 const filteredItems = computed(() => {
   if (keyword.value) {
@@ -216,6 +218,7 @@ const fetchLiveList = async (silent = false) => {
       .sort(sortByUsers(pinnedUsers.value, false))
       .filter(item => !hiddenUsers.value.some(user => sameUID(user.mid, item.uid)))
     items.value = sortedItems
+    lastFetchedAt = Date.now()
   } finally {
     loaded.value = true
     fetching = false
@@ -226,19 +229,25 @@ const initializeLiveList = async () => {
   await fetchFollowingLists()
   await fetchLiveList()
 }
-const handleVisibilityChange = () => {
-  if (document.visibilityState === 'visible' && loaded.value) {
-    fetchLiveList(true)
+const handleAutoRefresh = () => {
+  if (document.visibilityState !== 'visible' || !loaded.value) {
+    return
   }
+  if (Date.now() - lastFetchedAt < AutoRefreshCooldownMs) {
+    return
+  }
+  fetchLiveList(true)
 }
 addComponentListener('extendFeedsLive.pinnedListID', initializeLiveList)
 addComponentListener('extendFeedsLive.hiddenListID', initializeLiveList)
 onMounted(() => {
   initializeLiveList()
-  document.addEventListener('visibilitychange', handleVisibilityChange)
+  document.addEventListener('visibilitychange', handleAutoRefresh)
+  window.addEventListener('focus', handleAutoRefresh)
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  document.removeEventListener('visibilitychange', handleAutoRefresh)
+  window.removeEventListener('focus', handleAutoRefresh)
   removeComponentListener('extendFeedsLive.pinnedListID', initializeLiveList)
   removeComponentListener('extendFeedsLive.hiddenListID', initializeLiveList)
 })
