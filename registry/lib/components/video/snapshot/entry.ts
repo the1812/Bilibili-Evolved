@@ -11,17 +11,17 @@ import {
   spaceUploadVideosUrls,
   videoUrls,
 } from '@/core/utils/urls'
-import ToolbarButton from './ToolbarButton.vue'
-import ViewButton from './ViewButton.vue'
 import { getConsole, getOptions } from './handler'
 import { ButtonPosition, isButtonEnabled, parseButtonPosition } from './options'
+import CardButton from './ui/CardButton.vue'
+import ToolbarButton from './ui/ToolbarButton.vue'
 
 function hasSnapshotButton(card: Element) {
   return card.querySelector('.view-snapshot-button') !== null
 }
 
 function createButton(vid: number | string, cid: number, title: string, position: string) {
-  const vm = new (Vue.extend(ViewButton))({
+  const vm = new (Vue.extend(CardButton))({
     propsData: {
       vid,
       cid,

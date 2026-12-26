@@ -8,7 +8,7 @@ import {
 } from '@/core/utils/urls'
 import { entry } from './entry'
 import { options } from './options'
-import { downloadVideoPlugin, keymapPlugin } from './plugin.ts'
+import { downloadVideoPlugin, keymapPlugin } from './plugin'
 
 export const componentName = 'videoSnapshot'
 export const displayName = '视频快照'
@@ -34,7 +34,7 @@ export const component = defineComponentMetadata({
   options,
   widget: {
     condition: hasVideo,
-    component: () => import('./Widget.vue').then(m => m.default),
+    component: () => import('./ui/Widget.vue').then(m => m.default),
   },
   plugin: [
     {

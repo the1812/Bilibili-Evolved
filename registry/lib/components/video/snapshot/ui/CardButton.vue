@@ -14,7 +14,7 @@
 
 <script lang="ts">
 import { VIcon } from '@/ui'
-import { createSnapshotGrid, getOptions, openViewer, getConsole } from './handler'
+import { createSnapshotGrid, getOptions, openViewer, getConsole } from '../handler'
 
 export default Vue.extend({
   components: {

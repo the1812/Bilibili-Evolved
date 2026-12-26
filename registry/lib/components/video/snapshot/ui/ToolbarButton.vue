@@ -12,7 +12,7 @@
 
 <script lang="ts">
 import { VIcon } from '@/ui'
-import { currentVideoInstance, viewFromCurrentVideo } from './handler'
+import { currentVideoInstance, viewFromCurrentVideo } from '../handler'
 
 export default Vue.extend({
   components: {

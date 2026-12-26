@@ -1,10 +1,10 @@
-import { getComponentSettings } from '@/core/settings/helpers.ts'
-import { Toast } from '@/core/toast/index.ts'
-import { PluginMinimalData } from '@/plugins/plugin.ts'
-import { KeyBindingAction } from '../../utils/keymap/bindings.ts'
-import { DownloadVideoAssets } from '../download/types.ts'
-import { generateDownloadAssets, viewFromCurrentVideo } from './handler.ts'
-import { componentName, displayName } from './index.ts'
+import { getComponentSettings } from '@/core/settings'
+import { Toast } from '@/core/toast/index'
+import { PluginMinimalData } from '@/plugins/plugin'
+import { KeyBindingAction } from '../../utils/keymap/bindings'
+import { DownloadVideoAssets } from '../download/types'
+import { generateDownloadAssets, viewFromCurrentVideo } from './handler'
+import { componentName, displayName } from './index'
 
 export const downloadVideoPlugin: PluginMinimalData['setup'] = ({ addData }) => {
   addData('downloadVideo.assets', async (assets: DownloadVideoAssets[]) => {
@@ -24,7 +24,7 @@ export const downloadVideoPlugin: PluginMinimalData['setup'] = ({ addData }) => 
         const toast = Toast.info('生成视频快照中...', displayName)
         return generateDownloadAssets(infos, toast)
       },
-      component: () => import('./Plugin.vue').then(m => m.default),
+      component: () => import('./ui/Plugin.vue').then(m => m.default),
     })
   })
 }
