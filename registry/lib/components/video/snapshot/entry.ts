@@ -1,8 +1,9 @@
 import { forEachFeedsCard } from '@/components/feeds/api'
 import { ComponentEntry } from '@/components/types'
+import { addVideoActionButton } from '@/components/video/video-actions'
 import { childListSubtree, urlChange } from '@/core/observer'
 import { select } from '@/core/spin-query'
-import { getVue2Data, playerReady } from '@/core/utils'
+import { getVue2Data, mountVueComponent, playerReady } from '@/core/utils'
 import {
   feedsUrls,
   matchCurrentPage,
@@ -10,6 +11,7 @@ import {
   spaceUploadVideosUrls,
   videoUrls,
 } from '@/core/utils/urls'
+import ToolbarButton from './ToolbarButton.vue'
 import ViewButton from './ViewButton.vue'
 import { getConsole, getOptions } from './handler'
 import { ButtonPosition, isButtonEnabled, parseButtonPosition } from './options'
@@ -194,6 +196,12 @@ function addButtonOnFeedCards() {
 
 export const entry: ComponentEntry = async () => {
   const options = getOptions()
+
+  if (options.videoToolbarButton && matchCurrentPage(videoUrls)) {
+    const vm: Vue = mountVueComponent(ToolbarButton)
+    addVideoActionButton(() => vm.$el)
+  }
+
   urlChange(() => {
     clearRecommendListObserver()
     clearSpaceListObserver()

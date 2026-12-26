@@ -75,6 +75,10 @@ export const options = defineOptionsMetadata({
     displayName: '预览快照图时可下载',
     defaultValue: false,
   },
+  videoToolbarButton: {
+    displayName: '视频工具栏按钮',
+    defaultValue: true,
+  },
   recommendListButton: {
     displayName: '推荐列表视频按钮',
     dropdownEnum: ButtonPosition,
