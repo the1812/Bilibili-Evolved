@@ -1,7 +1,7 @@
 import { defineOptionsMetadata, OptionsOfMetadata } from '@/components/define'
 import { unreachable } from '@/core/utils'
 
-export enum ButtonPosition {
+export enum CardButtonPosition {
   Off = '关',
   TopLeft = '左上',
   TopRight = '右上',
@@ -9,23 +9,43 @@ export enum ButtonPosition {
   BottomRight = '右下',
 }
 
-export function parseButtonPosition(position: ButtonPosition) {
+export function parseCardButtonPosition(position: CardButtonPosition) {
   switch (position) {
-    case ButtonPosition.TopLeft:
+    case CardButtonPosition.TopLeft:
       return 'top left'
-    case ButtonPosition.TopRight:
+    case CardButtonPosition.TopRight:
       return 'top right'
-    case ButtonPosition.BottomLeft:
+    case CardButtonPosition.BottomLeft:
       return 'bottom left'
-    case ButtonPosition.BottomRight:
+    case CardButtonPosition.BottomRight:
       return 'bottom right'
     default:
       return unreachable()
   }
 }
 
-export function isButtonEnabled(position: ButtonPosition) {
-  return position !== ButtonPosition.Off
+export function isCardButtonEnabled(position: CardButtonPosition) {
+  return position !== CardButtonPosition.Off
+}
+
+export enum ToolbarButtonMode {
+  Off = '关',
+  Auto = '自动',
+  Icon = '图标',
+  IconAndText = '图标 + 文字',
+}
+
+export function parseToolbarButtonMode(mode: ToolbarButtonMode) {
+  switch (mode) {
+    case ToolbarButtonMode.Auto:
+      return 'auto'
+    case ToolbarButtonMode.Icon:
+      return 'icon-only'
+    case ToolbarButtonMode.IconAndText:
+      return 'icon-and-text'
+    default:
+      return unreachable()
+  }
 }
 
 export const options = defineOptionsMetadata({
@@ -77,27 +97,28 @@ export const options = defineOptionsMetadata({
   },
   videoToolbarButton: {
     displayName: '视频工具栏按钮',
-    defaultValue: true,
+    dropdownEnum: ToolbarButtonMode,
+    defaultValue: ToolbarButtonMode.Auto,
   },
   recommendListButton: {
     displayName: '推荐列表视频按钮',
-    dropdownEnum: ButtonPosition,
-    defaultValue: ButtonPosition.TopRight,
+    dropdownEnum: CardButtonPosition,
+    defaultValue: CardButtonPosition.TopRight,
   },
   uploadListButton: {
     displayName: 'UP主投稿视频按钮',
-    dropdownEnum: ButtonPosition,
-    defaultValue: ButtonPosition.TopRight,
+    dropdownEnum: CardButtonPosition,
+    defaultValue: CardButtonPosition.TopRight,
   },
   favoriteListButton: {
     displayName: '收藏夹视频按钮',
-    dropdownEnum: ButtonPosition,
-    defaultValue: ButtonPosition.TopRight,
+    dropdownEnum: CardButtonPosition,
+    defaultValue: CardButtonPosition.TopRight,
   },
   feedCardButton: {
     displayName: '动态视频按钮',
-    dropdownEnum: ButtonPosition,
-    defaultValue: ButtonPosition.TopRight,
+    dropdownEnum: CardButtonPosition,
+    defaultValue: CardButtonPosition.TopRight,
   },
 })
 

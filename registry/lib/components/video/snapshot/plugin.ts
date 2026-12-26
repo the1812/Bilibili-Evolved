@@ -1,10 +1,10 @@
 import { getComponentSettings } from '@/core/settings'
-import { Toast } from '@/core/toast/index'
+import { Toast } from '@/core/toast'
 import { PluginMinimalData } from '@/plugins/plugin'
+import { componentName, displayName } from '.'
 import { KeyBindingAction } from '../../utils/keymap/bindings'
 import { DownloadVideoAssets } from '../download/types'
 import { generateDownloadAssets, viewFromCurrentVideo } from './handler'
-import { componentName, displayName } from './index'
 
 export const downloadVideoPlugin: PluginMinimalData['setup'] = ({ addData }) => {
   addData('downloadVideo.assets', async (assets: DownloadVideoAssets[]) => {

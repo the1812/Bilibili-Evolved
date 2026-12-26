@@ -133,6 +133,9 @@ export const currentVideoInstance = (() => {
 })()
 
 export async function viewFromCurrentVideo() {
+  if (!(unsafeWindow.aid && unsafeWindow.cid)) {
+    return
+  }
   if (currentVideoInstance.loading) {
     return
   }

@@ -2,6 +2,7 @@
   <div
     title="查看视频快照"
     class="video-toolbar-left-item view-snapshot"
+    :class="displayMode"
     :disabled="disabled"
     @click="onClick"
   >
@@ -17,6 +18,12 @@ import { currentVideoInstance, viewFromCurrentVideo } from '../handler'
 export default Vue.extend({
   components: {
     VIcon,
+  },
+  props: {
+    displayMode: {
+      type: String,
+      default: 'auto',
+    },
   },
   computed: {
     disabled() {
@@ -35,13 +42,27 @@ export default Vue.extend({
 .view-snapshot {
   position: relative;
   margin-right: 8px;
-  font-size: 13px;
+  font-size: 14px;
   min-width: 92px;
   width: auto;
 
   &[disabled] {
     pointer-events: none;
     opacity: 0.5;
+  }
+
+  &.icon-only {
+    .text {
+      display: none;
+    }
+  }
+
+  &.auto {
+    @media screen and (max-width: 1340px), (max-height: 750px) {
+      .text {
+        display: none;
+      }
+    }
   }
 
   .icon {
