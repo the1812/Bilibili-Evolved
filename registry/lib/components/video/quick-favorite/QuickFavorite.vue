@@ -65,7 +65,7 @@
       </template>
     </VPopup>
     <transition name="quick-favorite-tip" @after-leave="tipText = ''">
-      <div v-show="tipShowing" ref="tip" class="quick-favorite-tip">{{ tipText }}</div>
+      <div v-show="tipShowing" class="quick-favorite-tip">{{ tipText }}</div>
     </transition>
   </span>
 </template>
@@ -73,7 +73,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { createPopper } from '@popperjs/core'
-import { BilibiliApiResponse, getJsonWithCredentials } from '@/core/ajax'
+import { bilibiliApi, getJsonWithCredentials } from '@/core/ajax'
 import { componentsMap } from '@/components/component'
 import { sizeChange } from '@/core/observer'
 import {
@@ -95,7 +95,6 @@ interface FavoriteFolder {
 const { options } = getComponentSettings<Options>('quickFavorite')
 const root = ref<HTMLElement>(null)
 const panel = ref<InstanceType<typeof VPopup>>(null)
-const tip = ref<HTMLElement>(null)
 const show = ref(false)
 const displayMode = ref(options.displayMode)
 const favoriteFolderId = ref(options.favoriteFolderID)
@@ -121,35 +120,6 @@ const filteredFolders = computed(() => {
 })
 const scheduleTipHide = lodash.debounce(() => (tipShowing.value = false), 2000)
 
-const positionPopup = (element: HTMLElement) => {
-  const popper = createPopper(root.value, element, {
-    modifiers: [
-      { name: 'offset', options: { offset: [0, 8] } },
-      { name: 'flip', options: { padding: 8 } },
-      { name: 'preventOverflow', options: { padding: 8 } },
-      {
-        name: 'availableHeight',
-        enabled: true,
-        phase: 'beforeRead',
-        fn: () => {
-          const rect = root.value.getBoundingClientRect()
-          element.style.maxHeight = `${Math.max(
-            0,
-            rect.top - 16,
-            window.innerHeight - rect.bottom - 16,
-          )}px`
-        },
-      },
-    ],
-  })
-  const [observer] = sizeChange([root.value, element], () => popper.update())
-  return () => {
-    observer.disconnect()
-    popper.destroy()
-    element.style.maxHeight = ''
-  }
-}
-
 const syncFavoriteState = async () => {
   const currentRequest = ++requestId
   const currentAid = aid
@@ -161,18 +131,17 @@ const syncFavoriteState = async () => {
   }
   loading.value = true
   try {
-    const json = await getJsonWithCredentials<
-      BilibiliApiResponse & { data: { list: FavoriteFolder[] | null } }
-    >(
-      `https://api.bilibili.com/x/v3/fav/folder/created/list-all?type=2&rid=${currentAid}&up_mid=${getUID()}`,
+    const { list } = await bilibiliApi<{ list: FavoriteFolder[] | null }>(
+      getJsonWithCredentials(
+        `https://api.bilibili.com/x/v3/fav/folder/created/list-all?type=2&rid=${currentAid}&up_mid=${getUID()}`,
+      ),
+      '获取收藏夹失败',
+      false,
     )
-    if (json.code !== 0) {
-      throw new Error(`获取收藏夹失败: ${json.message}`)
-    }
     if (currentRequest !== requestId) {
       return
     }
-    folders.value = json.data.list || []
+    folders.value = list || []
     const folder = selectedFolder.value
     if (favoriteFolderId.value && !folder) {
       options.favoriteFolderID = 0
@@ -191,24 +160,37 @@ const syncFavoriteState = async () => {
 }
 
 watch(
-  [listShowing, () => Boolean(tipText.value)],
-  ([listOpen, tipActive], [wasOpen], onCleanup) => {
-    if (wasOpen && !listOpen) {
+  listShowing,
+  (listOpen, _, onCleanup) => {
+    if (!listOpen) {
       search.value = ''
+      return
     }
-    if (
-      listOpen &&
-      !wasOpen &&
-      !loading.value &&
-      (loadError.value || (!useRbvp.value && folders.value.length === 0))
-    ) {
+    if (!loading.value && (loadError.value || (!useRbvp.value && folders.value.length === 0))) {
       syncFavoriteState()
     }
-    const stopPanel = listOpen ? positionPopup(panel.value.$el as HTMLElement) : undefined
-    const stopTip = tipActive ? positionPopup(tip.value) : undefined
+    const element = panel.value.$el as HTMLElement
+    const popper = createPopper(root.value, element, {
+      modifiers: [
+        { name: 'offset', options: { offset: [0, 8] } },
+        { name: 'flip', options: { padding: 8 } },
+        { name: 'preventOverflow', options: { padding: 8 } },
+        {
+          name: 'availableHeight',
+          enabled: true,
+          phase: 'beforeRead',
+          fn: () => {
+            const { top, bottom } = root.value.getBoundingClientRect()
+            element.style.maxHeight = `${Math.max(0, top - 16, window.innerHeight - bottom - 16)}px`
+          },
+        },
+      ],
+    })
+    const [observer] = sizeChange([root.value, element], () => popper.update())
     onCleanup(() => {
-      stopPanel?.()
-      stopTip?.()
+      observer.disconnect()
+      popper.destroy()
+      element.style.maxHeight = ''
     })
   },
   { flush: 'post' },
@@ -222,14 +204,10 @@ const selectFolder = (folder: FavoriteFolder) => {
 }
 
 const toggle = async () => {
-  if (!favoriteFolderId.value) {
-    listShowing.value = true
-    return
-  }
   if (saving) {
     return
   }
-  if (loading.value || loadError.value || !aid) {
+  if (!favoriteFolderId.value || loading.value || loadError.value || !aid) {
     listShowing.value = true
     return
   }
@@ -254,10 +232,7 @@ const toggle = async () => {
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`)
     }
-    const json: BilibiliApiResponse = await response.json()
-    if (json.code !== 0) {
-      throw new Error(json.message)
-    }
+    await bilibiliApi(response.json(), '快速收藏失败', false)
     if (aid === currentAid && favoriteFolderId.value === folderId) {
       isFavorite.value = !wasFavorite
       tipText.value = `${isFavorite.value ? '已添加至' : '已移出'}收藏夹: ${folderName}`
@@ -342,15 +317,12 @@ defineExpose({ setVideo })
       margin-right: 8px;
     }
   }
-  & &-panel,
-  & &-tip {
+  & &-panel {
+    width: 300px;
     max-width: calc(100vw - 16px);
     z-index: 1000;
     box-sizing: border-box;
     line-height: normal;
-  }
-  & &-panel {
-    width: 300px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -425,13 +397,15 @@ defineExpose({ setVideo })
     }
   }
   & &-tip {
-    position: absolute;
-    overflow: auto;
-    overflow-wrap: anywhere;
+    @include absolute-h-center();
+    top: calc(100% + 8px);
+    z-index: 1000;
     padding: 8px;
     border-radius: 4px;
     background: #000d;
     color: #eee;
+    line-height: normal;
+    white-space: nowrap;
     pointer-events: none;
     &-enter-active,
     &-leave-active {
