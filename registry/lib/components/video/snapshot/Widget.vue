@@ -2,7 +2,7 @@
   <div>
     <DefaultWidget
       :disabled="disabled"
-      name="查看预览图"
+      name="查看视频快照"
       icon="mdi-image-multiple-outline"
       class="view-video-snapshot-grid"
       @click="onClick"

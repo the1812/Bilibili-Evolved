@@ -1,6 +1,6 @@
 <template>
   <div class="download-cover-config download-video-config-section" style="display: flex">
-    <div class="download-video-config-title">视频快照图：</div>
+    <div class="download-video-config-title">视频快照：</div>
     <SwitchBox v-model="enabled" />
   </div>
 </template>

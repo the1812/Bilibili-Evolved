@@ -1,12 +1,12 @@
 <template>
   <div
-    title="查看预览图"
+    title="查看视频快照"
     class="video-toolbar-left-item view-snapshot"
     :disabled="disabled"
     @click="onClick"
   >
     <VIcon class="video-toolbar-item-icon icon" :size="28" icon="mdi-image-multiple"></VIcon>
-    <span class="text">查看预览图</span>
+    <span class="text">视频快照</span>
   </div>
 </template>
 
