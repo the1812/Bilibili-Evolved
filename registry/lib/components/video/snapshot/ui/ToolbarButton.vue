@@ -3,37 +3,22 @@
     title="查看视频快照"
     class="video-toolbar-left-item view-snapshot"
     :class="displayMode"
-    :disabled="disabled"
-    @click="onClick"
+    :disabled="currentVideoInstance.loading"
+    @click="viewFromCurrentVideo"
   >
     <VIcon class="video-toolbar-item-icon icon" :size="28" icon="mdi-image-multiple"></VIcon>
     <span class="text">视频快照</span>
   </div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
 import { VIcon } from '@/ui'
 import { currentVideoInstance, viewFromCurrentVideo } from '../handler'
 
-export default Vue.extend({
-  components: {
-    VIcon,
-  },
-  props: {
-    displayMode: {
-      type: String,
-      default: 'auto',
-    },
-  },
-  computed: {
-    disabled() {
-      return currentVideoInstance.loading
-    },
-  },
-  methods: {
-    onClick() {
-      viewFromCurrentVideo()
-    },
+defineProps({
+  displayMode: {
+    type: String,
+    default: 'auto',
   },
 })
 </script>

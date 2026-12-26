@@ -12,63 +12,55 @@
   </div>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { ref } from 'vue'
 import { VIcon } from '@/ui'
 import { createSnapshotGrid, getOptions, openViewer, getConsole } from '../handler'
 
-export default Vue.extend({
-  components: {
-    VIcon,
+const props = defineProps({
+  position: {
+    type: String,
+    default: 'top left',
   },
-  props: {
-    position: {
-      type: String,
-      default: 'top left',
-    },
-    title: {
-      type: String,
-      required: true,
-    },
-    vid: {
-      type: [Number, String],
-      required: true,
-    },
-    cid: {
-      type: Number,
-      default: -1,
-    },
+  title: {
+    type: String,
+    required: true,
   },
-  data() {
-    return {
-      disabled: false,
-      canvas: <HTMLCanvasElement>null,
-    }
+  vid: {
+    type: [Number, String],
+    required: true,
   },
-  methods: {
-    async onClick(event: MouseEvent) {
-      event.preventDefault()
-      event.stopPropagation()
-      if (this.disabled) {
-        return
-      }
-      const viewer = await openViewer()
-      this.disabled = true
-      try {
-        if (!this.canvas) {
-          this.canvas = await createSnapshotGrid(this.vid, this.cid)
-        }
-        if ((await viewer.setCanvas(this.canvas)) && getOptions().enablePreviewDownload) {
-          await viewer.setDownloadable(`${this.title}_snapshot.jpg`)
-        }
-      } catch (error) {
-        viewer.setLoadingMessage(error)
-        getConsole().error(error)
-      } finally {
-        this.disabled = false
-      }
-    },
+  cid: {
+    type: Number,
+    default: 0,
   },
 })
+
+const disabled = ref(false)
+const canvas = ref(<HTMLCanvasElement>null)
+
+const onClick = async (event: MouseEvent) => {
+  event.preventDefault()
+  event.stopPropagation()
+  if (disabled.value) {
+    return
+  }
+  const viewer = await openViewer()
+  disabled.value = true
+  try {
+    if (!canvas.value) {
+      canvas.value = await createSnapshotGrid(props.vid, props.cid)
+    }
+    if ((await viewer.setCanvas(canvas.value)) && getOptions().enablePreviewDownload) {
+      await viewer.setDownloadable(`${props.title}_snapshot.jpg`)
+    }
+  } catch (error) {
+    viewer.setLoadingMessage(error)
+    getConsole().error(error)
+  } finally {
+    disabled.value = false
+  }
+}
 </script>
 
 <style lang="scss">
