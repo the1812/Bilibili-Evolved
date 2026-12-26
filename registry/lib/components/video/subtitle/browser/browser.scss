@@ -1,0 +1,116 @@
+#bili-subtitle-browser {
+  display: block;
+  margin-bottom: 18px;
+  color: var(--text1, #18191c);
+  --soft: var(--graph_bg_regular, #f1f2f3);
+  --blue: var(--brand_blue, #00aeec);
+  --muted: var(--text2, #61666d);
+  font-family: inherit;
+  margin-top: 0;
+  [hidden] {
+    display: none !important;
+  }
+  details {
+    border-radius: 6px;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 16px;
+    background: var(--soft);
+    font-size: 15px;
+    cursor: pointer;
+    user-select: none;
+  }
+  summary::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  details[open] summary::after {
+    transform: translateY(2px) rotate(225deg);
+  }
+  small {
+    margin: 0 auto 0 8px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  header,
+  footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  input,
+  select,
+  button {
+    font: inherit;
+    color: inherit;
+    min-width: 0;
+    border: 0;
+    border-radius: 5px;
+    background: var(--soft);
+    padding: 5px 8px;
+  }
+  input {
+    flex: 1;
+  }
+  select {
+    max-width: 45%;
+  }
+  button {
+    cursor: pointer;
+    color: var(--blue);
+  }
+  main {
+    position: relative;
+    overflow: auto;
+    max-height: min(42vh, 390px);
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  article {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    padding: 6px 14px;
+    cursor: pointer;
+    user-select: none;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+  time {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  article:hover {
+    background: var(--soft);
+  }
+  article.active {
+    background: rgba(0, 174, 236, 0.09);
+    box-shadow: inset 3px 0 var(--blue);
+  }
+  .active,
+  .active time {
+    color: var(--blue);
+  }
+  footer {
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    border-top: 1px solid var(--soft);
+  }
+  p {
+    text-align: center;
+    color: var(--muted);
+    margin: 16px 0;
+  }
+}
