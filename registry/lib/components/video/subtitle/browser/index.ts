@@ -6,6 +6,7 @@ import { select } from '@/core/spin-query'
 type Track = { lan: string; lan_doc: string; subtitle_url: string }
 type Cue = { from: number; to: number; content: string; row?: HTMLElement | null }
 const name = 'subtitleBrowser'
+let options = { autoExpand: false }
 let dispose: (() => void) | undefined
 function enable() {
   if (dispose) {
@@ -285,6 +286,9 @@ function enable() {
         return
       }
       anchor.after(root)
+      if (options.autoExpand) {
+        panel.open = true
+      }
       if (panel.open && !request) {
         load()
       }
@@ -299,7 +303,13 @@ export const component = defineComponentMetadata({
   tags: [componentsTags.video],
   urlInclude: ['//www.bilibili.com/video/'],
   instantStyles: [{ name, style: () => import('./browser.scss') }],
-  entry: enable,
+  options: {
+    autoExpand: { displayName: '自动展开字幕列表', defaultValue: false },
+  },
+  entry: ({ settings }) => {
+    options = settings.options
+    enable()
+  },
   reload: enable,
   unload: () => dispose?.(),
 })
