@@ -30,6 +30,15 @@ export const thirdPartyComponents: DocSourceItem[] = [
       '按 B 站账号等级自动屏蔽低等级 UP 主发布的视频与评论区评论/回复，支持首页、分区、搜索、播放页推荐、动态、空间及新版 Shadow DOM 评论区。',
     owner: 'lyfiiu',
   },
+  {
+    type: 'component',
+    name: 'a5fxPlayer',
+    displayName: 'A5FX Player · 字幕观赏',
+    fullRelativePath: 'https://github.com/a5566123s/Bilibili-Evolved/tree/master/a5fx-player',
+    fullAbsolutePath: 'registry/dist/components/video/player/a5fx-player.js',
+    description: '放大视频内的硬字幕，支持上下或左右对照、缩放和长按逐帧。',
+    owner: 'a5566123s',
+  },
 ]
 export const thirdPartyPlugins: DocSourceItem[] = [
   {
