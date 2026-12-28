@@ -1,7 +1,8 @@
 import { defineComponentMetadata } from '@/components/define'
-import { videoChange } from '@/core/observer'
+import { mutationObserve, urlChange, videoChange } from '@/core/observer'
 import { select } from '@/core/spin-query'
 import { mountVueComponent } from '@/core/utils'
+import { cheeseUrls, matchCurrentPage, playerUrls } from '@/core/utils/urls'
 import type { VideoSource } from './api'
 
 const name = 'subtitleBrowser'
@@ -26,6 +27,34 @@ async function enable() {
   }
   vm = mountVueComponent(browser)
   const { signal } = lifetime
+  if (matchCurrentPage(cheeseUrls)) {
+    const [anchor, catalogue] = await Promise.all([
+      select('.edu-play-right #playerDanmaku'),
+      select('.edu-play-right .season-catalogue'),
+    ])
+    if (!anchor || !catalogue || signal.aborted) {
+      return
+    }
+    let previous = ''
+    const updateCourse = () => {
+      const course = location.pathname.match(/\/(ss\d+|ep\d+)\/?$/)?.[1]
+      const title = catalogue.querySelector('.season-title-ellipsis-active')?.textContent.trim()
+      if (!course || !title || previous === `${course}:${title}`) {
+        return
+      }
+      previous = `${course}:${title}`
+      anchor.after(vm.$el)
+      vm.changeVideo({ course, title }, options.autoExpand)
+    }
+    const [observer] = mutationObserve(
+      [catalogue],
+      { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] },
+      updateCourse,
+    )
+    urlChange(updateCourse, { signal })
+    signal.addEventListener('abort', () => observer.disconnect())
+    return
+  }
   let generation = 0
   await videoChange(
     async ids => {
@@ -46,7 +75,7 @@ export const component = defineComponentMetadata({
   displayName: '字幕列表',
   author: { name: '863056768', link: 'https://github.com/863056768' },
   tags: [componentsTags.video],
-  urlInclude: ['//www.bilibili.com/video/'],
+  urlInclude: [...playerUrls],
   options: {
     autoExpand: { displayName: '自动展开字幕列表', defaultValue: false },
   },

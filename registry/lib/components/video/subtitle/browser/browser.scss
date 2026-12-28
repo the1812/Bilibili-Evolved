@@ -7,6 +7,18 @@
   --soft: var(--be-color-button-bg-hover, var(--graph_bg_regular, #f1f2f3));
   --muted: var(--be-color-text-placeholder, var(--text2, #61666d));
   font-family: inherit;
+  .plp-r > & {
+    margin: 14px 0 0;
+  }
+  #playerDanmaku + & {
+    margin: 20px 0 0;
+  }
+  .grid-right > & {
+    margin-bottom: 12px;
+    details {
+      border-radius: 0;
+    }
+  }
   details {
     border-radius: 6px;
     overflow: hidden;
@@ -18,14 +30,15 @@
     @include h-center();
     height: 44px;
     padding: 0 16px;
-    background: var(--soft);
+    background: var(--bpx-aux-header-bg, var(--soft));
+    color: var(--bpx-aux-header-font, inherit);
     font-size: 15px;
     cursor: pointer;
     user-select: none;
   }
   small {
     margin: 0 auto 0 8px;
-    color: var(--muted);
+    color: var(--bpx-aux-header-font, var(--muted));
     font-size: 12px;
   }
   header,

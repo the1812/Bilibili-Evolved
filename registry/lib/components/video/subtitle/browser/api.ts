@@ -5,7 +5,15 @@ import type { SubtitleItem } from '../subtitle-converter'
 
 export type Track = SubtitleInfo
 export type Cue = SubtitleItem
-export type VideoSource = Parameters<VideoChangeCallback>[0]
+type VideoIds = Parameters<VideoChangeCallback>[0]
+export type VideoSource = VideoIds | { course: string; title: string }
+
+interface Episode {
+  id: number
+  aid: number
+  cid: number
+  title: string
+}
 
 async function json(url: URL, signal: AbortSignal) {
   const response = await window.fetch(url, {
@@ -18,8 +26,33 @@ async function json(url: URL, signal: AbortSignal) {
   return response.json()
 }
 
+// 课程页没有通用的 videoChange 事件, 展开时才解析当前课时.
+async function resolveCourse(
+  course: string,
+  title: string,
+  signal: AbortSignal,
+): Promise<VideoIds> {
+  const url = new URL('https://api.bilibili.com/pugv/view/web/season')
+  const byEpisode = course.startsWith('ep')
+  const id = course.slice(2)
+  url.searchParams.set(byEpisode ? 'ep_id' : 'season_id', id)
+  const { episodes } = await bilibiliApi<{ episodes: Episode[] }>(
+    json(url, signal),
+    '获取课程目录失败',
+    false,
+  )
+  const matches = episodes?.filter(ep =>
+    byEpisode ? String(ep.id) === id : ep.title.trim() === title,
+  )
+  if (matches?.length !== 1 || !matches[0].aid || !matches[0].cid) {
+    throw new Error('无法确定当前课时')
+  }
+  return { aid: String(matches[0].aid), cid: String(matches[0].cid) }
+}
+
 export async function getTracks(source: VideoSource, signal: AbortSignal): Promise<Track[]> {
-  const { aid, cid } = source
+  const { aid, cid } =
+    'course' in source ? await resolveCourse(source.course, source.title, signal) : source
   const url = new URL('https://api.bilibili.com/x/v2/dm/view')
   url.search = new URLSearchParams({ aid, oid: cid, type: '1' }).toString()
   const data = await bilibiliApi<{ subtitle?: { subtitles: Track[] } }>(
