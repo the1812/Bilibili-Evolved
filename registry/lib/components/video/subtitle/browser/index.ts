@@ -72,7 +72,7 @@ async function enable() {
 
 export const component = defineComponentMetadata({
   name,
-  displayName: '字幕列表',
+  displayName: '字幕浏览器',
   author: { name: '863056768', link: 'https://github.com/863056768' },
   tags: [componentsTags.video],
   urlInclude: [...playerUrls],
