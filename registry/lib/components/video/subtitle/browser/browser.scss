@@ -6,7 +6,22 @@
   color: var(--be-color-text-content, var(--text1, #18191c));
   --soft: var(--be-color-button-bg-hover, var(--graph_bg_regular, #f1f2f3));
   --muted: var(--be-color-text-placeholder, var(--text2, #61666d));
+  --panel: var(--be-color-panel-bg, var(--bg1, #fff));
   font-family: inherit;
+  @include dark {
+    color-scheme: dark;
+    color: var(--be-color-text-content, #eee);
+    --panel: var(--be-color-panel-bg, #222);
+    --soft: var(--be-color-button-bg-hover, #333);
+    --muted: var(--be-color-text-placeholder, #aaa);
+    summary {
+      background: var(--be-color-button-bg-hover, #444);
+      color: inherit;
+    }
+    small {
+      color: var(--muted);
+    }
+  }
   .plp-r > & {
     margin: 14px 0 0;
   }
@@ -22,7 +37,7 @@
   details {
     border-radius: 6px;
     overflow: hidden;
-    background: var(--be-color-panel-bg, var(--bg1, #fff));
+    background: var(--panel);
     font-size: 13px;
     line-height: 1.5;
   }
@@ -59,6 +74,9 @@
   }
   input {
     flex: 1;
+    &::placeholder {
+      color: var(--muted);
+    }
   }
   select {
     max-width: 45%;
