@@ -6,6 +6,7 @@ import { cheeseUrls, matchCurrentPage, playerUrls } from '@/core/utils/urls'
 import type { VideoSource } from './api'
 
 const name = 'subtitleBrowser'
+const sidebarQuery = { queryInterval: 250, maxRetry: 60 }
 let options = { autoExpand: false }
 let dispose: (() => void) | undefined
 
@@ -29,8 +30,8 @@ async function enable() {
   const { signal } = lifetime
   if (matchCurrentPage(cheeseUrls)) {
     const [anchor, catalogue] = await Promise.all([
-      select('.edu-play-right #playerDanmaku'),
-      select('.edu-play-right .season-catalogue'),
+      select('.edu-play-right #playerDanmaku', sidebarQuery),
+      select('.edu-play-right .season-catalogue', sidebarQuery),
     ])
     if (!anchor || !catalogue || signal.aborted) {
       return
@@ -59,7 +60,7 @@ async function enable() {
   await videoChange(
     async ids => {
       const current = ++generation
-      const anchor = await select('#danmukuBox:has(.bpx-player-filter)')
+      const anchor = await select('#danmukuBox:has(.bpx-player-filter)', sidebarQuery)
       if (!anchor || signal.aborted || generation !== current) {
         return
       }
@@ -75,7 +76,7 @@ export const component = defineComponentMetadata({
   displayName: '字幕浏览器',
   author: { name: '863056768', link: 'https://github.com/863056768' },
   tags: [componentsTags.video],
-  urlInclude: [...playerUrls],
+  urlInclude: playerUrls,
   options: {
     autoExpand: { displayName: '自动展开字幕列表', defaultValue: false },
   },
