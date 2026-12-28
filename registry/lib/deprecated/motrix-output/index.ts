@@ -1,6 +1,6 @@
 import { Toast } from '@/core/toast'
 import { PluginMetadata } from '@/plugins/plugin'
-import { DownloadVideoOutput } from '../../../../components/video/download/types'
+import { DownloadVideoOutput } from '../../components/video/download/types'
 
 export const plugin: PluginMetadata = {
   name: 'downloadVideo.outputs.motrix',

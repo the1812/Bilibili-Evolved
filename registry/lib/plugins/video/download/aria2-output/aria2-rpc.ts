@@ -20,12 +20,11 @@ type RpcResult = {
   | { success: true; message: string | Record<string, string> }
   | { success: false; message: string }
 )
-const getOption = (profile: Aria2RpcProfile) => {
-  const host = profile.host.match(/^http[s]?:\/\//) ? profile.host : `http://${profile.host}`
-  return {
-    option: profile,
-    host,
-  }
+const getRpcUrl = (profile: Aria2RpcProfile) => {
+  const trimmedHost = profile.host.trim().replace(/\/+$/, '')
+  const host = /^https?:\/\//i.test(trimmedHost) ? trimmedHost : `http://${trimmedHost}`
+  const port = profile.port.trim()
+  return `${host}${port ? `:${port}` : ''}/jsonrpc`
 }
 const handleRpcResponse = async (
   param: RpcParam,
@@ -65,14 +64,14 @@ const handleRpcResponse = async (
   }
 }
 const getRpc = async (profile: Aria2RpcProfile, rpcParam: RpcParam, methodName: string) => {
-  const { option, host } = getOption(profile)
+  const baseUrl = getRpcUrl(profile)
   return handleRpcResponse(rpcParam, async () => {
     const bytes = new TextEncoder().encode(JSON.stringify(rpcParam.params))
     const binary = Array.from(bytes, byte => String.fromCharCode(byte)).join('')
     const params = encodeURIComponent(window.btoa(binary))
-    const url = `${host}:${option.port}/jsonrpc?method=${methodName}&id=${rpcParam.id}&params=${params}`
+    const url = `${baseUrl}?method=${methodName}&id=${rpcParam.id}&params=${params}`
     console.log(`RPC request: ${url}`)
-    if (url.startsWith('http:')) {
+    if (/^http:/i.test(url)) {
       return monkey({
         method: 'GET',
         url,
@@ -83,19 +82,22 @@ const getRpc = async (profile: Aria2RpcProfile, rpcParam: RpcParam, methodName: 
   })
 }
 const postRpc = async (profile: Aria2RpcProfile, rpcParam: RpcParam, methodName: string) => {
-  const { option, host } = getOption(profile)
+  const url = getRpcUrl(profile)
   return handleRpcResponse(rpcParam, async () => {
-    const url = `${host}:${option.port}/jsonrpc`
     const data = {
+      jsonrpc: '2.0',
       method: methodName,
       id: rpcParam.id,
       params: rpcParam.params,
     }
-    if (url.startsWith('http:')) {
+    if (/^http:/i.test(url)) {
       return monkey({
         method: 'POST',
         url,
         responseType: 'json',
+        headers: {
+          'Content-Type': 'application/json',
+        },
         data: JSON.stringify(data),
       })
     }
@@ -107,15 +109,10 @@ export const sendRpc = async (
   params: RpcParam[],
   methodName = 'aria2.addUri',
 ) => {
+  const send = profile.method === 'get' ? getRpc : postRpc
   const results: RpcResult[] = []
   for (const param of params) {
-    let result: RpcResult
-    if (profile.method === 'get') {
-      result = await getRpc(profile, param, methodName)
-    } else {
-      result = await postRpc(profile, param, methodName)
-    }
-    results.push(result)
+    results.push(await send(profile, param, methodName))
   }
   return results
 }
@@ -137,7 +134,7 @@ const windowsAbsolutePath = /^(?:[a-z]:[\\/]|\\\\)/i
 export const aria2Rpc: DownloadVideoOutput = {
   name: 'aria2Rpc',
   displayName: 'aria2 RPC',
-  description: '使用 aria2 RPC 功能发送下载请求.',
+  description: '使用 aria2 RPC 功能发送下载请求 (兼容 Motrix).',
   runAction: async (
     action,
     instance: Vue & {

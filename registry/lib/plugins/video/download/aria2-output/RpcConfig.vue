@@ -80,43 +80,41 @@
   </div>
 </template>
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { getComponentSettings } from '@/core/settings'
 import { Toast } from '@/core/toast'
 import { TextBox, VButton, VIcon, VDropdown, TextArea, SwitchBox } from '@/ui'
 import { Aria2RpcProfile, defaultProfile } from './rpc-profiles'
 
-interface Options {
-  rpcProfiles: Aria2RpcProfile[]
-  selectedRpcProfileName: string
-  isPluginDownloadAssets: boolean
-}
-const { options: storedOptions } = getComponentSettings('downloadVideo')
-const defaultOptions: Options = {
-  rpcProfiles: [defaultProfile],
-  selectedRpcProfileName: defaultProfile.name,
-  isPluginDownloadAssets: false,
-}
-const options = { ...defaultOptions, ...storedOptions }
-const rpcProfiles = ref<Aria2RpcProfile[]>(options.rpcProfiles)
-if (rpcProfiles.value.length === 0) {
-  rpcProfiles.value.push(defaultProfile)
-}
-const lastSelectedProfile =
-  rpcProfiles.value.find(p => p.name === options.selectedRpcProfileName) ?? rpcProfiles.value[0]
-console.log(options, lastSelectedProfile)
+const { options: storedOptions } = getComponentSettings<{
+  rpcProfiles?: Partial<Aria2RpcProfile>[]
+  selectedRpcProfileName?: string
+  isPluginDownloadAssets?: boolean
+}>('downloadVideo')
+const rpcProfiles = ref<Aria2RpcProfile[]>(
+  storedOptions.rpcProfiles?.length
+    ? storedOptions.rpcProfiles.map(profile => ({ ...defaultProfile, ...profile }))
+    : [{ ...defaultProfile }],
+)
 const isRenaming = ref(false)
 const profileRename = ref('')
-const selectedRpcProfile = ref(lastSelectedProfile)
-const isPluginDownloadAssets = ref(options.isPluginDownloadAssets)
+const selectedRpcProfile = ref(
+  rpcProfiles.value.find(p => p.name === storedOptions.selectedRpcProfileName) ??
+    rpcProfiles.value[0],
+)
+const isPluginDownloadAssets = ref(Boolean(storedOptions.isPluginDownloadAssets))
 const renameInput = ref<{ focus: () => void }>()
 
 defineExpose({ selectedRpcProfile, isPluginDownloadAssets })
 
-const saveProfileSettings = () => {
-  storedOptions.selectedRpcProfileName = selectedRpcProfile.value.name
-  storedOptions.rpcProfiles = rpcProfiles.value
-}
+watch(
+  [rpcProfiles, selectedRpcProfile],
+  () => {
+    storedOptions.selectedRpcProfileName = selectedRpcProfile.value.name
+    storedOptions.rpcProfiles = rpcProfiles.value.map(profile => ({ ...profile }))
+  },
+  { deep: true },
+)
 const saveAssetsSettings = () => {
   storedOptions.isPluginDownloadAssets = isPluginDownloadAssets.value
 }
@@ -138,7 +136,6 @@ const endRename = () => {
   }
   selectedRpcProfile.value.name = newName
   isRenaming.value = false
-  saveProfileSettings()
 }
 const newProfile = () => {
   const names = rpcProfiles.value.map(profile => profile.name)
