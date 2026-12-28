@@ -299,7 +299,7 @@ function enable() {
 export const component = defineComponentMetadata({
   name,
   displayName: '字幕列表',
-  author: { name: '字幕列表贡献者', link: 'https://github.com/the1812/Bilibili-Evolved' },
+  author: { name: '863056768', link: 'https://github.com/863056768' },
   tags: [componentsTags.video],
   urlInclude: ['//www.bilibili.com/video/'],
   instantStyles: [{ name, style: () => import('./browser.scss') }],
