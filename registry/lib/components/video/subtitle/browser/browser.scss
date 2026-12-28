@@ -1,41 +1,27 @@
+@import 'common';
+
 #bili-subtitle-browser {
   display: block;
   margin-bottom: 18px;
-  color: var(--text1, #18191c);
-  --soft: var(--graph_bg_regular, #f1f2f3);
-  --blue: var(--brand_blue, #00aeec);
-  --muted: var(--text2, #61666d);
+  color: var(--be-color-text-content, var(--text1, #18191c));
+  --soft: var(--be-color-button-bg-hover, var(--graph_bg_regular, #f1f2f3));
+  --muted: var(--be-color-text-placeholder, var(--text2, #61666d));
   font-family: inherit;
-  margin-top: 0;
-  [hidden] {
-    display: none !important;
-  }
   details {
     border-radius: 6px;
     overflow: hidden;
+    background: var(--be-color-panel-bg, var(--bg1, #fff));
     font-size: 13px;
     line-height: 1.5;
   }
   summary {
-    display: flex;
-    align-items: center;
+    @include h-center();
     height: 44px;
     padding: 0 16px;
     background: var(--soft);
     font-size: 15px;
     cursor: pointer;
     user-select: none;
-  }
-  summary::after {
-    content: '';
-    width: 7px;
-    height: 7px;
-    border: solid currentColor;
-    border-width: 0 1.5px 1.5px 0;
-    transform: translateY(-2px) rotate(45deg);
-  }
-  details[open] summary::after {
-    transform: translateY(2px) rotate(225deg);
   }
   small {
     margin: 0 auto 0 8px;
@@ -44,9 +30,7 @@
   }
   header,
   footer {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    @include h-center(8px);
     padding: 10px 12px;
   }
   input,
@@ -68,7 +52,7 @@
   }
   button {
     cursor: pointer;
-    color: var(--blue);
+    color: var(--theme-color);
   }
   main {
     position: relative;
@@ -95,12 +79,12 @@
     background: var(--soft);
   }
   article.active {
-    background: rgba(0, 174, 236, 0.09);
-    box-shadow: inset 3px 0 var(--blue);
+    background: var(--theme-color-10);
+    box-shadow: inset 3px 0 var(--theme-color);
   }
   .active,
   .active time {
-    color: var(--blue);
+    color: var(--theme-color);
   }
   footer {
     justify-content: space-between;
