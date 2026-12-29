@@ -12,7 +12,7 @@ export interface RuntimeLibraryConfig<LibraryType> {
 }
 
 export class RuntimeLibrary<LibraryType> implements PromiseLike<LibraryType> {
-  private modulePromise: Promise<LibraryType>
+  private modulePromise?: Promise<LibraryType>
 
   constructor(public config: RuntimeLibraryConfig<LibraryType>) {}
 
@@ -38,34 +38,52 @@ export class RuntimeLibrary<LibraryType> implements PromiseLike<LibraryType> {
     )
   }
 
-  async then<Resolve = LibraryType, Reject = never>(
+  private async getCode() {
+    const { url } = this.config.library
+    let cache: Cache | undefined
+    try {
+      cache = await window.caches?.open('bilibili-evolved-runtime-library')
+      const cached = await cache?.match(url).then(r => r?.text())
+      if (cached) {
+        await this.checkIntegrity(cached)
+        console.log(`[Runtime Library] Loaded from cache ${url}`)
+        return cached
+      }
+    } catch (error) {
+      console.warn(`[Runtime Library] Failed to load cache ${url}`, error)
+    }
+    console.log(`[Runtime Library] Start download from ${url}`)
+    const code = await monkey<string>({ url, responseType: 'text', timeout: 15000 })
+    if (!code) {
+      throw new Error(`[RuntimeLibrary] Empty response from ${url}`)
+    }
+    console.log(`[Runtime Library] Downloaded from ${url}, length = ${code.length}`)
+    await this.checkIntegrity(code)
+    await cache
+      ?.put(url, new Response(code))
+      .catch(error => console.warn(`[Runtime Library] Failed to cache ${url}`, error))
+    return code
+  }
+
+  then<Resolve = LibraryType, Reject = never>(
     resolve?: (value: LibraryType) => Resolve | PromiseLike<Resolve>,
     reject?: (reason: any) => Reject | PromiseLike<Reject>,
   ) {
-    try {
-      const {
-        library: { url },
-        getModule,
-      } = this.config
-      if (!this.modulePromise) {
-        this.modulePromise = (async () => {
-          console.log(`[Runtime Library] Start download from ${url}`)
-          const code: string = await monkey({ url })
-          console.log(`[Runtime Library] Downloaded from ${url}, length = ${code.length}`)
-          await this.checkIntegrity(code)
+    if (!this.modulePromise) {
+      this.modulePromise = this.getCode()
+        .then(code => {
           ;(function runEval() {
             return eval(code)
             // eslint-disable-next-line no-extra-bind
           }).bind(window)()
-          return getModule(window)
-        })()
-      }
-      const library = await this.modulePromise
-      return resolve(library)
-    } catch (error) {
-      reject(error)
-      throw error
+          return this.config.getModule(window)
+        })
+        .catch(error => {
+          this.modulePromise = undefined
+          throw error
+        })
     }
+    return this.modulePromise.then(resolve, reject)
   }
 }
 export const protobufLibrary = new RuntimeLibrary<typeof protobufType>({
