@@ -1,6 +1,5 @@
 <template>
   <span
-    v-show="show"
     ref="root"
     class="quick-favorite be-quick-favorite video-toolbar-left-item"
     :class="{
@@ -21,23 +20,16 @@
       @click.stop
     >
       <div class="quick-favorite-panel-header">
-        <div>
-          <div class="quick-favorite-panel-title">快速收藏夹</div>
-          <div class="quick-favorite-panel-subtitle">
-            {{ useRbvp ? '由 RBVP 管理' : '选择一键收藏的目标收藏夹' }}
-          </div>
-        </div>
-        <VButton type="transparent" @click="listShowing = false">✕</VButton>
+        <div class="quick-favorite-panel-title">快速收藏夹</div>
+        <VButton class="quick-favorite-panel-close" type="transparent" @click="listShowing = false">
+          <VIcon icon="close" :size="18" />
+        </VButton>
       </div>
       <div v-if="useRbvp && !loadError" class="quick-favorite-panel-message">
-        当前收藏夹：{{ selectedFolder?.title || '未选择' }}
+        由 RBVP 管理：{{ selectedFolder?.title || '未选择' }}
       </div>
       <template v-else>
-        <TextBox
-          v-model="search"
-          class="quick-favorite-panel-folder-search"
-          placeholder="搜索收藏夹"
-        />
+        <TextBox v-model="search" class="quick-favorite-panel-search" placeholder="搜索收藏夹" />
         <VLoading v-if="loading" class="quick-favorite-panel-message">加载收藏夹中...</VLoading>
         <div v-else-if="loadError" class="quick-favorite-panel-message">
           <span>加载失败，请重试</span>
@@ -49,18 +41,17 @@
         >
           没有匹配的收藏夹
         </VEmpty>
-        <div v-else class="quick-favorite-panel-folder-list">
-          <button
+        <div v-else class="quick-favorite-panel-list">
+          <div
             v-for="folder in filteredFolders"
             :key="folder.id"
-            type="button"
-            class="quick-favorite-panel-folder-item"
+            class="quick-favorite-panel-item"
             :title="folder.title"
             :class="{ selected: folder.id === favoriteFolderId }"
-            @click="selectFolder(folder)"
+            @click="selectFolder(folder.id)"
           >
-            <span class="quick-favorite-panel-folder-name">{{ folder.title }}</span>
-          </button>
+            {{ folder.title }}
+          </div>
         </div>
       </template>
     </VPopup>
@@ -73,8 +64,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { createPopper } from '@popperjs/core'
-import { bilibiliApi, getJsonWithCredentials } from '@/core/ajax'
 import { componentsMap } from '@/components/component'
+import { bilibiliApi, getJsonWithCredentials } from '@/core/ajax'
 import { sizeChange } from '@/core/observer'
 import {
   addComponentListener,
@@ -83,7 +74,7 @@ import {
 } from '@/core/settings'
 import { getCsrf, getUID } from '@/core/utils'
 import { logError } from '@/core/utils/log'
-import { TextBox, VButton, VEmpty, VLoading, VPopup } from '@/ui'
+import { TextBox, VButton, VEmpty, VIcon, VLoading, VPopup } from '@/ui'
 import { DisplayMode, Options } from './options'
 
 interface FavoriteFolder {
@@ -95,7 +86,6 @@ interface FavoriteFolder {
 const { options } = getComponentSettings<Options>('quickFavorite')
 const root = ref<HTMLElement>(null)
 const panel = ref<InstanceType<typeof VPopup>>(null)
-const show = ref(false)
 const displayMode = ref(options.displayMode)
 const favoriteFolderId = ref(options.favoriteFolderID)
 const useRbvp = ref(false)
@@ -116,7 +106,9 @@ const selectedFolder = computed(() =>
 )
 const filteredFolders = computed(() => {
   const keyword = search.value.trim().toLocaleLowerCase()
-  return folders.value.filter(folder => folder.title.toLocaleLowerCase().includes(keyword))
+  return keyword
+    ? folders.value.filter(folder => folder.title.toLocaleLowerCase().includes(keyword))
+    : folders.value
 })
 const scheduleTipHide = lodash.debounce(() => (tipShowing.value = false), 2000)
 
@@ -159,6 +151,60 @@ const syncFavoriteState = async () => {
   }
 }
 
+const selectFolder = (id: number) => {
+  if (favoriteFolderId.value !== id) {
+    options.favoriteFolderID = id
+  }
+  listShowing.value = false
+}
+
+const toggle = async () => {
+  if (saving) {
+    return
+  }
+  if (!favoriteFolderId.value || loading.value || loadError.value || !aid) {
+    listShowing.value = true
+    return
+  }
+  const currentAid = aid
+  const folderId = favoriteFolderId.value
+  const folderName = selectedFolder.value?.title
+  const wasFavorite = isFavorite.value
+  saving = true
+  try {
+    const response = await fetch('https://api.bilibili.com/x/v3/fav/resource/deal', {
+      method: 'POST',
+      body: new URLSearchParams({
+        rid: currentAid,
+        type: '2',
+        add_media_ids: wasFavorite ? '' : String(folderId),
+        del_media_ids: wasFavorite ? String(folderId) : '',
+        csrf: getCsrf(),
+      }),
+      credentials: 'include',
+    })
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`)
+    }
+    await bilibiliApi(response.json(), '快速收藏失败', false)
+    if (aid === currentAid && favoriteFolderId.value === folderId) {
+      isFavorite.value = !wasFavorite
+      tipText.value = `${isFavorite.value ? '已添加至' : '已移出'}收藏夹: ${folderName}`
+      tipShowing.value = true
+      scheduleTipHide()
+    }
+  } catch (error) {
+    logError(error)
+  } finally {
+    saving = false
+  }
+}
+
+const setVideo = (id: string | undefined) => {
+  aid = id
+  syncFavoriteState()
+}
+
 watch(
   listShowing,
   (listOpen, _, onCleanup) => {
@@ -196,70 +242,12 @@ watch(
   { flush: 'post' },
 )
 
-const selectFolder = (folder: FavoriteFolder) => {
-  if (favoriteFolderId.value !== folder.id) {
-    options.favoriteFolderID = folder.id
-  }
-  listShowing.value = false
-}
-
-const toggle = async () => {
-  if (saving) {
-    return
-  }
-  if (!favoriteFolderId.value || loading.value || loadError.value || !aid) {
-    listShowing.value = true
-    return
-  }
-  const currentAid = aid
-  const folderId = favoriteFolderId.value
-  const folderName = selectedFolder.value?.title
-  const wasFavorite = isFavorite.value
-  saving = true
-  try {
-    const body = new URLSearchParams({
-      rid: currentAid,
-      type: '2',
-      add_media_ids: wasFavorite ? '' : String(folderId),
-      del_media_ids: wasFavorite ? String(folderId) : '',
-      csrf: getCsrf(),
-    })
-    const response = await fetch('https://api.bilibili.com/x/v3/fav/resource/deal', {
-      method: 'POST',
-      body,
-      credentials: 'include',
-    })
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`)
-    }
-    await bilibiliApi(response.json(), '快速收藏失败', false)
-    if (aid === currentAid && favoriteFolderId.value === folderId) {
-      isFavorite.value = !wasFavorite
-      tipText.value = `${isFavorite.value ? '已添加至' : '已移出'}收藏夹: ${folderName}`
-      tipShowing.value = true
-      scheduleTipHide()
-    }
-  } catch (error) {
-    logError(error)
-  } finally {
-    saving = false
-  }
-}
-
-const setVideo = (id: string | undefined) => {
-  aid = id
-  syncFavoriteState()
-}
 const onDisplayModeChange = (value: DisplayMode) => (displayMode.value = value)
 const onUseRbvpChange = (value: boolean) => {
   useRbvp.value = Boolean(componentsMap.rbvp) && getComponentSettings('rbvp').enabled && value
-  if (!useRbvp.value) {
-    show.value = true
-  }
 }
 const onFavoriteFolderChange = (value: number) => {
   favoriteFolderId.value = value
-  show.value = true
   syncFavoriteState()
 }
 addComponentListener('quickFavorite.displayMode', onDisplayModeChange)
@@ -318,42 +306,27 @@ defineExpose({ setVideo })
     }
   }
   & &-panel {
+    @include popup();
+    @include v-stretch();
     width: 300px;
     max-width: calc(100vw - 16px);
     z-index: 1000;
-    box-sizing: border-box;
     line-height: normal;
-    display: flex;
-    flex-direction: column;
     overflow: hidden;
     padding: 14px;
-    border: 1px solid var(--be-color-popup-border, #e5e9ef);
-    border-radius: 10px;
-    background: var(--be-color-popup-bg, #fff);
-    color: var(--be-color-text-content, #18191c);
-    box-shadow: 0 6px 24px #0003;
     text-align: left;
     cursor: default;
-    body.dark & {
-      border-color: var(--be-color-popup-border, #555);
-      background: var(--be-color-popup-bg, #333);
-      color: var(--be-color-text-content, #eee);
-    }
     &-header {
-      display: flex;
-      align-items: flex-start;
+      @include h-center(12px);
       justify-content: space-between;
-      gap: 12px;
       margin-bottom: 12px;
     }
     &-title {
+      @include semi-bold();
       font-size: 15px;
-      font-weight: 600;
     }
-    &-subtitle {
-      margin-top: 5px;
-      font-size: 12px;
-      color: var(--be-color-text-placeholder, #9499a0);
+    &-close {
+      padding: 4px;
     }
     &-message {
       @include h-center(8px);
@@ -361,38 +334,30 @@ defineExpose({ setVideo })
       min-height: 48px;
       color: var(--be-color-text-placeholder, #9499a0);
     }
-    &-folder {
-      &-search {
-        flex: 0 0 32px;
-        margin-bottom: 8px;
+    &-search {
+      flex: 0 0 32px;
+      margin-bottom: 8px;
+      &.be-textbox ::v-deep input[type='text'] {
+        padding: 4px 10px;
       }
-      &-list {
-        min-height: 0;
-        max-height: 280px;
-        overflow-y: auto;
-        overscroll-behavior: contain;
+    }
+    &-list {
+      min-height: 0;
+      max-height: 280px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    &-item {
+      @include single-line();
+      padding: 9px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      &:hover {
+        background: var(--be-color-highlight-bg-hover, #8882);
       }
-      &-item {
-        @include h-center;
-        width: 100%;
-        padding: 9px 10px;
-        border: 0;
-        border-radius: 6px;
-        background: transparent;
-        color: inherit;
-        text-align: left;
-        cursor: pointer;
-        &:hover,
-        &:focus-visible {
-          background: var(--be-color-highlight-bg-hover, #f1f2f3);
-        }
-        &.selected {
-          background: var(--theme-color-10);
-          color: var(--theme-color);
-        }
-      }
-      &-name {
-        @include single-line();
+      &.selected {
+        background: var(--theme-color-10);
+        color: var(--theme-color);
       }
     }
   }
