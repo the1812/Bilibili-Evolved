@@ -321,6 +321,8 @@ onBeforeUnmount(() => {
   &-content {
     @include no-scrollbar();
     @include v-stretch(8px);
+    // 隔离布局与重绘，避免长列表 hover 时文字撕裂和抖动
+    contain: layout paint;
     // 默认状态
     max-height: calc(100vh - 358px);
 
