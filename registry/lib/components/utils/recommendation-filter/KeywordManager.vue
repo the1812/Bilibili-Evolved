@@ -1,254 +1,273 @@
 <template>
-  <div class="rf-keyword-manager">
-    <div class="rf-keyword-toolbar">
-      <div class="rf-group-count">
-        {{ generalGroup.keywords.filter(word => word.trim()).length }} 个通用词
-        <span>{{ customGroups.length }} 个组合组</span>
+  <div class="rf-manager">
+    <aside class="rf-sidebar">
+      <div class="rf-sidebar-controls">
+        <TextBox v-model="query" placeholder="搜索关键词组" aria-label="搜索关键词组" />
       </div>
-      <button type="button" @click="beginImport">批量添加</button>
-      <button type="button" class="rf-primary" @click="addGroup">＋ 新建组合组</button>
-    </div>
-    <div class="rf-workspace">
-      <aside class="rf-group-sidebar">
-        <div class="rf-pinned-group">
-          <button
-            type="button"
-            class="rf-group-item"
-            :class="{ selected: selectedIsGeneral && !importing && !cardTitle }"
-            :aria-current="selectedIsGeneral && !importing && !cardTitle ? 'true' : null"
-            @click="selectGroup(generalId)"
-          >
-            <div>
-              <strong>{{ generalName }}</strong>
-              <span class="rf-status" :class="{ enabled: generalGroup.enabled }">{{
-                generalGroup.enabled ? '启用' : '停用'
-              }}</span>
-            </div>
-            <p>任一匹配</p>
-          </button>
+      <div class="rf-sidebar-actions">
+        <VButton class="rf-sidebar-button" type="light" @click="addGroup">
+          <VIcon icon="mdi-plus" :size="16" />
+          新建组合组
+        </VButton>
+        <VButton class="rf-sidebar-button" type="light" @click="beginImport"> 批量添加 </VButton>
+      </div>
+      <div class="rf-group-list" aria-label="关键词组列表">
+        <VButton
+          class="rf-group-item"
+          :class="{ selected: !importing && !cardTitle && selectedIsGeneral }"
+          type="transparent"
+          @click="selectGroup(generalGroupId)"
+        >
+          <span class="rf-group-name">
+            {{ generalName
+            }}<span class="rf-group-state">（{{ generalGroup.enabled ? '启用' : '未启用' }}）</span>
+          </span>
+          <span class="rf-group-preview">
+            <span class="rf-group-summary">任一关键词匹配</span>
+            <span class="rf-group-scope">（{{ groupScopeLabel(generalGroup.scope) }}）</span>
+          </span>
+        </VButton>
+        <VButton
+          v-for="group in filteredGroups"
+          :key="group.id"
+          class="rf-group-item"
+          :class="{
+            selected: !importing && !cardTitle && selectedId === group.id,
+            disabled: !group.enabled,
+          }"
+          type="transparent"
+          @click="selectGroup(group.id)"
+        >
+          <span class="rf-group-name">
+            {{ groupTitle(group)
+            }}<span class="rf-group-state">（{{ group.enabled ? '启用' : '未启用' }}）</span>
+          </span>
+          <span class="rf-group-preview">
+            <span class="rf-group-summary">{{ keywordPreview(group) }}</span>
+            <span class="rf-group-scope">（{{ groupScopeLabel(group.scope) }}）</span>
+          </span>
+        </VButton>
+        <p v-if="query.trim() && !filteredGroups.length" class="rf-hint rf-empty">
+          没有匹配的组合组
+        </p>
+      </div>
+    </aside>
+    <section class="rf-editor">
+      <div v-if="cardTitle" class="rf-pane">
+        <div class="rf-pane-header">
+          <h3>导入过滤词</h3>
+          <VButton type="transparent" @click="cardTitle = ''">取消</VButton>
         </div>
-        <div class="rf-group-search">
-          <input v-model="query" type="search" aria-label="搜索关键词组" placeholder="搜索组合组" />
-          <select v-model="status" aria-label="筛选关键词组状态">
-            <option value="all">全部状态</option>
-            <option value="enabled">已启用</option>
-            <option value="disabled">已停用</option>
-          </select>
-        </div>
-        <div class="rf-group-list" aria-label="关键词组列表">
-          <button
-            v-for="entry in pageEntries"
-            :key="entry.group.id"
-            type="button"
-            class="rf-group-item"
-            :class="{ selected: selectedId === entry.group.id && !importing && !cardTitle }"
-            :aria-current="
-              selectedId === entry.group.id && !importing && !cardTitle ? 'true' : null
-            "
-            @click="selectGroup(entry.group.id)"
-          >
-            <div>
-              <strong>{{ entry.group.name || `第 ${entry.index + 1} 组` }}</strong
-              ><span class="rf-status" :class="{ enabled: entry.group.enabled }">{{
-                entry.group.enabled ? '启用' : '停用'
-              }}</span>
-            </div>
-            <p>
-              {{ entry.group.keywords.filter(word => word.trim()).join(' ＋ ') || '暂无关键词' }}
-            </p>
-          </button>
-          <div v-if="!filtered.length" class="rf-empty">
-            {{ customGroups.length ? '没有匹配的组合组' : '还没有组合组' }}
+        <p class="rf-hint rf-card-title">{{ cardTitle }}</p>
+        <div class="rf-field">
+          <span class="rf-label">过滤词</span>
+          <div class="rf-inline">
+            <TextBox
+              ref="importInput"
+              v-model="cardWord"
+              placeholder="输入要过滤的标题内容"
+              aria-label="过滤词"
+              @keydown.enter.prevent="importCardWord"
+            />
+            <VButton type="primary" :disabled="!cardWord.trim()" @click="importCardWord">
+              加入通用过滤
+            </VButton>
           </div>
         </div>
-        <div class="rf-pagination">
-          <button type="button" aria-label="上一页关键词组" :disabled="page <= 1" @click="page--">
-            上一页</button
-          ><span>{{ page }} / {{ pageCount }} · {{ filtered.length }} 组</span
-          ><button
-            type="button"
-            aria-label="下一页关键词组"
-            :disabled="page >= pageCount"
-            @click="page++"
-          >
-            下一页
-          </button>
-        </div>
-      </aside>
-      <section v-if="cardTitle" class="rf-group-editor">
-        <div class="rf-editor-heading">
-          <h3>导入过滤词</h3>
-          <button type="button" @click="cardTitle = ''">取消</button>
-        </div>
-        <p class="rf-source-title">{{ cardTitle }}</p>
-        <label class="rf-field-label rf-import-word"
-          >过滤词<input
-            ref="importWord"
-            v-model="cardWord"
-            type="text"
-            aria-label="导入的过滤词"
-            placeholder="输入要过滤的标题内容"
-            @keydown.enter.prevent="importCardWord"
-        /></label>
-        <button
-          type="button"
-          class="rf-primary"
-          :disabled="!cardWord.trim()"
-          @click="importCardWord"
-        >
-          加入通用过滤
-        </button>
-      </section>
-      <section v-else-if="importing" class="rf-group-editor">
-        <div class="rf-editor-heading">
+      </div>
+      <div v-else-if="importing" class="rf-pane">
+        <div class="rf-pane-header">
           <h3>批量添加</h3>
-          <button type="button" @click="importing = false">返回</button>
+          <VButton type="transparent" @click="importing = false">返回</VButton>
         </div>
-        <p class="rf-help">每行一个通用词；用 | 连接需要同时匹配的词。</p>
-        <textarea
+        <p class="rf-hint">每行一个通用词；用 | 连接需要同时匹配的关键词。</p>
+        <TextArea
           v-model="bulkText"
+          class="rf-bulk-input"
           aria-label="批量关键词组"
-          placeholder="游戏 | 抽卡&#10;影视 | 解说&#10;关键词"
+          :placeholder="'游戏 | 抽卡\n影视 | 解说\n关键词'"
           spellcheck="false"
-        ></textarea>
-        <div class="rf-import-actions">
-          <span>{{ importWordCount }} 个通用词 · {{ importGroupCount }} 个组合组</span
-          ><button
-            type="button"
-            class="rf-primary"
-            :disabled="!parsedGroups.length"
-            @click="importGroups"
-          >
+        />
+        <div class="rf-pane-footer">
+          <span class="rf-hint">
+            {{ importWordCount }} 个通用词 · {{ importGroupCount }} 个组合组
+          </span>
+          <VButton type="primary" :disabled="!parsedGroups.length" @click="importGroups">
+            <VIcon icon="mdi-plus" :size="16" />
             添加
-          </button>
+          </VButton>
         </div>
-      </section>
-      <section v-else-if="selectedIsGeneral" class="rf-group-editor rf-general-editor">
-        <div class="rf-editor-heading">
-          <h3>{{ generalName }}</h3>
-          <label class="rf-enabled-toggle"
-            ><input v-model="generalGroup.enabled" type="checkbox" @change="queueSave" />启用</label
-          >
+      </div>
+      <div v-else-if="selectedIsGeneral" class="rf-pane">
+        <div class="rf-pane-header">
+          <div class="rf-pane-title">
+            <h3>{{ generalName }}</h3>
+            <VDropdown
+              class="rf-scope"
+              :value="scopeItem(generalGroup.scope)"
+              :items="groupScopes"
+              :key-mapper="scopeKey"
+              aria-label="生效范围"
+              @change="setGroupScope(generalGroup, $event)"
+            />
+          </div>
+          <CheckBox :checked="generalGroup.enabled" @change="setGroupEnabled(generalGroup, $event)">
+            启用
+          </CheckBox>
         </div>
-        <p class="rf-help">命中任一关键词即过滤</p>
-        <form class="rf-general-add" @submit.prevent="addGeneralWord">
-          <input
+        <p class="rf-hint">标题命中任一关键词即过滤</p>
+        <div class="rf-inline">
+          <TextBox
             v-model="newGeneralWord"
-            type="text"
-            aria-label="新增通用过滤词"
             placeholder="输入过滤词"
+            aria-label="新增通用过滤词"
+            @keydown.enter.prevent="addGeneralWord"
           />
-          <button type="submit" :disabled="!newGeneralWord.trim()">＋ 添加</button>
-        </form>
-        <div class="rf-general-cards" role="list" aria-label="通用过滤词">
+          <VButton type="primary" :disabled="!newGeneralWord.trim()" @click="addGeneralWord">
+            <VIcon icon="mdi-plus" :size="16" />
+            添加
+          </VButton>
+        </div>
+        <div class="rf-word-grid" role="list" aria-label="通用过滤词">
           <div
             v-for="(word, index) in generalGroup.keywords"
-            :key="word"
-            class="rf-general-card"
-            :class="{ editing: editingGeneralIndex === index }"
+            :key="index"
+            class="rf-word-card"
             role="listitem"
           >
-            <input
-              v-if="editingGeneralIndex === index"
-              ref="generalWordEditor"
-              v-model="editingGeneralWord"
-              type="text"
-              aria-label="编辑通用过滤词"
-              @blur="saveGeneralWord"
-              @keydown.enter.prevent="saveGeneralWord"
-              @keydown.esc.prevent="editingGeneralIndex = -1"
+            <TextBox
+              change-on-blur
+              :text="word"
+              aria-label="通用过滤词"
+              @change="updateGeneralWord(index, $event)"
             />
-            <button
-              v-else
-              type="button"
-              class="rf-general-word"
-              :title="word"
-              :aria-label="`编辑过滤词：${word}`"
-              @click="editGeneralWord(word)"
-            >
-              <span>{{ word }}</span>
-            </button>
-            <button
-              type="button"
-              class="rf-general-remove"
-              :aria-label="`删除过滤词：${word}`"
+            <VButton
+              class="rf-remove"
+              type="transparent"
+              icon
               title="删除"
-              @pointerdown.prevent
-              @click="removeGeneralWord(word)"
+              :aria-label="`删除过滤词：${word}`"
+              @click="removeGeneralWord(index)"
             >
-              ×
-            </button>
+              <VIcon icon="close" :size="16" />
+            </VButton>
           </div>
-          <p v-if="!generalGroup.keywords.length" class="rf-help">还没有通用过滤词</p>
+          <p v-if="!generalGroup.keywords.length" class="rf-hint">还没有通用过滤词</p>
         </div>
-        <span v-if="pending" class="rf-save-status" aria-live="polite">正在保存…</span>
-      </section>
-      <section v-else-if="selected" class="rf-group-editor">
-        <div class="rf-editor-heading">
-          <h3>{{ selected.name || `第 ${selectedIndex + 1} 组` }}</h3>
-          <label class="rf-enabled-toggle"
-            ><input v-model="selected.enabled" type="checkbox" @change="queueSave" />启用此组</label
+      </div>
+      <div v-else-if="selected" class="rf-pane">
+        <div class="rf-pane-header">
+          <h3>{{ groupTitle(selected) }}</h3>
+          <CheckBox :checked="selected.enabled" @change="setGroupEnabled(selected, $event)">
+            启用
+          </CheckBox>
+        </div>
+        <div class="rf-field">
+          <span class="rf-label">分组名称</span>
+          <div class="rf-inline">
+            <TextBox
+              change-on-blur
+              :text="selected.name || ''"
+              placeholder="可选，例如：游戏抽卡"
+              aria-label="分组名称"
+              @change="updateSelectedName"
+            />
+            <VDropdown
+              class="rf-scope"
+              :value="scopeItem(selected.scope)"
+              :items="groupScopes"
+              :key-mapper="scopeKey"
+              aria-label="生效范围"
+              @change="setGroupScope(selected, $event)"
+            />
+          </div>
+        </div>
+        <div class="rf-section-title">
+          <strong>同组关键词</strong>
+          <span class="rf-hint">同时匹配才过滤</span>
+        </div>
+        <div class="rf-word-list" role="list" aria-label="同组关键词">
+          <div
+            v-for="(word, index) in selected.keywords"
+            :key="index"
+            class="rf-word-card"
+            role="listitem"
           >
-        </div>
-        <label class="rf-field-label"
-          >分组名称（可选）<input
-            v-model="selected.name"
-            type="text"
-            aria-label="关键词组名称"
-            placeholder="例如：游戏抽卡"
-            @input="queueSave"
-        /></label>
-        <div class="rf-keyword-label"><strong>同组关键词</strong><span>同时匹配才过滤</span></div>
-        <div class="rf-word-list">
-          <div v-for="(word, index) in selected.keywords" :key="index" class="rf-word-row">
-            <input
-              v-model="selected.keywords[index]"
-              type="text"
-              :aria-label="`关键词 ${index + 1}`"
+            <TextBox
+              change-on-blur
+              :text="word"
               placeholder="输入关键词"
-              @input="queueSave"
-            /><button
-              type="button"
+              :aria-label="`关键词 ${index + 1}`"
+              @change="updateKeyword(index, $event)"
+            />
+            <VButton
+              class="rf-remove"
+              type="transparent"
+              icon
+              title="移除关键词"
               :aria-label="`移除关键词 ${index + 1}`"
               @click="removeWord(index)"
             >
-              移除
-            </button>
+              <VIcon icon="close" :size="16" />
+            </VButton>
           </div>
         </div>
-        <button type="button" class="rf-add-word" @click="addWord">＋ 同组关键词</button>
-        <div class="rf-editor-bottom">
-          <span v-if="pending" class="rf-save-status" aria-live="polite">正在保存…</span>
-          <button type="button" class="rf-danger" @click="removeSelected">
-            {{ confirmDelete ? '确认删除此组' : '删除此组' }}
-          </button>
+        <VButton class="rf-add-keyword" type="light" @click="addWord">
+          <VIcon icon="mdi-plus" :size="16" />
+          添加关键词
+        </VButton>
+        <div class="rf-pane-footer rf-danger-zone">
+          <template v-if="confirmDelete">
+            <span class="rf-hint">确定删除这个组合组？</span>
+            <VButton type="transparent" @click="confirmDelete = false">取消</VButton>
+            <VButton type="light" class="rf-danger" @click="removeSelected">确认删除</VButton>
+          </template>
+          <VButton v-else class="rf-danger" type="transparent" @click="confirmDelete = true">
+            <VIcon icon="mdi-trash-can-outline" :size="16" />
+            删除此组
+          </VButton>
         </div>
-      </section>
-      <section v-else class="rf-group-editor rf-editor-empty">
-        <h3>管理你的关键词组</h3>
-        <p>从左侧选择一组进行编辑，或创建新组。</p>
-        <button type="button" class="rf-primary" @click="addGroup">＋ 新建组合组</button>
-      </section>
-    </div>
+      </div>
+      <div v-else class="rf-pane">
+        <p class="rf-hint">从左侧选择一个关键词组，或新建组合组。</p>
+      </div>
+    </section>
   </div>
 </template>
 <script setup lang="ts">
-import { ref, computed, nextTick, set, watch, onBeforeUnmount } from 'vue'
+/* eslint-disable @typescript-eslint/no-use-before-define */
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { CheckBox, TextArea, TextBox, VButton, VDropdown, VIcon } from '@/ui'
 import { addComponentListener, removeComponentListener } from '@/core/settings'
 import { componentName } from './options'
 import { getOptions } from './runtime'
-import { generalGroupId, generalGroupName, KeywordGroup } from './rules'
+import {
+  generalGroupId,
+  generalGroupName,
+  GroupScope,
+  groupScopes,
+  groupScopeLabel,
+  KeywordGroup,
+  normalizeGroupScope,
+} from './rules'
 import {
   findKeywordGroups,
-  GroupStatus,
-  groupPageSize,
   parseKeywordGroups,
   prepareKeywordGroups,
   uniqueKeywords,
 } from './groups'
 
+type TextBoxInstance = {
+  focus: () => void
+  $refs: {
+    input: HTMLInputElement
+  }
+}
+
 const copyGroups = (): KeywordGroup[] =>
-  prepareKeywordGroups(JSON.parse(JSON.stringify(getOptions().keywordGroups))).map(group => ({
+  prepareKeywordGroups(
+    JSON.parse(JSON.stringify(getOptions().keywordGroups)) as KeywordGroup[],
+  ).map(group => ({
     name: '',
     ...group,
   }))
@@ -257,100 +276,79 @@ const newGroup = (keywords: string[]): KeywordGroup => ({
   id: `${Date.now()}-${Math.random()}`,
   name: '',
   enabled: true,
+  scope: 'both',
   keywords,
 })
 
-/* eslint-disable @typescript-eslint/no-use-before-define */
+const scopeKey = (item: { value: GroupScope }) => item.value
 
-const generalWordEditor = ref<HTMLInputElement[]>([])
-const importWord = ref<HTMLInputElement>()
+function scopeItem(scope?: GroupScope) {
+  const value = normalizeGroupScope(scope)
+  return groupScopes.find(item => item.value === value) ?? groupScopes[0]
+}
 
+const importInput = ref<TextBoxInstance>()
 const groups = ref(copyGroups())
-
-const generalId = ref(generalGroupId)
-
-const generalName = ref(generalGroupName)
-
 const newGeneralWord = ref('')
-
-const editingGeneralIndex = ref(-1)
-
-const editingGeneralWord = ref('')
-
-const selectedId = ref('')
-
+const selectedId = ref(generalGroupId)
 const query = ref('')
-
-const status = ref('all' as GroupStatus)
-
-const page = ref(1)
-
 const importing = ref(false)
-
 const bulkText = ref('')
-
 const cardTitle = ref('')
-
 const cardWord = ref('')
-
 const pending = ref(false)
-
 const writing = ref(false)
-
-const saveTimer = ref(undefined as number | undefined)
-
 const confirmDelete = ref(false)
+let saveTimer: number | undefined
 
-const generalGroup = computed((): KeywordGroup => {
-  return groups.value.find(group => group.id === generalGroupId)
-})
+const generalGroup = computed(
+  (): KeywordGroup => groups.value.find(group => group.id === generalGroupId),
+)
 
-const customGroups = computed((): KeywordGroup[] => {
-  return groups.value.filter(group => group.id !== generalGroupId)
-})
+const generalName = computed((): string => generalGroup.value.name?.trim() || generalGroupName)
 
-const selectedIsGeneral = computed((): boolean => {
-  return selectedId.value === generalGroupId
-})
+const customGroups = computed((): KeywordGroup[] =>
+  groups.value.filter(group => group.id !== generalGroupId),
+)
 
-const filtered = computed(() => {
-  return findKeywordGroups(customGroups.value, query.value, status.value)
-})
+const selectedIsGeneral = computed((): boolean => selectedId.value === generalGroupId)
 
-const pageCount = computed((): number => {
-  return Math.max(1, Math.ceil(filtered.value.length / groupPageSize))
-})
+const filteredGroups = computed((): KeywordGroup[] =>
+  findKeywordGroups(customGroups.value, query.value),
+)
 
-const pageEntries = computed(() => {
-  return filtered.value.slice((page.value - 1) * groupPageSize, page.value * groupPageSize)
-})
+const selected = computed((): KeywordGroup | undefined =>
+  groups.value.find(group => group.id === selectedId.value),
+)
 
-const selected = computed((): KeywordGroup | undefined => {
-  return groups.value.find(group => group.id === selectedId.value)
-})
+const parsedGroups = computed((): string[][] => parseKeywordGroups(bulkText.value))
 
-const selectedIndex = computed((): number => {
-  return customGroups.value.findIndex(group => group.id === selectedId.value)
-})
+const importWordCount = computed(
+  (): number => parsedGroups.value.filter(words => words.length === 1).length,
+)
 
-const parsedGroups = computed((): string[][] => {
-  return parseKeywordGroups(bulkText.value)
-})
+const importGroupCount = computed(
+  (): number => parsedGroups.value.filter(words => words.length > 1).length,
+)
 
-const importWordCount = computed((): number => {
-  return parsedGroups.value.filter(words => words.length === 1).length
-})
+function groupTitle(group: KeywordGroup) {
+  return group.name?.trim() || `第 ${customGroups.value.indexOf(group) + 1} 组`
+}
 
-const importGroupCount = computed((): number => {
-  return parsedGroups.value.filter(words => words.length > 1).length
-})
+function keywordPreview(group: KeywordGroup) {
+  return (
+    group.keywords
+      .map(word => word.trim())
+      .filter(Boolean)
+      .join(' ＋ ') || '暂无关键词'
+  )
+}
 
 function syncGroups() {
   if (writing.value || pending.value) {
     return
   }
   groups.value = copyGroups()
-  editingGeneralIndex.value = -1
   if (!selected.value) {
     selectedId.value = groups.value[0]?.id || ''
   }
@@ -358,14 +356,13 @@ function syncGroups() {
 
 function queueSave() {
   pending.value = true
-  clearTimeout(saveTimer.value)
-  saveTimer.value = window.setTimeout(flush, 250)
+  clearTimeout(saveTimer)
+  saveTimer = window.setTimeout(flush, 250)
 }
 
 function flush() {
-  saveGeneralWord()
-  clearTimeout(saveTimer.value)
-  saveTimer.value = undefined
+  clearTimeout(saveTimer)
+  saveTimer = undefined
   if (!pending.value) {
     return
   }
@@ -375,56 +372,39 @@ function flush() {
   pending.value = false
 }
 
+function setGroupEnabled(group: KeywordGroup, enabled: boolean) {
+  group.enabled = enabled
+  queueSave()
+}
+
+function setGroupScope(group: KeywordGroup | undefined, item: { value: GroupScope }) {
+  if (!group) {
+    return
+  }
+  group.scope = item.value
+  queueSave()
+}
+
 function addGeneralWord() {
   const word = newGeneralWord.value.trim()
   if (!word) {
     return
   }
-  saveGeneralWord()
   generalGroup.value.keywords = uniqueKeywords([...generalGroup.value.keywords, word])
   newGeneralWord.value = ''
   queueSave()
 }
 
-function editGeneralWord(word: string) {
-  saveGeneralWord()
-  editingGeneralIndex.value = generalGroup.value.keywords.indexOf(word)
-  editingGeneralWord.value = word
-  nextTick(() => {
-    const input = (generalWordEditor.value as HTMLInputElement[])?.[0]
-    input?.focus({
-      preventScroll: true,
-    })
-    input?.select()
-  })
-}
-
-function saveGeneralWord() {
-  const index = editingGeneralIndex.value
-  if (index < 0) {
-    return
-  }
-  const word = editingGeneralWord.value.trim()
-  editingGeneralIndex.value = -1
-  if (!word || word === generalGroup.value.keywords[index]) {
-    return
-  }
-  set(generalGroup.value.keywords, index, word)
-  generalGroup.value.keywords = uniqueKeywords(generalGroup.value.keywords)
+function updateGeneralWord(index: number, value: string) {
+  const keywords = [...generalGroup.value.keywords]
+  keywords.splice(index, 1, value)
+  generalGroup.value.keywords = uniqueKeywords(keywords)
   queueSave()
 }
 
-function removeGeneralWord(word: string) {
-  if (generalGroup.value.keywords[editingGeneralIndex.value] === word) {
-    editingGeneralIndex.value = -1
-  } else {
-    saveGeneralWord()
-  }
-  const index = generalGroup.value.keywords.indexOf(word)
-  if (index >= 0) {
-    generalGroup.value.keywords.splice(index, 1)
-    queueSave()
-  }
+function removeGeneralWord(index: number) {
+  generalGroup.value.keywords.splice(index, 1)
+  queueSave()
 }
 
 function selectGroup(id: string) {
@@ -438,14 +418,9 @@ function selectGroup(id: string) {
 function revealGroup(group: KeywordGroup) {
   cardTitle.value = ''
   query.value = ''
-  status.value = 'all'
   selectedId.value = group.id
   importing.value = false
   confirmDelete.value = false
-  nextTick(() => {
-    page.value =
-      group.id === generalGroupId ? 1 : Math.ceil(customGroups.value.length / groupPageSize)
-  })
   queueSave()
 }
 
@@ -456,8 +431,20 @@ function addGroup() {
   revealGroup(group)
 }
 
+function updateSelectedName(value: string) {
+  if (selected.value) {
+    selected.value.name = value
+    queueSave()
+  }
+}
+
 function addWord() {
   selected.value?.keywords.push('')
+  queueSave()
+}
+
+function updateKeyword(index: number, value: string) {
+  selected.value?.keywords.splice(index, 1, value)
   queueSave()
 }
 
@@ -468,10 +455,6 @@ function removeWord(index: number) {
 
 function removeSelected() {
   if (selectedIsGeneral.value) {
-    return
-  }
-  if (!confirmDelete.value) {
-    confirmDelete.value = true
     return
   }
   const index = groups.value.findIndex(group => group.id === selectedId.value)
@@ -497,11 +480,8 @@ function beginCardImport(title: string) {
   cardWord.value = title
   importing.value = false
   nextTick(() => {
-    const input = importWord.value as HTMLInputElement
-    input.focus({
-      preventScroll: true,
-    })
-    input.select()
+    importInput.value?.focus()
+    importInput.value?.$refs.input?.select()
   })
 }
 
@@ -527,20 +507,6 @@ function importGroups() {
   revealGroup(groupsToAdd[groupsToAdd.length - 1] || generalGroup.value)
   flush()
 }
-
-watch(query, () => {
-  page.value = 1
-})
-
-watch(status, () => {
-  page.value = 1
-})
-
-watch(pageCount, () => {
-  page.value = Math.min(page.value, pageCount.value)
-})
-
-selectedId.value = generalGroupId
 
 addComponentListener(`${componentName}.keywordGroups`, syncGroups)
 

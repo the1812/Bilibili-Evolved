@@ -1,22 +1,16 @@
-import { getVue2Data, mountVueComponent } from '@/core/utils'
+import { mountVueComponent } from '@/core/utils'
 
 type ManagerInstance = Vue & {
   open: boolean
   close: () => void
   importTitle: (title: string) => void
 }
+
 let instance: ManagerInstance | undefined
 let loading: Promise<ManagerInstance | undefined> | undefined
 let generation = 0
 
 export const openManager = async (title?: string) => {
-  const container = document.querySelector('.be-settings')
-  if (container) {
-    const settings = getVue2Data(container)
-    if (settings) {
-      settings.widgetsOpened = false
-    }
-  }
   if (!instance) {
     if (!loading) {
       const token = generation
@@ -37,14 +31,15 @@ export const openManager = async (title?: string) => {
     }
     await loading
   }
-  if (instance) {
-    const manager = instance
-    manager.open = true
-    if (title) {
-      await manager.$nextTick()
-      if (instance === manager && manager.open) {
-        manager.importTitle(title)
-      }
+  if (!instance) {
+    return
+  }
+  const manager = instance
+  manager.open = true
+  if (title) {
+    await manager.$nextTick()
+    if (instance === manager && manager.open) {
+      manager.importTitle(title)
     }
   }
 }

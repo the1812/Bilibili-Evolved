@@ -1,7 +1,23 @@
+export type GroupScope = 'both' | 'home' | 'related'
+
+export const groupScopes: { value: GroupScope; displayName: string }[] = [
+  { value: 'both', displayName: '首页+右栏' },
+  { value: 'home', displayName: '首页' },
+  { value: 'related', displayName: '右栏' },
+]
+
+export const normalizeGroupScope = (scope: unknown): GroupScope =>
+  scope === 'home' || scope === 'related' ? scope : 'both'
+
+export const groupScopeLabel = (scope: unknown): string =>
+  groupScopes.find(item => item.value === normalizeGroupScope(scope))?.displayName ||
+  groupScopes[0].displayName
+
 export interface KeywordGroup {
   id: string
   name?: string
   enabled: boolean
+  scope?: GroupScope
   keywords: string[]
 }
 
@@ -10,8 +26,6 @@ export const generalGroupName = '通用过滤'
 
 export interface FilterOptions {
   keywordGroups: KeywordGroup[]
-  windowWidth: number
-  windowHeight: number
   durationEnabled: boolean
   minimumMinutes: number
   minimumSeconds: number
@@ -59,6 +73,10 @@ export const matchRecommendation = (
   const reasons: string[] = []
   const title = normalizeText(video.title || '')
   options.keywordGroups.forEach(group => {
+    const scope = normalizeGroupScope(group.scope)
+    if (scope !== 'both' && (scope === 'home') !== home) {
+      return
+    }
     const words = group.keywords.map(normalizeText).filter(Boolean)
     if (!group.enabled || words.length === 0) {
       return

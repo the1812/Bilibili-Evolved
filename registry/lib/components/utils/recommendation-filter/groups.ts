@@ -1,7 +1,10 @@
-import { generalGroupId, generalGroupName, KeywordGroup, normalizeText } from './rules'
-
-export type GroupStatus = 'all' | 'enabled' | 'disabled'
-export const groupPageSize = 20
+import {
+  generalGroupId,
+  generalGroupName,
+  KeywordGroup,
+  normalizeGroupScope,
+  normalizeText,
+} from './rules'
 
 export const uniqueKeywords = (words: string[]): string[] => {
   const seen = new Set<string>()
@@ -18,11 +21,15 @@ export const uniqueKeywords = (words: string[]): string[] => {
 }
 
 export const prepareKeywordGroups = (groups: KeywordGroup[]): KeywordGroup[] => {
-  if (groups.some(group => group.id === generalGroupId)) {
-    return groups
+  const normalized = groups.map(group => ({
+    ...group,
+    scope: normalizeGroupScope(group.scope),
+  }))
+  if (normalized.some(group => group.id === generalGroupId)) {
+    return normalized
   }
   const singles = new Set(
-    groups.filter(
+    normalized.filter(
       group =>
         group.enabled &&
         !group.name?.trim() &&
@@ -34,27 +41,19 @@ export const prepareKeywordGroups = (groups: KeywordGroup[]): KeywordGroup[] => 
       id: generalGroupId,
       name: generalGroupName,
       enabled: true,
+      scope: 'both',
       keywords: uniqueKeywords([...singles].flatMap(group => group.keywords)),
     },
-    ...groups.filter(group => !singles.has(group)),
+    ...normalized.filter(group => !singles.has(group)),
   ]
 }
 
-export const findKeywordGroups = (groups: KeywordGroup[], query: string, status: GroupStatus) => {
+export const findKeywordGroups = (groups: KeywordGroup[], query: string): KeywordGroup[] => {
   const search = normalizeText(query)
-  return groups
-    .map((group, index) => ({ group, index }))
-    .filter(({ group, index }) => {
-      if (status !== 'all' && group.enabled !== (status === 'enabled')) {
-        return false
-      }
-      return (
-        !search ||
-        normalizeText(`${group.name || ''} ${group.keywords.join(' ')} ${index + 1}`).includes(
-          search,
-        )
-      )
-    })
+  return groups.filter(
+    group =>
+      !search || normalizeText(`${group.name || ''} ${group.keywords.join(' ')}`).includes(search),
+  )
 }
 
 export const parseKeywordGroups = (text: string): string[][] =>

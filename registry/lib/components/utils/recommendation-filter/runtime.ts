@@ -43,6 +43,8 @@ let lastUrl = ''
 let frame: number | undefined
 let timer: number | undefined
 let retry: number | undefined
+let statsTimer: number | undefined
+let lastStats = ''
 let observer: MutationObserver | undefined
 let urlAbort: AbortController | undefined
 let feedStore: FeedStore | undefined
@@ -175,6 +177,23 @@ const scan = () => {
   }
   uiState.scanned = seen.size
   uiState.matched = marked.size
+  scheduleStatsLog()
+}
+
+const logStats = () => {
+  statsTimer = undefined
+  const summary = `已检查 ${uiState.scanned} · 已过滤 ${uiState.matched}`
+  if (summary === lastStats) {
+    return
+  }
+  lastStats = summary
+  console.log(`[推荐过滤] ${summary}`)
+}
+
+function scheduleStatsLog() {
+  if (statsTimer === undefined) {
+    statsTimer = window.setTimeout(logStats, 300)
+  }
 }
 
 function scheduleScan() {
@@ -202,9 +221,12 @@ export const deactivate = () => {
   }
   clearInterval(timer)
   clearTimeout(retry)
+  clearTimeout(statsTimer)
   frame = undefined
   timer = undefined
   retry = undefined
+  statsTimer = undefined
+  lastStats = ''
   Object.keys(optionMetadata).forEach(key =>
     removeComponentListener(`${componentName}.${key}`, scheduleScan),
   )

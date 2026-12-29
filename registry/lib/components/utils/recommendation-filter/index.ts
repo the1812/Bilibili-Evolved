@@ -3,9 +3,9 @@ import { componentName, options } from './options'
 import { activate, deactivate } from './runtime'
 
 export const component = defineComponentMetadata({
-  name: componentName,
+  name: 'recommendationFilter',
   displayName: '过滤推荐内容',
-  author: { name: '3215115794', link: 'https://github.com/3215115794' },
+  author: { name: 'Mario486', link: 'https://github.com/Mario486' },
   tags: [componentsTags.video, componentsTags.utils],
   urlInclude: [
     /^https:\/\/www\.bilibili\.com\/(?:index\.html)?(?:[?#].*)?$/,
