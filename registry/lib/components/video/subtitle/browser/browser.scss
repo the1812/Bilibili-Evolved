@@ -1,0 +1,131 @@
+@import 'common';
+
+#bili-subtitle-browser {
+  display: block;
+  margin-bottom: 18px;
+  color: var(--be-color-text-content, var(--text1, #18191c));
+  --soft: var(--be-color-button-bg-hover, var(--graph_bg_regular, #f1f2f3));
+  --muted: var(--be-color-text-placeholder, var(--text2, #61666d));
+  --panel: var(--be-color-panel-bg, var(--bg1, #fff));
+  font-family: inherit;
+  @include dark {
+    color-scheme: dark;
+    color: var(--be-color-text-content, #eee);
+    --panel: var(--be-color-panel-bg, #222);
+    --soft: var(--be-color-button-bg-hover, #333);
+    --muted: var(--be-color-text-placeholder, #aaa);
+    summary {
+      background: var(--be-color-button-bg-hover, #444);
+      color: inherit;
+    }
+    small {
+      color: var(--muted);
+    }
+  }
+  .plp-r > & {
+    margin: 14px 0 0;
+  }
+  #playerDanmaku + & {
+    margin: 20px 0 0;
+  }
+  .grid-right > & {
+    margin-bottom: 12px;
+    details {
+      border-radius: 0;
+    }
+  }
+  details {
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--panel);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  summary {
+    @include h-center();
+    height: 44px;
+    padding: 0 16px;
+    background: var(--bpx-aux-header-bg, var(--soft));
+    color: var(--bpx-aux-header-font, inherit);
+    font-size: 15px;
+    cursor: pointer;
+    user-select: none;
+  }
+  small {
+    margin: 0 auto 0 8px;
+    color: var(--bpx-aux-header-font, var(--muted));
+    font-size: 12px;
+  }
+  header,
+  footer {
+    @include h-center(8px);
+    padding: 10px 12px;
+  }
+  input,
+  select,
+  button {
+    font: inherit;
+    color: inherit;
+    min-width: 0;
+    border: 0;
+    border-radius: 5px;
+    background: var(--soft);
+    padding: 5px 8px;
+  }
+  input {
+    flex: 1;
+    &::placeholder {
+      color: var(--muted);
+    }
+  }
+  select {
+    max-width: 45%;
+  }
+  button {
+    cursor: pointer;
+    color: var(--theme-color);
+  }
+  main {
+    position: relative;
+    overflow: auto;
+    max-height: min(42vh, 390px);
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  article {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    padding: 6px 14px;
+    cursor: pointer;
+    user-select: none;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+  time {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  article:hover {
+    background: var(--soft);
+  }
+  article.active {
+    background: var(--theme-color-10);
+    box-shadow: inset 3px 0 var(--theme-color);
+  }
+  .active,
+  .active time {
+    color: var(--theme-color);
+  }
+  footer {
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    border-top: 1px solid var(--soft);
+  }
+  p {
+    text-align: center;
+    color: var(--muted);
+    margin: 16px 0;
+  }
+}
