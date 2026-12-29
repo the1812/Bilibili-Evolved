@@ -1,41 +1,55 @@
+@import 'common';
+
 #bili-upsearch-row {
   position: absolute;
   top: 8px;
   left: 12px;
   right: 12px;
   z-index: 5;
-  padding: 0;
-  box-sizing: border-box;
 }
 
 // 给悬浮的搜索条让出顶部空间
 .bili-dyn-up-list {
   position: relative !important;
   padding-top: 46px !important;
+
+  .bili-dyn-up-list__window {
+    padding-top: 0;
+  }
 }
 
 .bili-upsearch-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  --upsearch-bg: #f1f2f3;
+  --upsearch-focus-bg: #fff;
+  --upsearch-muted: #9499a0;
+  --upsearch-clear-hover: #61666d;
+
+  @include h-center(6px);
+  @include round-bar(30);
   width: 220px;
   max-width: 100%;
-  height: 30px;
   padding: 0 12px;
-  box-sizing: border-box;
-  background: #f1f2f3;
-  border-radius: 15px;
+  background-color: var(--upsearch-bg);
   border: 1px solid transparent;
-  transition: background 0.2s, border-color 0.2s;
+  transition: background-color 0.2s ease-out, border-color 0.2s ease-out;
 
   &:focus-within {
-    background: #fff;
-    border-color: #00aeec;
+    background-color: var(--upsearch-focus-bg);
+    border-color: var(--theme-color);
+  }
+
+  body.dark & {
+    --upsearch-bg: var(--be-color-tag-bg-hover, #8883);
+    --upsearch-focus-bg: var(--be-color-tag-bg-active, #8884);
+    --upsearch-muted: var(--be-color-text-placeholder, #aaa);
+    --upsearch-clear-hover: var(--be-color-text-content, #eee);
+
+    color: var(--be-color-text-content, #eee);
   }
 }
 
 .bili-upsearch-icon {
-  flex: 0 0 auto;
+  flex: none;
   width: 14px;
   height: 14px;
   opacity: 0.55;
@@ -46,45 +60,35 @@
   min-width: 0;
   border: none;
   outline: none;
-  background: transparent;
+  background-color: transparent;
   color: inherit;
   font-size: 13px;
-  line-height: 1;
+  line-height: normal;
   font-family: inherit;
 
   &::placeholder {
-    color: #9499a0;
+    color: var(--upsearch-muted);
   }
 }
 
 .bili-upsearch-clear {
   display: none;
-  flex: 0 0 auto;
+  flex: none;
   border: none;
-  background: transparent;
+  background-color: transparent;
   cursor: pointer;
-  color: #9499a0;
+  color: var(--upsearch-muted);
   font-size: 15px;
   line-height: 1;
   padding: 0 1px;
   margin-left: 2px;
-  transition: color 0.15s;
+  transition: color 0.2s ease-out;
 
   &:hover {
-    color: #61666d;
+    color: var(--upsearch-clear-hover);
   }
 
   &.show {
     display: block;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  .bili-upsearch-bar {
-    background: #2b2b2b;
-
-    &:focus-within {
-      background: #333;
-    }
   }
 }
