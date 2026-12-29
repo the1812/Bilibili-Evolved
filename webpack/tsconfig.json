@@ -5,6 +5,7 @@
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "noEmit": true,
+    "rootDir": "..",
     "types": ["node"],
   },
   "include": ["./**/*.ts", "../webpack-globals.d.ts"],
