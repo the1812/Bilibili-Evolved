@@ -163,7 +163,7 @@ export default Vue.extend({
   mixins: [popperMixin],
   data() {
     return {
-      types: navbarFilterTypes.map(type => ({ ...type })),
+      types: navbarFilterTypes,
       search: '',
       pn: 1,
       cursor: undefined as HistoryCursor | undefined,
