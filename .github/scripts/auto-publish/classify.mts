@@ -2,6 +2,7 @@ import { $ } from 'zx'
 import {
   allAutoPublishBranches,
   fetchOriginBranches,
+  getDiffLines,
   isAutoPublishBaseRef,
   requireEnv,
 } from './branches.mts'
@@ -37,11 +38,8 @@ if (!candidateRef && isAutoPublishBaseRef(baseRef)) {
 
 const diffEntries = new Set<string>()
 for (const range of getComparisonRanges(baseRef, candidateRef)) {
-  const lines = await $`git diff --name-status ${range}`.lines()
-  lines
-    .map(line => line.trim())
-    .filter(Boolean)
-    .forEach(line => diffEntries.add(line))
+  const lines = await getDiffLines('--name-status', range)
+  lines.forEach(line => diffEntries.add(line))
 }
 
 writeAutoPublishReport({

@@ -36,18 +36,16 @@ const getDiffRange = (event: PullRequestEvent) => {
 }
 
 const getChangedFiles = (range: string): ChangedFile[] => {
-  const output = runGit(['diff', '--name-status', '--find-renames', range])
-  if (!output) {
-    return []
+  const fields = runGit(['diff', '--name-status', '-z', '--find-renames', range]).split('\0')
+  const files: ChangedFile[] = []
+  let index = 0
+  while (fields[index]) {
+    const status = fields[index++]
+    const previousPath = status.startsWith('R') ? normalizePath(fields[index++]) : undefined
+    const path = normalizePath(fields[index++])
+    files.push({ status, path, previousPath })
   }
-  return output.split(/\r?\n/).map(line => {
-    const [status, firstPath, secondPath] = line.split(/\t+/)
-    return {
-      status,
-      path: normalizePath(secondPath || firstPath),
-      previousPath: status.startsWith('R') ? normalizePath(firstPath) : undefined,
-    }
-  })
+  return files
 }
 
 export const createContext = (): CheckContext => {

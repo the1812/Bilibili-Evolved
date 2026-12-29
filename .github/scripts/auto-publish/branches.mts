@@ -32,3 +32,9 @@ export const requireEnv = (name: string) => {
 export const fetchOriginBranches = async (targetBranches: readonly string[]) => {
   await $`git fetch origin ${[...targetBranches]}`
 }
+
+export const getDiffLines = async (...args: string[]) => {
+  // zx's .lines() includes stderr, which can contain Git warnings about multiple merge bases.
+  const { stdout } = await $`git diff ${args}`
+  return stdout.split(/\r?\n/).filter(Boolean)
+}
