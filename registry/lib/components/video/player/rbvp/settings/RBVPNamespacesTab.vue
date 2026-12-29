@@ -42,8 +42,8 @@
                 !item.componentEnabled
                   ? '组件已关闭'
                   : item.takeoverState
-                  ? 'RBVP 已接管'
-                  : 'RBVP 未接管'
+                    ? 'RBVP 已接管'
+                    : 'RBVP 未接管'
               }}
             </span>
             <SwitchBox
@@ -341,7 +341,9 @@ export default Vue.extend({
   cursor: pointer;
   height: 28.5px;
   box-sizing: border-box;
-  transition: background-color 0.2s ease-out, border-color 0.2s ease-out;
+  transition:
+    background-color 0.2s ease-out,
+    border-color 0.2s ease-out;
 
   &:hover {
     background-color: var(--theme-color-20);

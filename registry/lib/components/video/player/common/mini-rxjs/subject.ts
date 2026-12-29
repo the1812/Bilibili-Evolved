@@ -12,8 +12,9 @@ export interface StandardizedObserver<T = any> {
 
 export type Observer<T = any> = ((value: T) => void) | StandardizedObserver<T>
 
-export interface PublishContext<T = any, R = T>
-  extends Required<Omit<StandardizedObserver<R>, 'completed'>> {
+export interface PublishContext<T = any, R = T> extends Required<
+  Omit<StandardizedObserver<R>, 'completed'>
+> {
   subscribe?(observer?: Observer<T>): Unsubscribe | undefined
 }
 

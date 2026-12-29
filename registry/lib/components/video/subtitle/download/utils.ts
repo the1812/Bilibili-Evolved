@@ -27,9 +27,8 @@ export interface SubtitleInfo {
 }
 export type SubtitleDownloadType = 'json' | 'ass'
 export const getSubtitleConfig = async (): Promise<[SubtitleConverterConfig, string]> => {
-  const { SubtitleConverter, SubtitleSize, SubtitleLocation } = await import(
-    '../subtitle-converter'
-  )
+  const { SubtitleConverter, SubtitleSize, SubtitleLocation } =
+    await import('../subtitle-converter')
   const { playerAgent } = await import('@/components/video/player-agent')
   const subtitleSettings = playerAgent.getPlayerConfig<null, SubtitleSettings>('subtitle', null)
   if (!subtitleSettings) {

@@ -103,7 +103,9 @@ body:not(.home-redesign-off):has(.search-home) {
       border: 1px solid #8884;
       background-color: rgba(255, 255, 255, 0.92);
       box-shadow: var(--home-card-shadow, 0 4px 12px 0 rgba(0, 0, 0, 0.05));
-      transition: border-color 0.2s ease-out, box-shadow 0.2s ease-out;
+      transition:
+        border-color 0.2s ease-out,
+        box-shadow 0.2s ease-out;
 
       body.dark & {
         background-color: rgba(40, 40, 40, 0.92);

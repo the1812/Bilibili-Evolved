@@ -11,8 +11,7 @@ export interface SettingsTag extends ComponentTag {
 }
 
 export type TagFilter =
-  | SettingsTag
-  | ((features: readonly SettingsFeature[]) => SettingsTag | SettingsTag[])
+  SettingsTag | ((features: readonly SettingsFeature[]) => SettingsTag | SettingsTag[])
 
 interface LegacyTagFilterContext {
   components: ComponentMetadata[]
@@ -24,8 +23,7 @@ interface LegacySettingsTag extends Omit<SettingsTag, 'filter'> {
 }
 
 type LegacyTagFilter =
-  | LegacySettingsTag
-  | ((context: LegacyTagFilterContext) => LegacySettingsTag | LegacySettingsTag[])
+  LegacySettingsTag | ((context: LegacyTagFilterContext) => LegacySettingsTag | LegacySettingsTag[])
 
 const builtInTagFilters: TagFilter[] = [
   features => ({

@@ -29,10 +29,16 @@ export default Vue.extend({
   align-items: stretch;
   justify-content: stretch;
   border-radius: 4px;
-  transition: border 0.2s ease-out, box-shadow 0.2s ease-out;
-  box-shadow: 0 0 0 1px #8884, 0 0 0 0px var(--theme-color-20);
+  transition:
+    border 0.2s ease-out,
+    box-shadow 0.2s ease-out;
+  box-shadow:
+    0 0 0 1px #8884,
+    0 0 0 0px var(--theme-color-20);
   &:focus-within {
-    box-shadow: 0 0 0 1px var(--theme-color), 0 0 0 3px var(--theme-color-20);
+    box-shadow:
+      0 0 0 1px var(--theme-color),
+      0 0 0 3px var(--theme-color-20);
   }
   textarea {
     resize: none;

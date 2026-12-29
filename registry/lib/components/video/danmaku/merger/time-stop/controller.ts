@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-use-before-define, no-void */
+/* eslint-disable @typescript-eslint/no-use-before-define */
 /**
  * 时停业务控制器：enter / release / discard 与按钮点击分发。
  *

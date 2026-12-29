@@ -161,10 +161,13 @@ export const component = defineComponentMetadata({
         if (componentSettings.options.mode !== DarkModeMode.Schedule) {
           return
         }
-        timer = window.setTimeout(() => {
-          syncEnabled(componentSettings)
-          resetTimer()
-        }, millisecondsUntilChange(componentSettings.options.range ?? defaultRange))
+        timer = window.setTimeout(
+          () => {
+            syncEnabled(componentSettings)
+            resetTimer()
+          },
+          millisecondsUntilChange(componentSettings.options.range ?? defaultRange),
+        )
       }
       const update = () => {
         syncEnabled(componentSettings)

@@ -163,7 +163,9 @@ onMounted(async () => {
         background-color: #8882;
       }
       &.active {
-        box-shadow: 0 0 0px 1px var(--theme-color), 0 0 0px 3px var(--theme-color-20);
+        box-shadow:
+          0 0 0px 1px var(--theme-color),
+          0 0 0px 3px var(--theme-color-20);
       }
       &.gray:not(:hover) {
         filter: grayscale(1);

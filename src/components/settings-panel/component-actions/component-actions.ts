@@ -11,8 +11,10 @@ import type {
   SettingsDetailActionProvider,
 } from './settings-action-types'
 
-export interface ComponentConfigAction<Metadata = ComponentMetadata>
-  extends Omit<SettingsButtonAction, 'action'> {
+export interface ComponentConfigAction<Metadata = ComponentMetadata> extends Omit<
+  SettingsButtonAction,
+  'action'
+> {
   action: ExecutableWithParameter<[component?: Metadata]>
   visible?: boolean
 }

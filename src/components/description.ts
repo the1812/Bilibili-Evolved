@@ -16,7 +16,7 @@ export const getDescriptionMarkdown = async (item: ItemWithDescription) => {
   }
   const input: string | Executable<string> =
     typeof description === 'object'
-      ? description[getSelectedLanguage()] ?? description['zh-CN']
+      ? (description[getSelectedLanguage()] ?? description['zh-CN'])
       : description
   return typeof input === 'string' ? input : input()
 }
