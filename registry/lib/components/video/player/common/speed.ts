@@ -5,7 +5,7 @@ import {
   UnknownOptions,
 } from '@/components/types'
 import { CoreApis } from '@/core/core-apis'
-import { addComponentListener, ComponentSettings } from '@/core/settings'
+import { addComponentListener, ComponentSettings, removeComponentListener } from '@/core/settings'
 import { logError } from '@/core/utils/log'
 import { getHook } from '@/plugins/hook'
 import { bindCallback, Subject, subject, TeardownLogic } from './mini-rxjs'
@@ -123,15 +123,17 @@ getSpeedContext((components: EntrySpeedComponent[]) => disposableSpeedContext =>
 
   components.forEach(component => {
     const options$ = lodash(component.settings.options)
-      .mapValues((_, optionName) =>
-        bindCallback(addComponentListener, `${component.metadata.name}.${optionName}`).pipe(
-          distinctUntilChanged(),
-        ),
-      )
+      .mapValues((_, optionName) => {
+        const option$ = bindCallback((listener: (value: unknown) => void) => {
+          const path = `${component.metadata.name}.${optionName}`
+          addComponentListener(path, listener)
+          return () => removeComponentListener(path, listener)
+        })
+        allOptions$.push(option$)
+        return option$.pipe(distinctUntilChanged())
+      })
       .mapKeys((_, optionName) => `${optionName}$`)
       .value()
-
-    allOptions$.push(...lodash.values(options$))
 
     // 重新生成 options 代理对象
     component.options = new Proxy<OptionSubjects<unknown>>(component.settings.options, {

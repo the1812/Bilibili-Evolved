@@ -53,7 +53,8 @@ export const subject = <T, R = T>(publisher?: Publisher<T, R>): Subject<R> =>
       if (completed) {
         return
       }
-      observers.forEach(observer => {
+      completed = true
+      Array.from(observers).forEach(observer => {
         observer.error?.(err)
         getGeneralSettings().devMode && console.error(err)
       })
@@ -64,7 +65,10 @@ export const subject = <T, R = T>(publisher?: Publisher<T, R>): Subject<R> =>
       if (completed) {
         return
       }
-      observers.forEach(observer => {
+      Array.from(observers).forEach(observer => {
+        if (completed) {
+          return
+        }
         try {
           observer.next(value)
         } catch (err) {
@@ -74,7 +78,11 @@ export const subject = <T, R = T>(publisher?: Publisher<T, R>): Subject<R> =>
     }
 
     const complete = () => {
-      observers.forEach(observer => {
+      if (completed) {
+        return
+      }
+      completed = true
+      Array.from(observers).forEach(observer => {
         observer.complete?.()
       })
       cleanup()
