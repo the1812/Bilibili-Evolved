@@ -27,3 +27,10 @@ export const getExportSettingsFilename = async (extraVariables: Record<string, s
     ...extraVariables,
   })
 }
+
+export const settingsPanelClosePredicate = ({ target }: { target: HTMLElement }) =>
+  !dqa('.be-settings-extra-options').some(
+    element =>
+      element.contains(target) ||
+      (element.classList.contains('open') && element.classList.contains('auto-close')),
+  )

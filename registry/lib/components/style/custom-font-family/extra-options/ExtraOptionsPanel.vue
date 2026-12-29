@@ -1,5 +1,10 @@
 <template>
-  <VPopup v-model="popupOpen" class="be-extra-options-panel" fixed :lazy="false">
+  <VPopup
+    v-model="popupOpen"
+    class="be-extra-options-panel be-settings-extra-options"
+    fixed
+    :lazy="false"
+  >
     <div class="be-eop-header">
       <div class="be-eop-h-title">
         <VIcon class="be-eop-h-t-icon" :icon="initData.header.title.icon" :size="24"></VIcon>

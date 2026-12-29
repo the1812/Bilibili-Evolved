@@ -2,7 +2,7 @@
   <VPopup
     ref="popup"
     v-model="open"
-    class="custom-navbar-settings"
+    class="custom-navbar-settings be-settings-extra-options"
     fixed
     :lazy="false"
     :trigger-element="triggerElement"

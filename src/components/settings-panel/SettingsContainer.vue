@@ -26,6 +26,7 @@
       v-model="widgetsOpened"
       class="widgets-panel-popup"
       :trigger-element="widgetsIcon"
+      :auto-close-predicate="settingsPanelClosePredicate"
       :fixed="true"
     >
       <WidgetsPanel />
@@ -47,6 +48,7 @@
 import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { VPopup, VIcon } from '@/ui'
 import { externalApis } from '@/core/core-apis'
+import { settingsPanelClosePredicate } from './utils'
 
 const SettingsPanel = defineAsyncComponent(() => import('./SettingsPanel.vue'))
 const WidgetsPanel = defineAsyncComponent(() => import('./WidgetsPanel.vue'))
@@ -67,8 +69,6 @@ const handleWindowBlur = () => {
     }
   }, 0)
 }
-const settingsPanelClosePredicate = ({ target }: { target: HTMLElement }) =>
-  !dqa('.be-settings-extra-options').some(element => element.contains(target))
 const loadPanel = (popup?: InstanceType<typeof VPopup>) => {
   if (popup) {
     popup.loaded = true
@@ -169,28 +169,20 @@ onBeforeUnmount(() => window.removeEventListener('blur', handleWindowBlur))
       }
     }
   }
-  .settings-panel-popup {
-    transition: transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
-      opacity 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
-    top: 50%;
-    z-index: 100001;
-    &.close {
-      transform: translateZ(0) translateY(-50%) translateX(calc(-48% * var(--direction)));
-    }
-    &.open {
-      transform: translateZ(0) translateY(-50%) translateX(0);
-    }
-  }
+  .settings-panel-popup,
   .widgets-panel-popup {
-    top: 50%;
+    top: 0;
+    bottom: 0;
+    margin: auto 0;
+    height: fit-content;
     z-index: 100001;
     transition: transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
       opacity 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
     &.close {
-      transform: translateZ(0) translateY(-50%) translateX(calc(-48% * var(--direction)));
+      transform: translateZ(0) translateX(calc(-48% * var(--direction)));
     }
     &.open {
-      transform: translateZ(0) translateY(-50%) translateX(0);
+      transform: translateZ(0) translateX(0);
     }
   }
 }
