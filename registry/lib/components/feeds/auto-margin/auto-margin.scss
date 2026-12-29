@@ -1,0 +1,68 @@
+body #app {
+
+  // 动态首页
+  .bili-dyn-home--member {
+    --margin: var(--be-margin-gap, 6vw);
+    justify-content: flex-start !important;
+
+    aside {
+      position: fixed !important;
+      // margin: 0 !important;
+      z-index: 10;
+
+      &.left {
+        /* 左侧栏左边距 = 用户设定的左右边距 */
+        left: var(--be-margin) !important;
+        right: auto !important;
+      }
+
+      &.right {
+        /* 右侧栏开启时，右边距同样等于用户设定的左右边距，实现完美对称 */
+        right: var(--be-margin) !important;
+        left: auto !important;
+      }
+    }
+
+    main {
+      /* 紧贴左侧栏右侧 */
+      margin-left: calc(var(--be-margin) + var(--be-left-width, 264px) + var(--be-gap)) !important;
+      margin-right: 0 !important;
+      /* 默认（右侧栏开启）状态：自动填满左右侧栏之间的全部剩余宽度 */
+      width: calc(100% - var(--be-margin) * 2 - var(--be-left-width, 264px) - var(--be-right-width, 264px) - var(--be-gap) * 2) !important;
+      transition: width 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    /* 当右侧栏关闭（高度为 0）时：直接吃掉右栏宽度 + 一个 gap，右边缘对齐 --margin */
+    &.be-auto-margin-active {
+      aside.right {
+        pointer-events: none;
+        opacity: 0;
+      }
+
+      main {
+        width: calc(100% - var(--be-margin) * 2 - var(--be-left-width, 264px) - var(--be-gap)) !important;
+      }
+    }
+  }
+
+  // 动态详情页
+  >.content {
+    width: calc(60% - var(--be-margin)) !important;
+  }
+
+  // 图文动态 / 专栏页
+  .opus-detail {
+    --opus-width: calc(70% - var(--be-margin));
+    width: var(--opus-width) !important;
+
+    .opus-module-top__album__cover {
+      width: auto !important;
+      height: auto !important;
+    }
+
+    .right-sidebar-wrap {
+      margin-left: calc(var(--opus-width) + 12px) !important;
+      transition: none !important;
+    }
+  }
+}
