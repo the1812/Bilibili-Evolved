@@ -13,6 +13,6 @@ export const defaultProfile: Aria2RpcProfile = {
   dir: '',
   host: '127.0.0.1',
   port: '6800',
-  method: 'get',
+  method: 'post',
   other: '',
 }
