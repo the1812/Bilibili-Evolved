@@ -121,6 +121,8 @@
 }
 
 .chat-history-panel .chat-history-list .chat-item.danmaku-item {
+  position: relative;
+
   &:hover {
     background-color: rgba(0, 0, 0, 0.04);
   }
