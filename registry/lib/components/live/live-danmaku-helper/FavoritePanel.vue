@@ -1,5 +1,5 @@
 <template>
-  <div ref="element" class="live-danmaku-favorite-widget">
+  <div v-show="showFavoritePanel" ref="element" class="live-danmaku-favorite-widget">
     <VPopup
       ref="popup"
       v-model="open"
@@ -44,7 +44,7 @@ import {
 } from '@/core/settings'
 import { Toast } from '@/core/toast'
 import { DefaultWidget, VPopup, VIcon, TextBox } from '@/ui'
-import { LiveDanmakuHelperOptions } from './options'
+import { FeatureMode, LiveDanmakuHelperOptions } from './options'
 import { sendDanmaku } from './sender'
 
 const { options } = getComponentSettings<LiveDanmakuHelperOptions>('liveDanmakuHelper')
@@ -54,11 +54,23 @@ const open = ref(false)
 const keyword = ref('')
 
 const favorites = ref<string[]>([...(options.favorites ?? [])])
+const showFavoritePanel = ref(true)
 const syncFavorites = (value: string[]) => {
   favorites.value = [...(value ?? [])]
 }
+const syncEnabledFeatures = (value: FeatureMode) => {
+  showFavoritePanel.value = value !== FeatureMode.PlusOneOnly
+  if (!showFavoritePanel.value) {
+    open.value = false
+  }
+}
 addComponentListener('liveDanmakuHelper.favorites', syncFavorites, true)
-onUnmounted(() => removeComponentListener('liveDanmakuHelper.favorites', syncFavorites))
+addComponentListener('liveDanmakuHelper.enabledFeatures', syncEnabledFeatures, true)
+
+onUnmounted(() => {
+  removeComponentListener('liveDanmakuHelper.favorites', syncFavorites)
+  removeComponentListener('liveDanmakuHelper.enabledFeatures', syncEnabledFeatures)
+})
 
 const filteredFavorites = computed(() => {
   const search = keyword.value.trim().toLowerCase()
