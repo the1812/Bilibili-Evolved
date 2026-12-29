@@ -3,6 +3,8 @@ import {
   defineOptionsMetadata,
   OptionsOfMetadata,
 } from '@/components/define'
+import { fullyLoaded } from '@/core/life-cycle'
+import { urlChange } from '@/core/observer'
 import { getComponentSettings } from '@/core/settings'
 import { isIframe, isNotHtml, matchPattern } from '@/core/utils'
 import { useScopedConsole } from '@/core/utils/log'
@@ -23,10 +25,8 @@ const urlExclude = [
 const bilibiliHostPattern =
   // spell-checker: disable-next-line
   /(^|\.)(bilibili\.com|bilibili\.cn|bilibili\.tv|biligame\.com|b23\.tv|bili2233\.cn)$/i
-const isBilibiliUrl = (url: URL) =>
-  (url.protocol === 'http:' || url.protocol === 'https:') && bilibiliHostPattern.test(url.hostname)
 
-const entry = async () => {
+const entry = () => {
   if (isNotHtml() || isIframe()) {
     return
   }
@@ -106,11 +106,11 @@ const entry = async () => {
       param: 'theme',
     },
     {
-      match: /\/\/www\.bilibili\.com\/video\//,
+      match: /^https?:\/\/www\.bilibili\.com\/video\//,
       param: 'mid',
     },
     {
-      match: /\/\/www\.bilibili\.com\/video\//,
+      match: /^https?:\/\/www\.bilibili\.com\/video\//,
       param: 'up_id',
     },
     {
@@ -133,7 +133,7 @@ const entry = async () => {
     } catch (error) {
       return originalUrl
     }
-    if (!isBilibiliUrl(url)) {
+    if (!bilibiliHostPattern.test(url.hostname)) {
       return originalUrl
     }
     const targetUrl = url.toString()
@@ -232,10 +232,9 @@ const entry = async () => {
     cleanAnchors(getCleanUrl)
   }
 
-  const { contentLoaded } = await import('@/core/life-cycle')
-  const { urlChange } = await import('@/core/observer')
-  contentLoaded(() => {
-    urlChange(() => clean())
+  // 等页面初始化完成再清理地址栏, 避免与站点补写参数的逻辑反复互相触发.
+  fullyLoaded(() => {
+    urlChange(clean)
   })
 }
 
