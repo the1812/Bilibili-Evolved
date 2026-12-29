@@ -1,17 +1,11 @@
 {
   "todohighlight.exclude": [
     "**/node_modules/**",
-    "**/bower_components/**",
     "**/dist/**",
-    "**/build/**",
     "**/.vscode/**",
     "**/.github/**",
-    "**/_output/**",
     "**/*.min.*",
-    "**/*.map",
-    "**/.next/**",
-    "**/.vs/**",
-    "**/build-scripts/**"
+    "**/*.map"
   ],
   "cSpell.words": [
     "afterbegin",
@@ -48,6 +42,7 @@
     "durl",
     "epid",
     "esbuild",
+    "fflate",
     "ffmetadata",
     "flac",
     "Fullscreen",
@@ -75,14 +70,12 @@
     "mimetype",
     "minmax",
     "mixins",
-    "Muuri",
     "muxer",
     "overscroll",
     "pako",
     "PCDN",
     "plusplus",
     "pnpm",
-    "Popcap",
     "popperjs",
     "preload",
     "protobuf",
@@ -90,12 +83,9 @@
     "rbvp",
     "rcount",
     "reimu",
-    "reloadable",
-    "reloadables",
     "repo",
     "repost",
     "reposts",
-    "Roadmap",
     "roomid",
     "rpid",
     "saturationv",
@@ -141,13 +131,18 @@
   "[vue]": {
     "editor.defaultFormatter": "dbaeumer.vscode-eslint"
   },
+  "[scss]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "js/ts.tsdk.path": "node_modules/typescript/lib",
+  "js/ts.tsdk.promptToUseWorkspaceVersion": true,
   "explorer.fileNesting.patterns": {
     "*.ts": "${capture}.js",
     "*.js": "${capture}.js.map, ${capture}.min.js, ${capture}.d.ts",
     "*.jsx": "${capture}.js",
     "*.tsx": "${capture}.ts",
     "tsconfig.json": "tsconfig.*.json",
-    "package.json": "package-lock.json, yarn.lock, pnpm-lock.yaml, .*",
+    "package.json": "pnpm-lock.yaml, .*",
     "index.ts": "index.*.ts, index.md, index.*.md"
   }
 }
