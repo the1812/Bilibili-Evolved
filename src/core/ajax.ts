@@ -157,25 +157,23 @@ export const postJsonWithCredentials = (url: string, json: any) =>
  */
 export const monkey = <T = any>(details: MonkeyXhrBasicDetails) =>
   new Promise<T>((resolve, reject) => {
-    const fullDetails: MonkeyXhrDetails = {
+    const { url, method = 'GET', responseType = 'text' } = details
+    const fail = (reason: string, r?: MonkeyXhrResponse) => {
+      // 重新序列化一下取出对象字段, 油猴给的是一个函数对象混合体
+      const realObject = r ? JSON.parse(JSON.stringify(r)) : {}
+      realObject.statusText = realObject.statusText || reason
+      realObject.toString = () => JSON.stringify(realObject)
+      reject(Object.assign(new Error(`${url}: ${realObject.statusText}`), realObject))
+    }
+    GM_xmlhttpRequest({
       nocache: true,
       ...details,
-      onload: (r: MonkeyXhrResponse) => resolve(r.response),
-      onerror: (r: MonkeyXhrResponse) => {
-        // 重新序列化一下取出对象字段, 油猴给的是一个函数对象混合体
-        const realObject = {
-          ...JSON.parse(JSON.stringify(r)),
-          toString() {
-            return JSON.stringify(this)
-          },
-        }
-        reject(realObject)
-      },
-    }
-    if (!('method' in fullDetails)) {
-      fullDetails.method = 'GET'
-    }
-    GM_xmlhttpRequest(fullDetails)
+      method,
+      onload: r => resolve(responseType === 'text' ? r.response || r.responseText : r.response),
+      onerror: r => fail('error', r),
+      ontimeout: r => fail('timeout', r),
+      onabort: r => fail('aborted', r),
+    })
   })
 /**
  * 获取全部的分页数据, 返回一个会随翻页变化的数组, 可用于响应式数据

@@ -1,6 +1,6 @@
 import { ZipOptions } from 'fflate'
 import { DownloadPackageEmitMode } from './download-mode'
-import { FflateLibrary } from './runtime-library'
+import { fflateLibrary } from './runtime-library'
 import { getGeneralSettings } from './settings'
 import { formatFilename } from './utils/formatters'
 import { useScopedConsole } from './utils/log'
@@ -45,7 +45,7 @@ export class DownloadPackage {
       const { data } = this.entries[0]
       return typeof data === 'string' ? new Blob([data]) : data
     }
-    const fflate = await FflateLibrary
+    const fflate = await fflateLibrary
     const zippable: Record<string, [Uint8Array, ZipOptions]> = {}
     const fileExists = (name: string) => Object.prototype.hasOwnProperty.call(zippable, name)
     for (const { name, data, options } of this.entries) {
