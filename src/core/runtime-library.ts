@@ -90,7 +90,7 @@ export const protobufLibrary = new RuntimeLibrary<typeof protobufType>({
   library: meta.compilationInfo.altCdn.library.protobuf,
   getModule: window => window.protobuf,
 })
-export const FflateLibrary = new RuntimeLibrary<typeof fflateType>({
+export const fflateLibrary = new RuntimeLibrary<typeof fflateType>({
   library: meta.compilationInfo.altCdn.library.fflate,
   getModule: window => window.fflate,
 })

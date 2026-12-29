@@ -15,8 +15,8 @@ const isStyle = (item: FeatureMetadata): item is UserStyle =>
   typeof (item as UserStyle)?.style === 'string'
 
 export const readFeatureZip = async (response: Blob) => {
-  const { FflateLibrary } = await import('./runtime-library')
-  const fflate = await FflateLibrary
+  const { fflateLibrary } = await import('./runtime-library')
+  const fflate = await fflateLibrary
   const buffer = new Uint8Array(await response.arrayBuffer())
   const files = await new Promise<Record<string, Uint8Array>>((resolve, reject) => {
     fflate.unzip(buffer, (err, data) => {
