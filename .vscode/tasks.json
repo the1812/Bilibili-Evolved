@@ -33,30 +33,30 @@
     },
     {
       "type": "shell",
-      "command": "pnpm run type",
+      "command": "pnpm run check-pr-files",
       "group": "build",
       "problemMatcher": [],
+      "label": "生产:PR 文件检查 prod:check-pr-files"
+    },
+    {
+      "type": "shell",
+      "command": "pnpm run type",
+      "group": "build",
+      "problemMatcher": ["$tsc"],
       "label": "生产:类型检查 prod:type"
     },
     {
       "type": "shell",
-      "command": "pnpm --silent webpack --config ./webpack/webpack.prod.ts --profile --json > dist/profile.json && pnpm webpack-bundle-analyzer dist/profile.json",
+      "command": "pnpm run lint-check --cache --cache-location node_modules/.cache/eslint/",
       "group": "build",
-      "problemMatcher": [],
-      "label": "本体:打包分析 prod:analyze"
-    },
-    {
-      "type": "shell",
-      "command": "pnpm eslint . --cache --cache-location node_modules/.cache/eslint/ --ext .ts,.vue",
-      "group": "build",
-      "problemMatcher": [],
+      "problemMatcher": ["$eslint-stylish"],
       "label": "生产:代码检查 prod:lint"
     },
     {
       "type": "shell",
-      "command": "pnpm eslint . --cache --cache-location node_modules/.cache/eslint/ --fix --ext .ts,.vue",
+      "command": "pnpm run lint-check --fix --cache --cache-location node_modules/.cache/eslint/",
       "group": "build",
-      "problemMatcher": [],
+      "problemMatcher": ["$eslint-stylish"],
       "label": "生产:代码修复 prod:lint-fix"
     },
     {
@@ -65,6 +65,21 @@
       "group": "build",
       "problemMatcher": [],
       "label": "本体:编译生产版本 prod:build-core"
+    },
+    {
+      "type": "shell",
+      "command": "pnpm webpack --config ./webpack/webpack.prod.ts --profile --json dist/profile.json",
+      "hide": true,
+      "problemMatcher": [],
+      "label": "本体:生成打包分析数据 prod:profile"
+    },
+    {
+      "type": "shell",
+      "dependsOn": ["本体:生成打包分析数据 prod:profile"],
+      "command": "pnpm webpack-bundle-analyzer dist/profile.json",
+      "group": "build",
+      "problemMatcher": [],
+      "label": "本体:打包分析 prod:analyze"
     },
     {
       "type": "shell",
@@ -95,20 +110,23 @@
       "label": "功能:编译功能文档 prod:build-docs"
     },
     {
-      "type": "shell",
-      "command": "rm -r ./node_modules/.cache/webpack/",
+      "type": "process",
+      "command": "node",
+      "args": ["-e", "require('fs').rmSync('node_modules/.cache/webpack',{recursive:true,force:true})"],
       "label": "缓存:清除 webpack cache:clean-webpack",
       "problemMatcher": []
     },
     {
-      "type": "shell",
-      "command": "rm -r ./node_modules/.cache/babel-loader/",
-      "label": "缓存:清除 babel cache:clean-babel",
+      "type": "process",
+      "command": "node",
+      "args": ["-e", "require('fs').rmSync('node_modules/.cache/eslint',{recursive:true,force:true})"],
+      "label": "缓存:清除 eslint cache:clean-eslint",
       "problemMatcher": []
     },
     {
-      "type": "shell",
-      "command": "rm -r ./node_modules/.cache/",
+      "type": "process",
+      "command": "node",
+      "args": ["-e", "require('fs').rmSync('node_modules/.cache',{recursive:true,force:true})"],
       "label": "缓存:清除全部 cache:clear-all",
       "problemMatcher": []
     }
