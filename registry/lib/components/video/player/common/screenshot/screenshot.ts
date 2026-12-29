@@ -12,6 +12,7 @@ export class Screenshot {
   readonly mimeType = 'image/png'
   url = ''
   blob: Blob
+  saved = false
   timeStamp = new Date().getTime()
   /**
    * @param video 截图来源的视频元素
@@ -120,9 +121,6 @@ export class Screenshot {
       })
     }
     return { filename, blob }
-  }
-  revoke() {
-    URL.revokeObjectURL(this.url)
   }
 }
 export const takeScreenshot = (video: HTMLVideoElement, withDanmaku = false) => {

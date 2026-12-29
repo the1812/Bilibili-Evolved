@@ -20,7 +20,7 @@ let screenShotsList: Vue & {
 let enabled = false
 
 const exitConfirmHandler = (e: BeforeUnloadEvent) => {
-  if (screenShotsList?.screenshots.length > 0) {
+  if (screenShotsList?.screenshots.some(screenshot => !screenshot.saved)) {
     e.preventDefault()
   }
 }
