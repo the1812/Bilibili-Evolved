@@ -3,10 +3,12 @@ import { VideoInfo } from '@/components/video/video-info'
 import { VideoSnapshot } from '@/components/video/video-snapshot'
 import { PackageEntry } from '@/core/download'
 import { meta } from '@/core/meta'
+import { videoChange } from '@/core/observer'
 import { getComponentSettings } from '@/core/settings'
 import { Toast, ToastType } from '@/core/toast'
 import { formatDateTime, formatDuration } from '@/core/utils/formatters'
 import { useScopedConsole } from '@/core/utils/log'
+import { getFriendlyTitle } from '@/core/utils/title'
 import { openCanvasViewer } from '@/ui'
 import { componentName, displayName } from '.'
 import { DownloadVideoInfo } from '../download/types'
@@ -113,4 +115,47 @@ export async function generateDownloadAssets(infos: DownloadVideoInfo[], toast: 
     toast.duration = 1000
   }
   return success.map(x => x.value)
+}
+
+// ========================================================================== //
+
+export const currentVideoInstance = (() => {
+  const store = Vue.observable({
+    loading: false,
+    canvas: <HTMLCanvasElement>null,
+  })
+
+  videoChange(() => {
+    store.canvas = null
+  })
+
+  return store
+})()
+
+export async function viewFromCurrentVideo() {
+  if (!(unsafeWindow.aid && unsafeWindow.cid)) {
+    return
+  }
+  if (currentVideoInstance.loading) {
+    return
+  }
+  currentVideoInstance.loading = true
+  const viewer = await openViewer()
+  try {
+    const { aid, cid } = unsafeWindow
+    if (!currentVideoInstance.canvas) {
+      currentVideoInstance.canvas = await createSnapshotGrid(parseInt(aid), parseInt(cid))
+    }
+    if (
+      (await viewer.setCanvas(currentVideoInstance.canvas)) &&
+      getOptions().enablePreviewDownload
+    ) {
+      await viewer.setDownloadable(`${getFriendlyTitle(true)}_snapshot.jpg`)
+    }
+  } catch (error) {
+    viewer.setLoadingMessage(error)
+    getConsole().error(error)
+  } finally {
+    currentVideoInstance.loading = false
+  }
 }

@@ -1,5 +1,6 @@
 import { forEachFeedsCard } from '@/components/feeds/api'
 import { ComponentEntry } from '@/components/types'
+import { addVideoActionButton } from '@/components/video/video-actions'
 import { childListSubtree, urlChange } from '@/core/observer'
 import { select } from '@/core/spin-query'
 import { getVue2Data, playerReady } from '@/core/utils'
@@ -10,16 +11,23 @@ import {
   spaceUploadVideosUrls,
   videoUrls,
 } from '@/core/utils/urls'
-import ViewButton from './ViewButton.vue'
 import { getConsole, getOptions } from './handler'
-import { ButtonPosition, isButtonEnabled, parseButtonPosition } from './options'
+import {
+  CardButtonPosition,
+  isCardButtonEnabled,
+  parseCardButtonPosition,
+  parseToolbarButtonMode,
+  ToolbarButtonMode,
+} from './options'
+import CardButton from './ui/CardButton.vue'
+import ToolbarButton from './ui/ToolbarButton.vue'
 
 function hasSnapshotButton(card: Element) {
   return card.querySelector('.view-snapshot-button') !== null
 }
 
 function createButton(vid: number | string, cid: number, title: string, position: string) {
-  const vm = new (Vue.extend(ViewButton))({
+  const vm = new (Vue.extend(CardButton))({
     propsData: {
       vid,
       cid,
@@ -73,7 +81,7 @@ function addButtonOnRecommendCards(container: Element, position: string) {
 }
 
 async function addButtonOnRecommendList() {
-  const position = parseButtonPosition(getOptions().recommendListButton)
+  const position = parseCardButtonPosition(getOptions().recommendListButton)
   const container = await select(recommendListContainerSelector)
   if (!container) {
     getConsole().warn('未找到推荐列表容器')
@@ -129,8 +137,8 @@ function addButtonOnSpaceCard(card: Element, position: string) {
   card.querySelector(spaceVideoCardCoverSelector)?.appendChild(button)
 }
 
-function addButtonOnSpaceVideoList(position: ButtonPosition) {
-  const positionStr = parseButtonPosition(position)
+function addButtonOnSpaceVideoList(position: CardButtonPosition) {
+  const positionStr = parseCardButtonPosition(position)
   const generation = ++spaceVideoListGeneration
   let processing = false
   const processCards = () => {
@@ -172,7 +180,7 @@ const feedVideoCardTitleSelector = '.bili-dyn-card-video__title'
 const feedVideoCardCoverSelector = '.bili-dyn-card-video__cover'
 
 function addButtonOnFeedCards() {
-  const position = parseButtonPosition(getOptions().feedCardButton)
+  const position = parseCardButtonPosition(getOptions().feedCardButton)
   forEachFeedsCard({
     added: card => {
       const videoCard: HTMLAnchorElement = card.element.querySelector(feedVideoCardSelector)
@@ -194,14 +202,25 @@ function addButtonOnFeedCards() {
 
 export const entry: ComponentEntry = async () => {
   const options = getOptions()
+
+  if (options.videoToolbarButton !== ToolbarButtonMode.Off && matchCurrentPage(videoUrls)) {
+    const vm = new (Vue.extend(ToolbarButton))({
+      propsData: {
+        displayMode: parseToolbarButtonMode(options.videoToolbarButton),
+      },
+    })
+    vm.$mount()
+    addVideoActionButton(() => vm.$el)
+  }
+
   urlChange(() => {
     clearRecommendListObserver()
     clearSpaceListObserver()
-    if (matchCurrentPage(videoUrls) && isButtonEnabled(options.recommendListButton)) {
+    if (matchCurrentPage(videoUrls) && isCardButtonEnabled(options.recommendListButton)) {
       playerReady().then(addButtonOnRecommendList)
     } else if (
       matchCurrentPage(spaceFavoriteListUrls) &&
-      isButtonEnabled(options.favoriteListButton)
+      isCardButtonEnabled(options.favoriteListButton)
     ) {
       addButtonOnSpaceVideoList(options.favoriteListButton)
     } else if (
@@ -210,10 +229,10 @@ export const entry: ComponentEntry = async () => {
         /^https:\/\/space\.bilibili\.com\/\d+\/?$/,
         /^https:\/\/space\.bilibili\.com\/[\d]+\/list/,
       ]) &&
-      isButtonEnabled(options.uploadListButton)
+      isCardButtonEnabled(options.uploadListButton)
     ) {
       addButtonOnSpaceVideoList(options.uploadListButton)
-    } else if (matchCurrentPage(feedsUrls) && isButtonEnabled(options.feedCardButton)) {
+    } else if (matchCurrentPage(feedsUrls) && isCardButtonEnabled(options.feedCardButton)) {
       addButtonOnFeedCards()
     }
   })
