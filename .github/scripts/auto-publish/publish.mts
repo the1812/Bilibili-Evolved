@@ -1,5 +1,11 @@
 import { $ } from 'zx'
-import { allAutoPublishBranches, branches, fetchOriginBranches, requireEnv } from './branches.mts'
+import {
+  allAutoPublishBranches,
+  branches,
+  fetchOriginBranches,
+  getDiffLines,
+  requireEnv,
+} from './branches.mts'
 
 const generatedDocsPrefix = 'doc/features/'
 const run = $({ stdio: 'inherit' })
@@ -10,9 +16,7 @@ const hasHeadFile = async (filePath: string) => {
 }
 
 const resolveGeneratedDocsConflicts = async () => {
-  const conflicted = (await $`git diff --name-only --diff-filter=U`.lines())
-    .map(line => line.trim())
-    .filter(Boolean)
+  const conflicted = await getDiffLines('--name-only', '--diff-filter=U')
 
   if (conflicted.length === 0) {
     return false
