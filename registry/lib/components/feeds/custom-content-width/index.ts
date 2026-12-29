@@ -64,6 +64,6 @@ export const component = defineComponentMetadata({
     // 动态首页与动态详情页
     /^https:\/\/t\.bilibili\.com\//,
     // 图文动态 / 专栏页
-    /^https:\/\/www\.bilibili\.com\/opus\/[\d]+$/,
+    /^https:\/\/www\.bilibili\.com\/opus\/[\d]+(?:[/?#]|$)/,
   ],
 })

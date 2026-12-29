@@ -8,7 +8,7 @@ import { FeedsCardsManagerV2 } from './v2'
 export * from './base'
 export { normalizeFeedsCardModules } from './v2'
 export const isV2Feeds = () => {
-  const opusUrlPattern = /^https:\/\/www\.bilibili\.com\/opus\/[\d]+$/
+  const opusUrlPattern = /^https:\/\/www\.bilibili\.com\/opus\/[\d]+(?:[/?#]|$)/
   if (matchUrlPattern(opusUrlPattern)) {
     return true
   }
