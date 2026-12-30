@@ -150,7 +150,7 @@ export const livePlayer = {
       new MouseEvent('contextmenu', {
         bubbles: true,
         cancelable: true,
-        view: unsafeWindow,
+        view: player.ownerDocument.defaultView,
         button: 2,
         clientX: rect.left + rect.width / 2,
         clientY: rect.top + rect.height / 2,

@@ -562,12 +562,11 @@ export const isTyping = (targetDocument = document) => {
   if (activeElement.hasAttribute('contenteditable')) {
     return true
   }
-  const { HTMLInputElement, HTMLTextAreaElement } = targetDocument.defaultView
-  if (activeElement instanceof HTMLInputElement) {
+  if (activeElement.localName === 'input') {
     const textInputTypes = ['text', 'password', 'email', 'number', 'search', 'tel', 'url']
-    return textInputTypes.includes(activeElement.type)
+    return textInputTypes.includes((activeElement as HTMLInputElement).type)
   }
-  return activeElement instanceof HTMLTextAreaElement
+  return activeElement.localName === 'textarea'
 }
 interface RetrievedImageUrl {
   url: string

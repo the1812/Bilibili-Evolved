@@ -77,19 +77,16 @@ const hasFocusableElement = (targetDocument = document) => {
   if (activeElement === null || activeElement === targetDocument.body) {
     return false
   }
-  const { HTMLMediaElement, HTMLDivElement, HTMLInputElement } = targetDocument.defaultView
-  if (activeElement instanceof HTMLMediaElement) {
+  const { localName } = activeElement
+  if (localName === 'video' || localName === 'audio') {
     return false
   }
   // 播放器内各种控制按钮的焦点
-  if (
-    activeElement instanceof HTMLDivElement &&
-    activeElement.classList.contains('bpx-player-ctrl-btn')
-  ) {
+  if (localName === 'div' && activeElement.classList.contains('bpx-player-ctrl-btn')) {
     return false
   }
   // 播放器内各种设置项按钮的焦点
-  if (activeElement instanceof HTMLInputElement && activeElement.classList.contains('bui')) {
+  if (localName === 'input' && activeElement.classList.contains('bui')) {
     return false
   }
   return true
