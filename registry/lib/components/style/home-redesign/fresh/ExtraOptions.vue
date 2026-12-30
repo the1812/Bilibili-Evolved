@@ -53,12 +53,17 @@
             type="transparent"
             title="切换换行"
             icon
-            @click="toggleLinebreak(item.layoutItem)"
+            @click="toggleSetting(item.layoutItem, 'linebreak')"
           >
             <VIcon v-if="item.layoutSettings.linebreak" icon="mdi-wrap" :size="16" />
             <VIcon v-else icon="mdi-wrap-disabled" :size="16" />
           </VButton>
-          <VButton type="transparent" title="切换显示" icon @click="toggleVisible(item.layoutItem)">
+          <VButton
+            type="transparent"
+            title="切换显示"
+            icon
+            @click="toggleSetting(item.layoutItem, 'hidden')"
+          >
             <VIcon v-if="item.layoutSettings.hidden" icon="mdi-eye-off-outline" :size="16" />
             <VIcon v-else icon="mdi-eye-outline" :size="16" />
           </VButton>
@@ -67,12 +72,14 @@
     </div>
   </div>
 </template>
-<script lang="ts">
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import type Sortable from 'sortablejs'
 import type { SortableEvent } from 'sortablejs'
 import { SortableJSLibrary } from '@/core/runtime-library'
 import { ascendingSort } from '@/core/utils/sort'
 import { VLoading, VIcon, VButton } from '@/ui'
-import { FreshLayoutItem, FreshLayoutItemSettings } from './layouts/fresh-layout-item'
+import type { FreshLayoutItem, FreshLayoutItemSettings } from './layouts/fresh-layout-item'
 import { layouts } from './layouts/layouts'
 import { freshHomeOptions } from './options'
 
@@ -81,68 +88,59 @@ interface SortItem {
   layoutSettings: FreshLayoutItemSettings
 }
 
-export default Vue.extend({
-  components: { VLoading, VIcon, VButton },
-  data() {
-    return {
-      loaded: false,
-      layouts,
-      sortedItems: [],
-    }
-  },
-  async mounted() {
-    const list: HTMLElement = this.$refs.sortList
-    const Sortable = await SortableJSLibrary
-    console.log({ list })
-    Sortable.create(list, {
-      delay: 100,
-      forceFallback: true,
-      onEnd: (e: SortableEvent) => {
-        const sortedItems = [...this.sortedItems] as SortItem[]
-        const [targetItem] = sortedItems.splice(e.oldIndex, 1)
-        console.log(targetItem.layoutItem.name, `${e.oldIndex} -> ${e.newIndex}`)
-        sortedItems.splice(e.newIndex, 0, targetItem)
-        const { layoutOptions } = freshHomeOptions
-        sortedItems.forEach((it, index) => {
-          ;(layoutOptions[it.layoutItem.name] as FreshLayoutItemSettings).order = index + 1
-          it.layoutSettings.order = index + 1
-        })
-        this.sortedItems = sortedItems
-      },
-    })
-    this.sortItems()
-    this.loaded = true
-  },
-  methods: {
-    sortItems() {
-      this.sortedItems = (this.layouts as FreshLayoutItem[])
-        .map((layoutItem, index): SortItem => {
-          const layoutSettings: FreshLayoutItemSettings = {
-            linebreak: false,
-            order: index + 1,
-            hidden: false,
-            ...freshHomeOptions.layoutOptions[layoutItem.name],
-          }
-          return {
-            layoutItem,
-            layoutSettings,
-          }
-        })
-        .filter(it => it !== null)
-        .sort(ascendingSort(it => it.layoutSettings.order))
+const loaded = ref(false)
+const sortedItems = ref<SortItem[]>([])
+const sortList = ref<HTMLElement | null>(null)
+let sortable: Sortable | null = null
+
+const sortItems = () => {
+  sortedItems.value = layouts
+    .map(
+      (layoutItem, index): SortItem => ({
+        layoutItem,
+        layoutSettings: {
+          linebreak: false,
+          order: index + 1,
+          hidden: false,
+          ...freshHomeOptions.layoutOptions[layoutItem.name],
+        },
+      }),
+    )
+    .sort(ascendingSort(it => it.layoutSettings.order))
+}
+
+const toggleSetting = (item: FreshLayoutItem, setting: 'linebreak' | 'hidden') => {
+  const options = freshHomeOptions.layoutOptions[item.name]
+  options[setting] = !options[setting]
+  sortItems()
+}
+
+onMounted(async () => {
+  const list = sortList.value
+  if (!list) {
+    throw new Error('Fresh home layout sort list is not mounted')
+  }
+  const Sortable = await SortableJSLibrary
+  if (!sortList.value) {
+    return
+  }
+  sortable = Sortable.create(list, {
+    delay: 100,
+    forceFallback: true,
+    onEnd: (event: SortableEvent) => {
+      const { layoutOptions } = freshHomeOptions
+      Array.from(event.to.children).forEach((element, index) => {
+        const name = (element as HTMLElement).getAttribute('data-name') as string
+        ;(layoutOptions[name] as FreshLayoutItemSettings).order = index + 1
+      })
+      sortItems()
     },
-    toggleLinebreak(item: FreshLayoutItem) {
-      const options = freshHomeOptions.layoutOptions[item.name]
-      options.linebreak = !options.linebreak
-      this.sortItems()
-    },
-    toggleVisible(item: FreshLayoutItem) {
-      const options = freshHomeOptions.layoutOptions[item.name]
-      options.hidden = !options.hidden
-      this.sortItems()
-    },
-  },
+  })
+  sortItems()
+  loaded.value = true
 })
+
+onBeforeUnmount(() => sortable?.destroy())
 </script>
 <style lang="scss">
 @import 'common';
@@ -189,6 +187,7 @@ export default Vue.extend({
     @include shadow();
     padding: 2px 4px 2px 8px;
     transition: border-color 0.2s ease-out;
+    user-select: none;
     body.dark &:hover,
     &:hover {
       border-color: var(--theme-color);

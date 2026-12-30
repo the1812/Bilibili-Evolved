@@ -67,8 +67,10 @@
     </div>
   </VPopup>
 </template>
-<script lang="ts">
-import { SortableEvent } from 'sortablejs'
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import type Sortable from 'sortablejs'
+import type { SortableEvent } from 'sortablejs'
 import { VPopup, VIcon, VSlider, VLoading } from '@/ui'
 import { addComponentListener } from '@/core/settings'
 import { dqa, getUID } from '@/core/utils'
@@ -78,91 +80,79 @@ import { CustomNavbarItem, CustomNavbarRenderedItems } from '../custom-navbar-it
 import { checkSequentialOrder, sortItems } from './orders'
 
 const { navbarOptions } = CustomNavbarItem
-const [rendered] = getData(CustomNavbarRenderedItems) as [
+const [renderedData] = getData(CustomNavbarRenderedItems) as [
   {
     items: CustomNavbarItem[]
   },
 ]
-export default Vue.extend({
-  components: {
-    VPopup,
-    VIcon,
-    VSlider,
-    VLoading,
-  },
-  props: {
-    triggerElement: {
-      type: HTMLElement,
-      default: null,
-    },
-  },
-  data() {
-    return {
-      open: false,
-      padding: navbarOptions.padding,
-      rendered,
-      hidden: navbarOptions.hidden,
-      loaded: false,
-      isLogin: Boolean(getUID()),
+const rendered = reactive(renderedData)
+const open = ref(false)
+const padding = ref(navbarOptions.padding)
+const loaded = ref(false)
+const isLogin = Boolean(getUID())
+const triggerElement = ref<HTMLElement | null>(null)
+const popup = ref<InstanceType<typeof VPopup>>()
+const navbarSortList = ref<HTMLElement>()
+let sortable: Sortable | null = null
+
+const toggle = () => popup.value.toggle()
+const peekPadding = (peek: boolean) => {
+  dqa('.custom-navbar .padding').forEach(it => it.classList.toggle('peek', peek))
+}
+const peekItem = (item: CustomNavbarItem, peek: boolean) => {
+  item.element?.classList.toggle('peek', peek)
+}
+const onSort = (e: SortableEvent) => {
+  console.log(`${e.item.getAttribute('data-name')} ${e.oldIndex}->${e.newIndex}`)
+  const ordersMap = Object.fromEntries(
+    [...e.to.children].map((el, index) => [el.getAttribute('data-name') as string, index]),
+  )
+  rendered.items = sortItems(rendered.items, ordersMap)
+}
+const toggleVisible = (item: CustomNavbarItem) => {
+  if (navbarOptions.hidden.includes(item.name)) {
+    lodash.pull(navbarOptions.hidden, item.name)
+    item.hidden = false
+    console.log('delete', item.name)
+  } else {
+    navbarOptions.hidden.push(item.name)
+    item.hidden = true
+    console.log('add', item.name)
+  }
+}
+
+watch(
+  padding,
+  lodash.debounce((newValue: number) => {
+    navbarOptions.padding = newValue
+  }, 200),
+)
+
+onMounted(async () => {
+  addComponentListener('customNavbar.padding', (newValue: number) => {
+    if (padding.value !== newValue) {
+      padding.value = newValue
     }
-  },
-  watch: {
-    padding: lodash.debounce((newValue: number) => {
-      navbarOptions.padding = newValue
-    }, 200),
-  },
-  async mounted() {
-    addComponentListener('customNavbar.padding', (newValue: number) => {
-      if (this.padding !== newValue) {
-        this.padding = newValue
-      }
+  })
+  const list = navbarSortList.value
+  if (list) {
+    const Sortable = await SortableJSLibrary
+    if (!navbarSortList.value) {
+      return
+    }
+    sortable = Sortable.create(list, {
+      delay: 100,
+      forceFallback: true,
+      onEnd: onSort,
     })
-    const list: HTMLElement = this.$refs.navbarSortList
-    if (list) {
-      const Sortable = await SortableJSLibrary
-      Sortable.create(list, {
-        delay: 100,
-        forceFallback: true,
-        onEnd: (e: SortableEvent) => {
-          this.onSort(e)
-        },
-      })
-      checkSequentialOrder(rendered.items)
-    }
-    this.loaded = true
-  },
-  methods: {
-    toggle() {
-      this.$refs.popup.toggle()
-    },
-    peekPadding(peek: boolean) {
-      dqa('.custom-navbar .padding').forEach(it => it.classList.toggle('peek', peek))
-    },
-    peekItem(item: CustomNavbarItem, peek: boolean) {
-      item.element?.classList.toggle('peek', peek)
-    },
-    onSort(e: SortableEvent) {
-      const container = this.$refs.navbarSortList as HTMLElement
-      const element = e.item
-      console.log(`${element.getAttribute('data-name')} ${e.oldIndex}->${e.newIndex}`)
-      const ordersMap = Object.fromEntries(
-        [...container.children].map((el, index) => [el.getAttribute('data-name') as string, index]),
-      )
-      this.rendered.items = sortItems(rendered.items, ordersMap)
-    },
-    toggleVisible(item: CustomNavbarItem) {
-      if (navbarOptions.hidden.includes(item.name)) {
-        lodash.pull(navbarOptions.hidden, item.name)
-        item.hidden = false
-        console.log('delete', item.name)
-      } else {
-        navbarOptions.hidden.push(item.name)
-        item.hidden = true
-        console.log('add', item.name)
-      }
-    },
-  },
+    checkSequentialOrder(rendered.items)
+  }
+  loaded.value = true
 })
+
+onBeforeUnmount(() => sortable?.destroy())
+
+defineExpose({ toggle, triggerElement })
 </script>
 <style lang="scss">
 @import 'common';
@@ -234,6 +224,7 @@ export default Vue.extend({
           padding-left: 8px;
           margin: 0 4px 4px 0;
           cursor: move;
+          user-select: none;
           &:hover {
             border-color: var(--theme-color);
           }
