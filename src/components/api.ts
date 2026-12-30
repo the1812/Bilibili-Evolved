@@ -12,6 +12,7 @@ import VideoCard from './feeds/VideoCard.vue'
 import MachineTranslator from './i18n/machine-translator/MachineTranslator.vue'
 import LaunchBar from './launch-bar/LaunchBar.vue'
 import * as liveControlBar from './live/live-control-bar'
+import * as livePlayerAgent from './live/live-player-agent'
 import * as liveSocket from './live/live-socket'
 import * as styledComponent from './styled-component'
 import * as switchOptions from './switch-options'
@@ -71,6 +72,7 @@ export const componentApis = {
   },
   live: {
     liveControlBar,
+    livePlayerAgent,
     liveSocket,
   },
   utils: {

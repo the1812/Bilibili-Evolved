@@ -1,6 +1,5 @@
-import { playerAgent } from '@/components/video/player-agent'
-import type { PlayerAgentDanmakuSwitchState } from '@/components/video/player-agent'
 import { addStyle } from '@/core/style'
+import type { PlayerAgentDanmakuSwitchState } from './types'
 import playerTipStyle from './player-tip.scss'
 
 /** 提示框样式只需注入一次 */
@@ -10,17 +9,21 @@ let tipTimeoutHandle: number
 
 /**
  * 在播放器中央显示提示框
+ * @param player 播放器容器元素
  * @param text 文字 (可以 HTML)
  * @param icon MDI 图标 class
  */
-export const showPlayerTip = async (text: string, icon: string) => {
-  ensureStyle()
-  let tip = dq('.player-tip') as HTMLDivElement
-  if (!tip) {
-    const player = (await playerAgent.query.playerArea()) as HTMLElement
-    if (!player) {
-      return
-    }
+export const showPlayerTip = (player: HTMLElement | null, text: string, icon: string) => {
+  if (!player) {
+    return
+  }
+  const style = ensureStyle()
+  // 活动直播间播放器位于 iframe 中
+  const playerDocument = player.ownerDocument
+  if (playerDocument !== document && !playerDocument.getElementById(style.id)) {
+    playerDocument.head.appendChild(style.cloneNode(true))
+  }
+  if (!dq(player, '.player-tip-container')) {
     player.insertAdjacentHTML(
       'afterbegin',
       /* html */ `
@@ -30,11 +33,11 @@ export const showPlayerTip = async (text: string, icon: string) => {
       </div>
     `,
     )
-    tip = dq('.player-tip') as HTMLDivElement
   }
+  const container = dq(player, '.player-tip-container')
+  const tip = dq(container, '.player-tip')
   tip.innerHTML = text
-  const container = dq('.player-tip-container') as HTMLDivElement
-  const iconElement = dq(container, '.mdi') as HTMLElement
+  const iconElement = dq(container, '.mdi')
   iconElement.classList.remove(...iconElement.classList.values())
   iconElement.classList.add('mdi', icon)
   if (tipTimeoutHandle) {
@@ -53,7 +56,10 @@ const danmakuStateTips: Record<PlayerAgentDanmakuSwitchState, { text: string; ic
   off: { text: '关闭弹幕', icon: 'mdi-comment-remove' },
 }
 /** 显示弹幕开关状态提示 */
-export const showDanmakuStateTip = (state: PlayerAgentDanmakuSwitchState) => {
+export const showDanmakuStateTip = (
+  player: HTMLElement | null,
+  state: PlayerAgentDanmakuSwitchState,
+) => {
   const { text, icon } = danmakuStateTips[state]
-  return showPlayerTip(text, icon)
+  showPlayerTip(player, text, icon)
 }

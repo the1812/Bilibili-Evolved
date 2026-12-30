@@ -546,27 +546,27 @@ export const playerReady = async () => {
 // }
 
 /** 获取当前聚焦的元素 */
-export const getActiveElement = () => {
-  let { activeElement } = document
-  while (activeElement.shadowRoot !== null) {
+export const getActiveElement = (targetDocument = document) => {
+  let { activeElement } = targetDocument
+  while (activeElement?.shadowRoot) {
     activeElement = activeElement.shadowRoot.activeElement
   }
   return activeElement
 }
 /** 是否正在打字 */
-export const isTyping = () => {
-  const activeElement = getActiveElement()
+export const isTyping = (targetDocument = document) => {
+  const activeElement = getActiveElement(targetDocument)
   if (!activeElement) {
     return false
   }
   if (activeElement.hasAttribute('contenteditable')) {
     return true
   }
-  if (activeElement instanceof HTMLInputElement) {
+  if (activeElement.localName === 'input') {
     const textInputTypes = ['text', 'password', 'email', 'number', 'search', 'tel', 'url']
-    return textInputTypes.includes(activeElement.type)
+    return textInputTypes.includes((activeElement as HTMLInputElement).type)
   }
-  return activeElement instanceof HTMLTextAreaElement
+  return activeElement.localName === 'textarea'
 }
 interface RetrievedImageUrl {
   url: string

@@ -5,7 +5,6 @@ import { sizeChange, videoChange } from '@/core/observer'
 import { getComponentSettings } from '@/core/settings'
 import { playerUrls } from '@/core/utils/urls'
 import { KeyBindingAction } from '../../../utils/keymap/bindings'
-import { showPlayerTip } from '../common/player-tip/player-tip'
 
 const name = 'videoRotate'
 const displayName = '视频旋转'
@@ -73,7 +72,7 @@ const rotate = () => {
   }
   angle = (angle + 90) % 360
   applyRotation()
-  showPlayerTip(angle === 0 ? '已重置旋转' : `旋转 ${angle}°`, rotateIcon)
+  playerAgent.showTip(angle === 0 ? '已重置旋转' : `旋转 ${angle}°`, rotateIcon)
   return true
 }
 

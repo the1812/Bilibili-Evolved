@@ -7,7 +7,6 @@ import { formatDuration } from '@/core/utils/formatters'
 import { playerUrls } from '@/core/utils/urls'
 import { addData } from '@/plugins/data'
 import { KeyBindingAction } from '../../../utils/keymap/bindings'
-import { showPlayerTip } from '../common/player-tip/player-tip'
 import abLoopIcon from './ab-loop.svg'
 
 const name = 'abLoop'
@@ -141,12 +140,15 @@ const setPointA = (source: TriggerSource) => {
   loop.a = time
   // 循环中移动 A 点, 仍有效则继续
   if (loop.b !== null && loop.b - time >= minLoopDuration) {
-    showPlayerTip(`A-B 循环 ${formatDuration(time)} - ${formatDuration(loop.b)}`, 'mdi-repeat')
+    playerAgent.showTip(
+      `A-B 循环 ${formatDuration(time)} - ${formatDuration(loop.b)}`,
+      'mdi-repeat',
+    )
   } else {
     loop.b = null
     stopWatching()
     const hint = source === 'button' ? ', 再次点击设置 B 点' : ''
-    showPlayerTip(`A 点 ${formatDuration(time)}${hint}`, 'mdi-alpha-a-box')
+    playerAgent.showTip(`A 点 ${formatDuration(time)}${hint}`, 'mdi-alpha-a-box')
   }
   updateMarkers()
   refreshButtonState()
@@ -159,11 +161,11 @@ const setPointB = () => {
     return undefined
   }
   if (loop.a === null) {
-    showPlayerTip('请先设置 A 点', 'mdi-alert-circle-outline')
+    playerAgent.showTip('请先设置 A 点', 'mdi-alert-circle-outline')
     return true
   }
   if (video.currentTime - loop.a < minLoopDuration) {
-    showPlayerTip('B 点需在 A 点之后', 'mdi-alert-circle-outline')
+    playerAgent.showTip('B 点需在 A 点之后', 'mdi-alert-circle-outline')
     return true
   }
   loop.b = video.currentTime
@@ -171,7 +173,10 @@ const setPointB = () => {
   updateMarkers()
   refreshButtonState()
   seekTo(loop.a)
-  showPlayerTip(`A-B 循环 ${formatDuration(loop.a)} - ${formatDuration(loop.b)}`, 'mdi-repeat')
+  playerAgent.showTip(
+    `A-B 循环 ${formatDuration(loop.a)} - ${formatDuration(loop.b)}`,
+    'mdi-repeat',
+  )
   return true
 }
 
@@ -180,7 +185,7 @@ const clearLoop = () => {
     return undefined
   }
   resetPoints()
-  showPlayerTip('已退出 A-B 循环', 'mdi-repeat-off')
+  playerAgent.showTip('已退出 A-B 循环', 'mdi-repeat-off')
   return true
 }
 

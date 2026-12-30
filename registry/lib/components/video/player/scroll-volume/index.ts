@@ -6,7 +6,6 @@ import {
 import { playerAgent } from '@/components/video/player-agent'
 import { getComponentSettings, isComponentEnabled } from '@/core/settings'
 import { allVideoUrls } from '@/core/utils/urls'
-import { showPlayerTip } from '../common/player-tip/player-tip'
 
 const name = 'scrollVolume'
 const displayName = '滚轮调节音量'
@@ -52,9 +51,9 @@ const parseNotches = (e: WheelEvent) => {
 /** 在播放器中央显示当前音量 (与快捷键扩展一致) */
 const showVolumeTip = (volume: number) => {
   if (volume === 0) {
-    showPlayerTip('静音', 'mdi-volume-off')
+    playerAgent.showTip('静音', 'mdi-volume-off')
   } else {
-    showPlayerTip(`${volume}%`, 'mdi-volume-high')
+    playerAgent.showTip(`${volume}%`, 'mdi-volume-high')
   }
 }
 

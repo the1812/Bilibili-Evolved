@@ -1,7 +1,8 @@
+import { livePlayerAgent } from '@/components/live/live-player-agent'
 import { getActiveElement, isTyping, matchUrlPattern } from '@/core/utils'
 import { mediaListUrls, watchlaterUrls } from '@/core/utils/urls'
-import { clickElement, changeVideoTime, showTip } from './actions'
 import { shadowDomObserver } from '@/core/shadow-root'
+import { clickElement, changeVideoTime, showTip } from './actions'
 import { shouldBlockBilibiliPlayerShortcut } from './bilibili-player-shortcuts'
 
 export interface KeyBindingActionContext {
@@ -70,23 +71,21 @@ const shouldIgnoreKeyboardEvent = (event: KeyboardEvent) => {
   }
   return false
 }
-const hasFocusableElement = () => {
-  const activeElement = getActiveElement()
-  if (activeElement === null || activeElement === document.body) {
+const hasFocusableElement = (targetDocument = document) => {
+  const activeElement = getActiveElement(targetDocument)
+  if (activeElement === null || activeElement === targetDocument.body) {
     return false
   }
-  if (activeElement instanceof HTMLMediaElement) {
+  const { localName } = activeElement
+  if (localName === 'video' || localName === 'audio') {
     return false
   }
   // 播放器内各种控制按钮的焦点
-  if (
-    activeElement instanceof HTMLDivElement &&
-    activeElement.classList.contains('bpx-player-ctrl-btn')
-  ) {
+  if (localName === 'div' && activeElement.classList.contains('bpx-player-ctrl-btn')) {
     return false
   }
   // 播放器内各种设置项按钮的焦点
-  if (activeElement instanceof HTMLInputElement && activeElement.classList.contains('bui')) {
+  if (localName === 'input' && activeElement.classList.contains('bui')) {
     return false
   }
   return true
@@ -169,6 +168,7 @@ export const loadKeymap = lodash.once(() => {
       e.preventDefault()
       return
     }
+    const eventDocument = e.sourceEvent.view?.document ?? document
     const key = e.key.toLowerCase()
     const code = e.code.toLowerCase()
     config.bindings.forEach(binding => {
@@ -185,11 +185,11 @@ export const loadKeymap = lodash.once(() => {
 
       // 打字时无视快捷键
       if (binding.action.ignoreTyping !== false) {
-        if (isTyping()) {
+        if (isTyping(eventDocument)) {
           return
         }
         // 忽略其他可聚焦元素
-        if (binding.action.ignoreFocus === false && hasFocusableElement()) {
+        if (binding.action.ignoreFocus === false && hasFocusableElement(eventDocument)) {
           return
         }
       }
@@ -265,20 +265,21 @@ export const loadKeymap = lodash.once(() => {
     consumedMouseButtons.clear()
   }
 
-  document.body.addEventListener('keydown', keyboardHandler, { capture: true })
-  document.body.addEventListener('keyup', keyboardUpHandler, { capture: true })
-  document.body.addEventListener('mousedown', mouseHandler, { capture: true })
-  document.body.addEventListener('mouseup', mouseUpHandler, { capture: true })
-  document.body.addEventListener('auxclick', auxClickHandler, { capture: true })
+  const bindEvents = (target: EventTarget) => {
+    target.addEventListener('keydown', keyboardHandler, { capture: true })
+    target.addEventListener('keyup', keyboardUpHandler, { capture: true })
+    target.addEventListener('mousedown', mouseHandler, { capture: true })
+    target.addEventListener('mouseup', mouseUpHandler, { capture: true })
+    target.addEventListener('auxclick', auxClickHandler, { capture: true })
+  }
+  bindEvents(document.body)
   window.addEventListener('blur', blurHandler)
+  livePlayerAgent.watchFrameDocuments(frameDocument => {
+    bindEvents(frameDocument)
+    frameDocument.defaultView?.addEventListener('blur', blurHandler)
+  })
   shadowDomObserver.watchShadowDom({
-    added: shadowDom => {
-      shadowDom.shadowRoot.addEventListener('keydown', keyboardHandler, { capture: true })
-      shadowDom.shadowRoot.addEventListener('keyup', keyboardUpHandler, { capture: true })
-      shadowDom.shadowRoot.addEventListener('mousedown', mouseHandler, { capture: true })
-      shadowDom.shadowRoot.addEventListener('mouseup', mouseUpHandler, { capture: true })
-      shadowDom.shadowRoot.addEventListener('auxclick', auxClickHandler, { capture: true })
-    },
+    added: shadowDom => bindEvents(shadowDom.shadowRoot),
   })
   return config
 })

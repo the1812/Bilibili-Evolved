@@ -78,3 +78,17 @@ export type PlayerAgentToggleSubtitleResult = { element: HTMLElement | null } & 
 
 /** 弹幕开关状态, 其中 `concise` 对应 B 站灰度中的「精简弹幕」 */
 export type PlayerAgentDanmakuSwitchState = 'on' | 'concise' | 'off'
+
+export interface CommonPlayerAgent {
+  webFullscreen: () => unknown
+  fullscreen: () => unknown
+  togglePlay: () => unknown
+  togglePip: () => unknown
+  toggleMute: () => unknown
+  isMute: () => boolean | null
+  changeVolume: (change: number) => number | null
+  toggleDanmaku: () => PlayerAgentDanmakuSwitchState | null
+  openMenu: () => unknown
+  showTip: (text: string, icon: string) => Promise<void>
+  showDanmakuStateTip: (state: PlayerAgentDanmakuSwitchState) => Promise<void>
+}
