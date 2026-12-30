@@ -1,7 +1,6 @@
+import { livePlayerAgent } from '@/components/live/live-player-agent'
 import { getActiveElement, isTyping, matchUrlPattern } from '@/core/utils'
-import { liveUrls, matchCurrentPage, mediaListUrls, watchlaterUrls } from '@/core/utils/urls'
-import { childListSubtree } from '@/core/observer'
-import { select } from '@/core/spin-query'
+import { mediaListUrls, watchlaterUrls } from '@/core/utils/urls'
 import { shadowDomObserver } from '@/core/shadow-root'
 import { clickElement, changeVideoTime, showTip } from './actions'
 import { shouldBlockBilibiliPlayerShortcut } from './bilibili-player-shortcuts'
@@ -275,32 +274,10 @@ export const loadKeymap = lodash.once(() => {
   }
   bindEvents(document.body)
   window.addEventListener('blur', blurHandler)
-  if (matchCurrentPage(liveUrls)) {
-    const boundFrames = new WeakSet<HTMLIFrameElement>()
-    select('.live-player-bg .player').then(player => {
-      if (!player) {
-        return
-      }
-      childListSubtree(player, () => {
-        player.querySelectorAll('iframe').forEach(frame => {
-          if (boundFrames.has(frame)) {
-            return
-          }
-          boundFrames.add(frame)
-          const bindDocument = () => {
-            const frameDocument = frame.contentDocument
-            if (!frameDocument) {
-              return
-            }
-            bindEvents(frameDocument)
-            frameDocument.defaultView?.addEventListener('blur', blurHandler)
-          }
-          frame.addEventListener('load', bindDocument)
-          bindDocument()
-        })
-      })
-    })
-  }
+  livePlayerAgent.watchFrameDocuments(frameDocument => {
+    bindEvents(frameDocument)
+    frameDocument.defaultView?.addEventListener('blur', blurHandler)
+  })
   shadowDomObserver.watchShadowDom({
     added: shadowDom => bindEvents(shadowDom.shadowRoot),
   })

@@ -10,7 +10,9 @@ import {
   PlayerAgentEventTypes,
   PlayerAgentToggleSubtitleResult,
   PlayerAgentDanmakuSwitchState,
+  CommonPlayerAgent,
 } from './types'
+import { showDanmakuStateTip, showPlayerTip } from './player-tip'
 
 export const elementQuery = (selector: string): ElementQuery => {
   const func = () => select<HTMLElement>(selector)
@@ -35,7 +37,7 @@ export const click = (target: ElementQuery) => {
 
 export abstract class PlayerAgent
   extends EventTarget
-  implements EnumEventTarget<`${PlayerAgentEventTypes}`>
+  implements EnumEventTarget<`${PlayerAgentEventTypes}`>, CommonPlayerAgent
 {
   isBpxPlayer = true
 
@@ -358,5 +360,35 @@ export abstract class PlayerAgent
       return null
     }
     return this.nativeApi.next()
+  }
+  /** 打开播放器右键菜单 */
+  openMenu() {
+    // menu size: 386.6 x 311 (2020-03-29)
+    // menu size: 176.65 x 194 (2020-06-09)
+    const player = this.query.video.container.sync() as HTMLElement
+    if (!player) {
+      return null
+    }
+    const rect = player.getBoundingClientRect()
+    player.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: false,
+        view: unsafeWindow,
+        button: 2,
+        buttons: 0,
+        clientX: rect.x + rect.width / 2 - 176.65 / 2,
+        clientY: rect.y + rect.height / 2 - 194 / 2,
+      }),
+    )
+    return true
+  }
+  /** 在播放器中央显示提示框 */
+  async showTip(text: string, icon: string) {
+    showPlayerTip(await this.query.playerArea(), text, icon)
+  }
+  /** 在播放器中央显示弹幕开关状态提示 */
+  async showDanmakuStateTip(state: PlayerAgentDanmakuSwitchState) {
+    showDanmakuStateTip(await this.query.playerArea(), state)
   }
 }

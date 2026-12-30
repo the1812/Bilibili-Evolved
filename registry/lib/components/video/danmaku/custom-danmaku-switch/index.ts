@@ -10,7 +10,6 @@ import { isTyping } from '@/core/utils'
 import { playerUrls } from '@/core/utils/urls'
 import { addData } from '@/plugins/data'
 import type { KeyBindingAction } from '../../../utils/keymap/bindings'
-import { showDanmakuStateTip } from '../../player/common/player-tip/player-tip'
 
 const name = 'customDanmakuSwitch'
 const displayName = '自定义弹幕切换行为'
@@ -58,7 +57,7 @@ const runCustomDanmakuSwitch = () => {
   if (lodash.isNil(state)) {
     return null
   }
-  showDanmakuStateTip(state)
+  playerAgent.showDanmakuStateTip(state)
   return true
 }
 

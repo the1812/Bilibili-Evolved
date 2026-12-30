@@ -7,7 +7,6 @@ import { playerAgent } from '@/components/video/player-agent'
 import { getComponentSettings, isComponentEnabled } from '@/core/settings'
 import { preventEvent } from '@/core/utils'
 import { allVideoUrls } from '@/core/utils/urls'
-import { showPlayerTip } from '../common/player-tip/player-tip'
 import { shouldInterceptScrollVolume } from '../disable-scroll-volume'
 
 let cancel: () => void
@@ -43,9 +42,9 @@ const setup = () => {
     e.preventDefault()
     e.stopImmediatePropagation()
     if (volume === 0) {
-      showPlayerTip('静音', 'mdi-volume-off')
+      playerAgent.showTip('静音', 'mdi-volume-off')
     } else {
-      showPlayerTip(`${volume}%`, 'mdi-volume-high')
+      playerAgent.showTip(`${volume}%`, 'mdi-volume-high')
     }
   }
   unsafeWindow.addEventListener('wheel', handleWheel, { capture: true, passive: false })

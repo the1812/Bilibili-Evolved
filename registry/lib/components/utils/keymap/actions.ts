@@ -1,12 +1,12 @@
+import { livePlayerAgent } from '@/components/live/live-player-agent'
 import { playerAgent } from '@/components/video/player-agent'
+import type { CommonPlayerAgent } from '@/components/video/player-agent'
 import { getComponentSettings } from '@/core/settings'
 import { getData, registerAndGetData } from '@/plugins/data'
 import type { Options } from '.'
 import type { KeyBindingAction, KeyBindingActionContext, KeyEvent } from './bindings'
 import { getActiveElement, simulateClick } from '@/core/utils'
 import { liveUrls, matchCurrentPage } from '@/core/utils/urls'
-import { showDanmakuStateTip, showPlayerTip } from '../../video/player/common/player-tip/player-tip'
-import { livePlayer } from './live-player'
 
 export const keyEventToPointer = (event: KeyEvent): PointerEventInit => {
   return {
@@ -42,17 +42,19 @@ export const changeVideoTime = (delta: number | (() => number)) => () =>
 const JumpForwardLongPressDelay = 300
 const JumpForwardLongPressRate = 3
 
+const isLive = matchCurrentPage(liveUrls)
+const activePlayerAgent: CommonPlayerAgent = isLive ? livePlayerAgent : playerAgent
+
 /** 显示播放器中央提示框 */
-export const showTip = showPlayerTip
+export const showTip = (text: string, icon: string) => activePlayerAgent.showTip(text, icon)
 export const builtInActions: Record<string, KeyBindingAction> = {
   fullscreen: {
     displayName: '全屏',
-    run: () => (matchCurrentPage(liveUrls) ? livePlayer.fullscreen(2) : playerAgent.fullscreen()),
+    run: () => activePlayerAgent.fullscreen(),
   },
   webFullscreen: {
     displayName: '网页全屏',
-    run: () =>
-      matchCurrentPage(liveUrls) ? livePlayer.fullscreen(1) : playerAgent.webFullscreen(),
+    run: () => activePlayerAgent.webFullscreen(),
   },
   wideScreen: {
     displayName: '宽屏',
@@ -63,16 +65,6 @@ export const builtInActions: Record<string, KeyBindingAction> = {
     ignoreFocus: false,
     allowRepeat: true,
     run: () => {
-      if (matchCurrentPage(liveUrls)) {
-        const liveVolume = livePlayer.changeVolume(
-          getComponentSettings<Options>('keymap').options.volumeStep,
-        )
-        if (lodash.isNil(liveVolume)) {
-          return liveVolume
-        }
-        showTip(`${liveVolume}%`, 'mdi-volume-high')
-        return true
-      }
       const speedHint = playerAgent.query.playerArea
         .sync()
         ?.querySelector('.bpx-player-three-playrate-hint')
@@ -80,7 +72,7 @@ export const builtInActions: Record<string, KeyBindingAction> = {
         return null
       }
       const step = getComponentSettings<Options>('keymap').options.volumeStep
-      const volume = playerAgent.changeVolume(step)
+      const volume = activePlayerAgent.changeVolume(step)
       if (lodash.isNil(volume)) {
         return volume
       }
@@ -93,20 +85,6 @@ export const builtInActions: Record<string, KeyBindingAction> = {
     ignoreFocus: false,
     allowRepeat: true,
     run: () => {
-      if (matchCurrentPage(liveUrls)) {
-        const liveVolume = livePlayer.changeVolume(
-          -getComponentSettings<Options>('keymap').options.volumeStep,
-        )
-        if (lodash.isNil(liveVolume)) {
-          return liveVolume
-        }
-        if (liveVolume === 0) {
-          showTip('静音', 'mdi-volume-off')
-        } else {
-          showTip(`${liveVolume}%`, 'mdi-volume-high')
-        }
-        return true
-      }
       const speedHint = playerAgent.query.playerArea
         .sync()
         ?.querySelector('.bpx-player-three-playrate-hint')
@@ -114,7 +92,7 @@ export const builtInActions: Record<string, KeyBindingAction> = {
         return null
       }
       const step = getComponentSettings<Options>('keymap').options.volumeStep
-      const volume = playerAgent.changeVolume(-step)
+      const volume = activePlayerAgent.changeVolume(-step)
       if (lodash.isNil(volume)) {
         return volume
       }
@@ -129,23 +107,11 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   mute: {
     displayName: '静音',
     run: () => {
-      if (matchCurrentPage(liveUrls)) {
-        const liveResult = livePlayer.toggleMute()
-        if (lodash.isNil(liveResult)) {
-          return liveResult
-        }
-        if (liveResult) {
-          showTip('已静音', 'mdi-volume-off')
-        } else {
-          showTip('已取消静音', 'mdi-volume-high')
-        }
-        return true
-      }
-      const result = playerAgent.toggleMute()
+      const result = activePlayerAgent.toggleMute()
       if (lodash.isNil(result)) {
         return result
       }
-      if (playerAgent.isMute()) {
+      if (activePlayerAgent.isMute()) {
         showTip('已静音', 'mdi-volume-off')
       } else {
         showTip('已取消静音', 'mdi-volume-high')
@@ -155,7 +121,7 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   },
   pictureInPicture: {
     displayName: '画中画',
-    run: () => (matchCurrentPage(liveUrls) ? livePlayer.togglePip() : playerAgent.togglePip()),
+    run: () => activePlayerAgent.togglePip(),
   },
   coin: {
     displayName: '投币',
@@ -171,7 +137,7 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   },
   pause: {
     displayName: '暂停/播放',
-    run: () => (matchCurrentPage(liveUrls) ? livePlayer.togglePlay() : playerAgent.togglePlay()),
+    run: () => activePlayerAgent.togglePlay(),
   },
   like: {
     displayName: '点赞',
@@ -209,19 +175,11 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   danmaku: {
     displayName: '弹幕开关',
     run: () => {
-      if (matchCurrentPage(liveUrls)) {
-        const liveState = livePlayer.toggleDanmaku()
-        if (lodash.isNil(liveState)) {
-          return liveState
-        }
-        showDanmakuStateTip(liveState ? 'on' : 'off')
-        return true
-      }
-      const state = playerAgent.toggleDanmaku()
+      const state = activePlayerAgent.toggleDanmaku()
       if (lodash.isNil(state)) {
         return state
       }
-      showDanmakuStateTip(state)
+      activePlayerAgent.showDanmakuStateTip(state)
       return true
     },
   },
@@ -312,30 +270,7 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   },
   playerMenu: {
     displayName: '播放器菜单',
-    run: () => {
-      if (matchCurrentPage(liveUrls)) {
-        return livePlayer.openMenu()
-      }
-      // menu size: 386.6 x 311 (2020-03-29)
-      // menu size: 176.65 x 194 (2020-06-09)
-      const player = playerAgent.query.video.container.sync() as HTMLElement
-      if (!player) {
-        return null
-      }
-      const rect = player.getBoundingClientRect()
-      player.dispatchEvent(
-        new MouseEvent('contextmenu', {
-          bubbles: true,
-          cancelable: false,
-          view: unsafeWindow,
-          button: 2,
-          buttons: 0,
-          clientX: rect.x + rect.width / 2 - 176.65 / 2,
-          clientY: rect.y + rect.height / 2 - 194 / 2,
-        }),
-      )
-      return true
-    },
+    run: () => activePlayerAgent.openMenu(),
   },
   sendComment: {
     displayName: '发送评论',
@@ -399,7 +334,7 @@ export const builtInActions: Record<string, KeyBindingAction> = {
   ),
   refreshLive: {
     displayName: '刷新直播',
-    run: () => (matchCurrentPage(liveUrls) ? livePlayer.refresh() : null),
+    run: () => (isLive ? livePlayerAgent.refresh() : null),
   },
 }
 export const [actions] = registerAndGetData('keymap.actions', builtInActions)
