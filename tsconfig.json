@@ -2,8 +2,6 @@
   "compilerOptions": {
     "outDir": "./dist/",
     "moduleResolution": "bundler",
-    "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "skipLibCheck": true,
@@ -37,10 +35,5 @@
     "dev",
     "packages",
     "typings"
-  ],
-  "ts-node": {
-    "compilerOptions": {
-      "module": "CommonJS"
-    }
-  }
+  ]
 }

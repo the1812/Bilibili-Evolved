@@ -50,7 +50,7 @@ const parseWeChat = (csv: Record<string, string>[]) => {
 const items = files
   .map(file => {
     const text = fs.readFileSync(file, { encoding: 'utf-8' })
-    const csv = parse(text, { columns: true, bom: true, trim: true })
+    const csv: Record<string, string>[] = parse(text, { columns: true, bom: true, trim: true })
     if (file.includes('支付宝')) {
       return parseAliPay(csv)
     }
