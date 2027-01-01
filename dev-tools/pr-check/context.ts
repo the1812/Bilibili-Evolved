@@ -1,6 +1,24 @@
 import { execFileSync } from 'child_process'
 import { existsSync, readFileSync } from 'fs'
-import { ChangedFile, CheckContext, PullRequestEvent } from './types'
+import { AddedLine, ChangedFile, CheckContext, PullRequestEvent } from './types'
+
+const hunkHeaderPattern = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/
+
+const parseAddedLines = (diff: string): AddedLine[] => {
+  const addedLines: AddedLine[] = []
+  let currentLine = 0
+
+  for (const line of diff.split(/\r?\n/)) {
+    const hunk = hunkHeaderPattern.exec(line)
+    if (hunk) {
+      currentLine = Number(hunk[1])
+    } else if (line.startsWith('+') && !line.startsWith('+++')) {
+      addedLines.push({ line: currentLine++, content: line.slice(1) })
+    }
+  }
+
+  return addedLines
+}
 
 const normalizePath = (filePath: string) => filePath.replace(/\\/g, '/')
 
@@ -60,5 +78,6 @@ export const createContext = (): CheckContext => {
     changedFiles,
     changedPaths: changedFiles.map(file => file.path),
     readBaseFile: filePath => runGit(['show', `${baseTree}:${filePath}`]),
+    getAddedLines: filePath => parseAddedLines(runGit(['diff', '-U0', range, '--', filePath])),
   }
 }

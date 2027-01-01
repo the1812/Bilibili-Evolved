@@ -25,11 +25,17 @@ export interface FeatureMetadata {
   displayName?: string
 }
 
+export interface AddedLine {
+  line: number
+  content: string
+}
+
 export interface CheckContext {
   baseRef?: string
   changedFiles: ChangedFile[]
   changedPaths: string[]
   readBaseFile: (path: string) => string
+  getAddedLines: (path: string) => AddedLine[]
 }
 
 export interface CheckResult {
