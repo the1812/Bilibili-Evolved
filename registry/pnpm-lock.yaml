@@ -12,7 +12,7 @@ importers:
         specifier: ^1.15.9
         version: 1.15.9
       enquirer:
-        specifier: ^2.3.6
+        specifier: 2.4.1
         version: 2.4.1
       glob:
         specifier: ^15.0.3

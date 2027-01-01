@@ -6,8 +6,8 @@
   "license": "MIT",
   "devDependencies": {
     "@types/sortablejs": "^1.15.9",
-    "enquirer": "^2.3.6",
+    "enquirer": "2.4.1",
     "glob": "^15.0.3"
   },
-  "packageManager": "pnpm@10.3.0+sha512.ee592eda8815a8a293c206bb0917c4bb0ff274c50def7cbc17be05ec641fc2d1b02490ce660061356bd0d126a4d7eb2ec8830e6959fb8a447571c631d5a2442d"
+  "packageManager": "pnpm@10.34.11+sha512.bc4e8c2463d446173e639aec3a8182c91c420c54f168438c6b5f1547067a60a62ce7e120965f3c4d2c0d642864b6c883a73eb2cfb3bd6fe69abe2da83606866c"
 }
