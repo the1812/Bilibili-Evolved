@@ -1098,9 +1098,6 @@
       }
       &#{contains('toolbar_active')},
       &:hover {
-        #{contains('toolbar_icon')}path {
-          @include theme-fill();
-        }
         #{contains('toolbar_counts_num')} {
           @include theme-color();
         }

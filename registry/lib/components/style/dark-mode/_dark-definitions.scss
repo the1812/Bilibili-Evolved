@@ -1,5 +1,7 @@
+@use 'sass:string';
+
 @mixin set-color($name, $level: '') {
-  $length: str-length($level);
+  $length: string.length($level);
   @if $length == 1 or $length == 2 {
     #{$name}: #{'#' + $level + $level + $level} !important;
   } @else if $length == 3 or $length == 6 {
