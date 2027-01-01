@@ -5,7 +5,7 @@
   "author": "Grant Howard",
   "license": "MIT",
   "devDependencies": {
-    "@types/sortablejs": "^1.10.7",
+    "@types/sortablejs": "^1.15.9",
     "enquirer": "^2.3.6",
     "glob": "^15.0.3"
   },
