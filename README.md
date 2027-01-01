@@ -126,7 +126,7 @@
 # 第三方开源组件
 👍感谢这些组件帮助我们极大地提升了开发效率.
 
-- [Vue.js](https://cn.vuejs.org/index.html)
+- [Vue.js](https://cn.vuejs.org/)
 - [JSZip](https://stuk.github.io/jszip/)
 - [StreamSaver.js](https://github.com/jimmywarting/StreamSaver.js)
 - [bilibili API collect](https://github.com/SocialSisterYi/bilibili-API-collect)
@@ -136,7 +136,11 @@
 - [color](https://github.com/Qix-/color)
 - [Lodash](https://lodash.com/)
 - [marked](https://github.com/markedjs/marked)
-- [MDI](https://materialdesignicons.com)
+- [fflate](https://github.com/101arrowz/fflate)
+- [Fuse](https://github.com/krisk/Fuse)
+- [protobuf.js](https://github.com/protobufjs/protobuf.js)
+- [tiny-pinyin](https://github.com/creeperyang/pinyin)
+- [MDI](https://pictogrammers.com/library/mdi/)
 
 # 相关推荐
 这些脚本/插件同样能够改善您在B站的体验, 相同的功能将不会整合到 Bilibili Evolved, 但会尽可能地适配

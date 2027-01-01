@@ -14,16 +14,16 @@ export const jsDelivr: CdnConfig = {
       sha256: 'a9705dfc47c0763380d851ab1801be6f76019f6b67e40e9b873f8b4a0603f7a9',
     },
     protobuf: {
-      url: `https://${host}/npm/protobufjs@6.10.1/dist/light/protobuf.min.js`,
-      sha256: '8978daf871b02d683ecaee371861702a6f31d0a4c52925b7db2bb1655a8bc7d1',
+      url: `https://${host}/npm/protobufjs@6.11.6/dist/light/protobuf.min.js`,
+      sha256: 'cc296422cda698bbf0c9fb265e174facafd72bffa007003725e5580ee541f523',
     },
     fflate: {
       url: `https://${host}/npm/fflate@0.8.3/umd/index.js`,
       sha256: '462ef8041fc970e3615a20a9dd2b2e3047a073b2da729ef4f02b634bba8b7b83',
     },
     sortable: {
-      url: `https://${host}/npm/sortablejs@1.14.0/Sortable.min.js`,
-      sha256: '0ea5a6fbfbf5434b606878533cb7a66bcf700f0f08afe908335d0978fb63ad94',
+      url: `https://${host}/npm/sortablejs@1.15.7/Sortable.min.js`,
+      sha256: 'bf4241bc73fef7f11c59a283a69fe8051cdd31c6d8ff5a2b9ba219e7831fcf76',
     },
     streamsaver: {
       url: `https://${host}/npm/streamsaver@2.0.6/StreamSaver.js`,

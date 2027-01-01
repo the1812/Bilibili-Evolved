@@ -1,3 +1,5 @@
+@use 'sass:list';
+
 $name: 'custom-font-family';
 $font-family-css: var(--#{$name}--options--font-family) !important;
 
@@ -5,7 +7,7 @@ $font-family-css: var(--#{$name}--options--font-family) !important;
 @function collect-paths($path-list) {
   $string-path: '';
   @each $path in $path-list {
-    $i: index($path-list, $path);
+    $i: list.index($path-list, $path);
     @if $i!=1 {
       $string-path: '#{$string-path}, ';
     }
@@ -103,7 +105,7 @@ $cover-option-names: (
   'cover-score'
 );
 $cover-option-path-lists: ($ornament, $fans-medal, $danmaku, $icon-font, $column, $score);
-$cover-option-groups: zip($cover-option-names, $cover-option-path-lists);
+$cover-option-groups: list.zip($cover-option-names, $cover-option-path-lists);
 
 html[#{$name}--detect--is-input-empty='false'] {
   :not(#{$discard-paths}) {

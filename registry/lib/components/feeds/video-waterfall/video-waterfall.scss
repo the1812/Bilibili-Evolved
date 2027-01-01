@@ -1,3 +1,4 @@
+@use 'sass:selector';
 @import 'common';
 
 $header-height: 64px;
@@ -24,7 +25,7 @@ $layout: 'html.be-feeds-video-waterfall body';
 // 选择器以 `html.<状态类> body` 开头, `_common.scss` 的 `card()` / `shadow()` 生成的 `body.dark &` 无法匹配,
 // 所以把 `body` 替换为 `body.dark` 来实现深色模式
 @mixin dark {
-  @at-root #{selector-replace(&, 'body', 'body.dark')} {
+  @at-root #{selector.replace(&, 'body', 'body.dark')} {
     @content;
   }
 }
@@ -219,6 +220,7 @@ html.be-feeds-video-waterfall.be-feeds-video-waterfall-publishing
     font-size: 13px !important;
     line-height: 18px !important;
     text-align: left !important;
+    line-clamp: 1 !important;
     -webkit-line-clamp: 1 !important;
     @include single-line();
   }

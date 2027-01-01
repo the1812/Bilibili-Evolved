@@ -29,7 +29,7 @@ export const builders = Object.fromEntries(
           const prompt = new AutoComplete({
             name: 'path',
             message: 'Select build target',
-            choices: entries,
+            choices: entries.sort((a, b) => a.name.localeCompare(b.name)),
           })
           entry = await prompt.run()
         } else {
