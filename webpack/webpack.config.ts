@@ -3,7 +3,12 @@ import TerserPlugin from 'terser-webpack-plugin'
 import webpack, { Configuration } from 'webpack'
 import path from 'path'
 import get from 'lodash/get'
-import { cssStyleLoaders, sassStyleLoaders } from './loaders/style-loaders'
+import {
+  cssStringStyleLoaders,
+  cssStyleLoaders,
+  sassStringStyleLoaders,
+  sassStyleLoaders,
+} from './loaders/style-loaders'
 import { tsLoaders } from './loaders/ts-loader'
 import { altCdn } from './cdn'
 import { runtimeInfo } from './compilation-info/runtime'
@@ -90,7 +95,7 @@ export const getDefaultConfig = (src = relativePath('src')): Configuration => {
               use: [styleLoader, ...cssStyleLoaders],
             },
             {
-              use: ['to-string-loader', ...cssStyleLoaders],
+              use: cssStringStyleLoaders,
             },
           ],
           include: [src],
@@ -103,7 +108,7 @@ export const getDefaultConfig = (src = relativePath('src')): Configuration => {
               use: [styleLoader, ...sassStyleLoaders],
             },
             {
-              use: ['to-string-loader', ...sassStyleLoaders],
+              use: sassStringStyleLoaders,
             },
           ],
           include: [src],
