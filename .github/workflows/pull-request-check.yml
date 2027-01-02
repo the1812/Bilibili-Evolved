@@ -11,10 +11,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: '0'
-      - name: Install dependencies
+      - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          run_install: true
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
       - name: PR file check
         run: pnpm run check-pr-files
       - name: Type check

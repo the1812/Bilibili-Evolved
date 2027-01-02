@@ -975,9 +975,6 @@ body:not(.simplify-comment) .panel-area .bb-comment {
     .name {
       @include color("e");
     }
-    &:hover > {
-      @include theme-color();
-    }
   }
 }
 .auto-reply-push {

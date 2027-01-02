@@ -23,10 +23,10 @@ jobs:
           git config --local user.name github-actions[bot]
           git config --global core.autocrlf true
           git config --global core.safecrlf false
-      - name: Install dependencies
+      - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          run_install: true
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
       - name: Type check
         run: pnpm run type
       - name: ESLint check

@@ -25,7 +25,7 @@ Bilibili Evolved 是一个基于 Web 前端技术构建的油猴脚本, 贡献�
 
 ## 搭建开发环境
 
-- 需要安装 [Node.js](https://nodejs.org/en/download/) (>= 18.12.0) 和 [pnpm](https://pnpm.io/installation) 10.3.0.
+- 需要安装 [Node.js](https://nodejs.org/en/download/) (>= 24) 和 [pnpm](https://pnpm.io/installation) 10.3.0.
 - 将项目 Fork 至自己账户后, 克隆至本地
 - 分支视情况切换或新建, 新功能以 `preview-features` 为基础分支, 功能修复以 `preview-fixes` 为基础分支.
 - 在仓库根目录安装依赖:
@@ -207,7 +207,7 @@ pnpm tsx dev-tools/dev-server/command.ts stop-debug component style/hide/banner
 
 6. 填写 `defineComponentMetadata` 中的 `author` 字段, 通常是你的 GitHub 用户名和 Profile 页地址. 如果希望注明使用 AI 辅助开发, 可以再添加 AI 的名称及其官网, `author` 字段可以是一个数组.
 7. 如果组件需要支持无需刷新的实时关闭 / 开启, 应使用 `reload` / `unload`, 不要依赖 `entry` 的返回值来销毁组件. `reload` / `unload` 必须成对使用才会生效.
-8. 根据组件的复杂度, 可以自行在文件夹中创建其他文件来组织代码, 下方还列出了一些可用资源可以帮助你加快开发. 编写 SCSS 时可以使用公共 Sass 文件, 例如通过 `@import "common"` 使用 `ui/_common.scss` 中的 mixin.
+8. 根据组件的复杂度, 可以自行在文件夹中创建其他文件来组织代码, 下方还列出了一些可用资源可以帮助你加快开发. 编写 SCSS 时可以使用公共 Sass 文件, 例如通过 `@use 'common' as *;` 使用 `ui/_common.scss` 中的 mixin, 不要新增 Sass `@import`.
 9. 运行 `启动开发服务 dev-server`, 组件的 localhost 链接格式为 `http://localhost:23333/registry/dist/components/<id>.js`, 插件则为 `http://localhost:23333/registry/dist/plugins/<id>.js`.
 10. 进入 b 站, 从脚本的设置面板打开 `功能库`, 点击搜索按钮右侧的 `链接添加`. 在弹窗中粘贴上一步的本地链接, 点击 `添加`.
 11. 后续同 [修改](#修改) 中的 2 ~ 3 步.
@@ -307,8 +307,8 @@ pnpm tsx dev-tools/dev-server/command.ts stop-debug component style/hide/banner
 所有的 UI 组件建议使用 `'@/ui'` 导入, 大部分看名字就知道是什么, 这里只列几个特殊的.
 
 - `ui/icon/VIcon.vue`: 图标组件, 自带 MDI 图标集, b 站图标集, 支持自定义图标注入
-- `ui/_common.scss`: 一些通用的 Sass Mixin, 编写 SCSS 时可以直接使用 `@import "common"` 导入
-- `ui/_markdown.scss`: 提供一个 Markdown Mixin, 导入这个 Mixin 的地方将获得为各种 HTML 元素适配的 Markdown 样式. 在代码中可以直接使用 `@import "markdown"` 导入
+- `ui/_common.scss`: 一些通用的 Sass Mixin, 编写 SCSS 时可以直接使用 `@use 'common' as *;` 导入
+- `ui/_markdown.scss`: 提供一个 Markdown Mixin, 导入这个 Mixin 的地方将获得为各种 HTML 元素适配的 Markdown 样式. 在代码中可以直接使用 `@use 'markdown';` 导入
 - `ui/ScrollTrigger.vue`: 进入视图时触发事件, 通常用于实现无限滚动
 - `ui/VEmpty.vue`: 表示无数据, 界面可被插件更改
 - `ui/VLoading.vue`: 表示数据加载中, 界面可被插件更改

@@ -124,6 +124,7 @@ onMounted(async () => {
 </script>
 
 <style lang="scss">
+@use 'sass:map';
 @import 'common';
 .badge-popup {
   top: 50%;
@@ -186,8 +187,8 @@ onMounted(async () => {
         height: 14px;
         line-height: 14px;
         color: #fff;
-        border: 1px solid map-get($rankColors, 4);
-        background-color: map-get($rankColors, 4);
+        border: 1px solid map.get($rankColors, 4);
+        background-color: map.get($rankColors, 4);
         border-left: 0;
         white-space: nowrap;
         border-radius: 2px;
@@ -199,13 +200,13 @@ onMounted(async () => {
           padding: 0 2px;
           color: #fff;
           border-radius: 1px 0 0 1px;
-          background-color: map-get($rankColors, 4);
+          background-color: map.get($rankColors, 4);
         }
         .level {
           width: 16px;
           background-color: #fff;
           text-align: center;
-          color: map-get($rankColors, 4);
+          color: map.get($rankColors, 4);
           border-radius: 0 1px 1px 0;
         }
         .label,
@@ -218,7 +219,7 @@ onMounted(async () => {
       }
       @for $rank from 0 to 5 {
         @for $level from 1 to 5 {
-          $color: map-get($rankColors, $rank);
+          $color: map.get($rankColors, $rank);
           .level-#{$rank * 4 + $level} {
             border-color: $color;
             background-color: $color;

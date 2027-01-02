@@ -12,14 +12,14 @@
     },
     {
       "type": "shell",
-      "command": "pnpm webpack --config ./webpack/webpack.dev.ts --progress",
+      "command": "pnpm tsx dev-tools/run-webpack.ts --config ./webpack/webpack.dev.ts --progress",
       "group": "build",
       "problemMatcher": [],
       "label": "本体:编译开发版本 dev:build-core"
     },
     {
       "type": "shell",
-      "command": "pnpm webpack --watch --config ./webpack/webpack.dev.ts --progress",
+      "command": "pnpm tsx dev-tools/run-webpack.ts --watch --config ./webpack/webpack.dev.ts --progress",
       "group": "build",
       "problemMatcher": [],
       "label": "本体:监视开发版本 dev:watch-core"
@@ -40,7 +40,7 @@
     },
     {
       "type": "shell",
-      "command": "pnpm --silent webpack --config ./webpack/webpack.prod.ts --profile --json > dist/profile.json && pnpm webpack-bundle-analyzer dist/profile.json",
+      "command": "pnpm --silent tsx dev-tools/run-webpack.ts --config ./webpack/webpack.prod.ts --profile --json > dist/profile.json && pnpm webpack-bundle-analyzer dist/profile.json",
       "group": "build",
       "problemMatcher": [],
       "label": "本体:打包分析 prod:analyze"
@@ -61,28 +61,28 @@
     },
     {
       "type": "shell",
-      "command": "pnpm webpack --config ./webpack/webpack.prod.ts --progress",
+      "command": "pnpm tsx dev-tools/run-webpack.ts --config ./webpack/webpack.prod.ts --progress",
       "group": "build",
       "problemMatcher": [],
       "label": "本体:编译生产版本 prod:build-core"
     },
     {
       "type": "shell",
-      "command": "pnpm webpack --config ./registry/webpack/components.ts --progress",
+      "command": "pnpm tsx dev-tools/run-webpack.ts --config ./registry/webpack/components.ts --progress",
       "group": "build",
       "problemMatcher": [],
       "label": "功能:编译组件 prod:build-components"
     },
     {
       "type": "shell",
-      "command": "pnpm webpack --config ./registry/webpack/plugins.ts --progress",
+      "command": "pnpm tsx dev-tools/run-webpack.ts --config ./registry/webpack/plugins.ts --progress",
       "group": "build",
       "problemMatcher": [],
       "label": "功能:编译插件 prod:build-plugins"
     },
     {
       "type": "shell",
-      "command": "pnpm webpack --config ./registry/webpack/all.ts",
+      "command": "pnpm tsx dev-tools/run-webpack.ts --config ./registry/webpack/all.ts",
       "group": "build",
       "problemMatcher": [],
       "label": "功能:编译所有 prod:build-features"
